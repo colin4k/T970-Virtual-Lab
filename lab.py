@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""SM-T970 virtual lab. Local files and disposable QEMU guest only."""
+
+import argparse
+import json
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+
+from boards import boards, smoke, validate_payload
+from inventory import compare_pit, profile, require, scan
+from model import plan, replay
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--layout",
+        choices=["DVK5", "DWB2"],
+        default="DVK5",
+        help="target partition geometry",
+    )
+    p.add_argument(
+        "--pit", type=Path, help="optional captured PIT to compare with target layout"
+    )
+    p.add_argument("--tablet-repo", type=Path, help="UniXNU-gts7xlwifi checkout")
+    p.add_argument("--qemu-repo", type=Path, help="UniXNU-qemu checkout")
+    p.add_argument(
+        "--json", type=Path, help="create a new JSON report, never overwrite"
+    )
+    sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("boards", help="compare upstream boot profiles")
+    esp = sub.add_parser("esp", help="inspect assembled UniXNU ESP directory")
+    esp.add_argument("target", choices=["qemu", "tablet"])
+    esp.add_argument("directory", type=Path)
+    sim = sub.add_parser("replay", help="simulate ordered metadata writes and rollback")
+    sim.add_argument(
+        "--source",
+        choices=["DVK5", "DWB2"],
+        help="use stored metadata, no firmware included",
+    )
+    sim.add_argument("--fail-at", help="inject a -5 error, e.g. DTBO")
+    run = sub.add_parser(
+        "scan", help="measure actual Odin archives, optionally probe AP in QEMU"
+    )
+    for slot in ("bl", "ap", "csc"):
+        run.add_argument("--" + slot, type=Path)
+    run.add_argument("--uefi", action="store_true", help="test AP headers in the guest")
+    run.add_argument("--fail-at")
+    vm = sub.add_parser("smoke", help="run EFI probe with synthetic markers")
+    for sp in (vm, run):
+        sp.add_argument(
+            "--negative",
+            action="store_true",
+            help="also verify rejection of a corrupt DTBO marker",
+        )
+        sp.add_argument("--efi", type=Path, help="EDK II AArch64 firmware")
+        sp.add_argument("--accel", choices=["tcg", "hvf"], default="tcg")
+    return p
+
+
+def execute(args):
+    layout = profile(args.layout)
+    cfg = boards(args.tablet_repo, args.qemu_repo)
+    out = {
+        "version": "0.1.0",
+        "command": args.command,
+        "layout": args.layout,
+        "entries": len(layout["rows"]),
+        "source_csc_pit_sha256": layout["source_pit_sha256"],
+        "boards": cfg,
+        "named_esp": any(e["partition"].upper() == "ESP" for e in layout["rows"]),
+        "physical_writes": False,
+        "flash_authorized": False,
+        "errors": [],
+    }
+    if args.pit:
+        require(
+            args.pit.is_file() and args.pit.stat().st_size <= 1 << 20,
+            "expected a small PIT file",
+        )
+        out["captured_pit"] = compare_pit(args.pit.read_bytes(), layout)
+    if args.command == "esp":
+        out["payload"] = validate_payload(args.directory, args.target, cfg)
+    heads = None
+    if args.command in ("replay", "scan"):
+        if args.command == "scan":
+            files = {
+                k.upper(): getattr(args, k)
+                for k in ("bl", "ap", "csc")
+                if getattr(args, k)
+            }
+            require(files, "specify at least one --ap, --bl or --csc")
+            require(not args.uefi or "AP" in files, "UEFI probe needs --ap")
+            require(
+                args.uefi or not (args.negative or args.efi or args.accel != "tcg"),
+                "specify --uefi",
+            )
+            print(
+                "Reading archives, MD5, LZ4 and sparse geometry...",
+                file=sys.stderr,
+                flush=True,
+            )
+            out["archives"], images, heads = scan(files, layout)
+            out["source"] = "local files"
+        else:
+            tag = args.source or args.layout
+            images = profile(tag)["images"]
+            out["source"] = tag + " metadata"
+        out["image_count"] = len(images)
+        out["missing_reference_files"] = [
+            i["slot"] + "/" + i["name"]
+            for i in layout["images"]
+            if (i["slot"], i["name"]) not in {(j["slot"], j["name"]) for j in images}
+        ]
+        out["plan"] = plan(layout, images)
+        out["errors"].extend(out["plan"]["errors"])
+        if not out["errors"]:
+            out["simulation"] = replay(out["plan"], args.fail_at)
+    if not out["errors"] and (args.command == "smoke" or getattr(args, "uefi", False)):
+        out["uefi"] = [
+            smoke(layout, cfg, heads, bad, args.efi, args.accel)
+            for bad in ([False, True] if args.negative else [False])
+        ]
+    return out
+
+
+def main():
+    args = parser().parse_args()
+    try:
+        result = execute(args)
+        if args.json:
+            with args.json.open("x", encoding="utf8") as f:
+                json.dump(result, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+        print(
+            "T970 Virtual Lab 0.1.0 |",
+            result["layout"],
+            "|",
+            result["entries"],
+            "PIT entries",
+        )
+        if "plan" in result:
+            print(
+                result["source"],
+                result["image_count"],
+                "images,",
+                len(result["plan"]["items"]),
+                "logical targets",
+            )
+            for msg in result["plan"]["warnings"]:
+                print("REVIEW", msg)
+            print(
+                "Absent from input:",
+                len(result["missing_reference_files"]),
+                "reference files",
+            )
+            for msg in result["errors"]:
+                print("BLOCKED", msg)
+        if "simulation" in result:
+            sim = result["simulation"]
+            print(
+                "Last event:", sim["events"][-1], "rollback:", sim["rollback_verified"]
+            )
+        for run in result.get("uefi", []):
+            print(
+                "negative control" if run["negative_control"] else "UEFI",
+                *run["markers"],
+            )
+        if args.command in ("boards", "esp"):
+            print(json.dumps(result, indent=2))
+        if args.json:
+            print("Report:", args.json)
+        print(
+            "Offline tests only. No signature, rollback index or physical boot verification."
+        )
+        return 2 if result["errors"] else 0
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        tarfile.TarError,
+        subprocess.SubprocessError,
+    ) as exc:
+        print(f"STOP: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        if type(exc).__name__ != "ProbeError":
+            raise
+        print(f"STOP: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

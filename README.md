@@ -1,0 +1,82 @@
+# T970 Virtual Lab
+
+在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。第一版用 QEMU 启动自编的 ARM64 EFI 探针，读取虚拟磁盘上的 BOOT 与 DTBO 头。工具不访问 USB，不生成刷写命令。
+
+**当前启动进度到 UEFI 应用。** 尚未运行 DarwinBoot、XNU、iPadOS 或 macOS。上游两套配置针对 iPadOS 17.7.11（21H461）。QEMU 使用通用 virt 主板，真机使用 SM8250，两者的引导文件不能直接互换。
+
+[云端测试报告](docs/cloud-test.md) · [实现与限制](docs/design.md) · [依赖版本](sources.json)
+
+## 先跑一次离线回放
+
+Python 3.11 或更新版本即可。以下命令不需要固件、平板、网络或 QEMU。
+
+```bash
+python3 -B lab.py boards
+python3 -B lab.py replay
+python3 -B lab.py replay --fail-at DTBO
+```
+
+注入故障后，最后一项应显示 DTBO、代码 -5 和 rollback True。恢复的是内存中的模拟记录。实际平板上的分区不会随之恢复。
+
+交叉比较港版 DWB2 与国行 DVK5 时，下面的命令应当退出并返回 2。SUPER 与 PRISM 的展开尺寸均超出目标容量。
+
+```bash
+python3 -B lab.py --layout DVK5 replay --source DWB2
+```
+
+## 在 Apple 芯片 Mac 上运行 UEFI 测试
+
+```bash
+brew install qemu lz4
+python3 -B lab.py smoke --negative
+```
+
+默认使用 TCG。也可试用 `smoke --accel hvf --negative`，本次云端没有验证 HVF。工具自动查找 Homebrew 的 edk2-aarch64-code.fd。若本机路径不同，用 `--efi` 指定可信的 AArch64 EDK II 固件。Linux 上可设置 `T970_EFI=/usr/share/qemu-efi-aarch64/QEMU_EFI.fd`。正例应打印 FIXTURE_OK，负例应打印 PROBE_FAILED。两次都有预期结果才算通过。请勿把 guest 下的 EFI 探针安装到平板。
+
+## 预检真实固件
+
+仅 scan、--pit 和 OdinMac 集成测试需要 [OdinMac 的 CDC 分支](https://github.com/colin4k/OdinMac/tree/feature/native-cdc-transport)。设置 ODINMAC_ROOT 指向可信的本地仓库。也可把该分支检出到 vendor/OdinMac。程序只调用 PIT 解析、归档校验和流式解压模块。无需启动 OdinMac、安装 pyserial 或接入设备。
+
+```bash
+export ODINMAC_ROOT="$HOME/src/OdinMac-CDC"
+FW="$HOME/firmware/DVK5"
+mkdir -p results
+python3 -B lab.py --json "results/ap-$(date +%s).json" scan \
+  --ap "$FW"/AP_T970ZCU2DVK5_*.tar.md5 --uefi --negative
+```
+
+只做静态扫描可省去 --uefi 和 --negative。检查完整包时可指定此前保存的 PIT，核对条目表。旧 PIT 只描述当时的设备状态。
+
+```bash
+python3 -B lab.py --layout DVK5 --pit /path/to/device.pit scan \
+  --bl "$FW"/BL_T970ZCU2DVK5_*.tar.md5 \
+  --ap "$FW"/AP_T970ZCU2DVK5_*.tar.md5 \
+  --csc "$FW"/CSC_CHN_T970CHN2DVK5_*.tar.md5
+```
+
+支持 .tar.md5 和普通 .tar 内的已知分区文件名，可带 .lz4。普通 tar 没有包尾 MD5。扫描可以只提供部分包，报告列出缺失项。镜像摘要与参考不同会在 matches_reference 标出。它可能是用户自己的构建物，需人工复核。退出码 0 仅表示指定实验满足预期。分区溢出、解析错误、UEFI 结果不符合预期等返回 2。--json 必须位于子命令之前，文件名需未被占用。
+
+## 检查 UniXNU 构建产物
+
+```bash
+python3 -B lab.py --tablet-repo ../UniXNU-gts7xlwifi --qemu-repo ../UniXNU-qemu boards
+python3 -B lab.py esp qemu /path/to/staged-qemu-esp
+python3 -B lab.py esp tablet /path/to/staged-tablet-esp
+```
+
+输入是包含 EFI 子目录的已展开目录。程序只做结构检查，不执行其中的代码。boards 不提供路径时使用仓库内已提取的配置。提供路径时会读取两个 board.toml 并比较版本。构建与启动环境的差异见 [实现与限制](docs/design.md)。
+
+## 复测与重建
+
+```bash
+python3 -B -m unittest discover -s tests -v
+T970_TEST_QEMU=1 python3 -B -m unittest discover -s tests -v
+```
+
+缺少 OdinMac 或未开启虚拟机测试时，相关用例会明确显示 skipped。仓库包含 guest/probe.zig 和测试过的 BOOTAA64.EFI。使用 Zig 0.13.0 可在本地重新构建。
+
+```bash
+zig build-exe guest/probe.zig -target aarch64-uefi -O ReleaseSmall -femit-bin=guest/BOOTAA64.EFI
+```
+
+测试只在本地运行。请将个人日志、设备 PIT 和所有固件放在版本库外，或使用已忽略的 local、results 目录。

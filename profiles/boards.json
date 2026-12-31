@@ -1,0 +1,28 @@
+{
+  "qemu": {
+    "board": "qemu",
+    "soc": "QEMU virt",
+    "defconfig": "qemu_defconfig",
+    "version": "17.7.11",
+    "build": "21H461",
+    "esp_mib": 192,
+    "loader": "driver",
+    "dram_span_mib": 6144,
+    "owned_mib": 4096,
+    "cpu_regs": "0,1,2,3",
+    "board_sha256": "57eced97bd444ba1313d800a6512ff74b7dc0be883939c08bfa3035ea43381b6"
+  },
+  "tablet": {
+    "board": "gts7xlwifi",
+    "soc": "SM8250",
+    "defconfig": "gts7xlwifi_defconfig",
+    "version": "17.7.11",
+    "build": "21H461",
+    "esp_mib": 512,
+    "loader": "firmware",
+    "dram_span_mib": 8192,
+    "owned_mib": 640,
+    "cpu_regs": null,
+    "board_sha256": "ea1516f5bb82040b9b534c025b48475e988f2c6f5c130a56e6c4b64566450193"
+  }
+}

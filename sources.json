@@ -1,0 +1,30 @@
+[
+  {
+    "repo": "colin4k/OdinMac",
+    "ref": "71a8b4779680b3c453fd839e18594edc29891449",
+    "files": {
+      "tools/probe/check_stock.py": "caa1d0013f94f711e35c7b4bbbf2a0e900971e0d",
+      "tools/probe/stock_preview.py": "cd8a3ff499fa5bb8694ca89edf6b87fcedeebb2c",
+      "tools/probe/mac_restore.py": "3f1bc7fbb109d829b62fb6017a49976b2f2e0c5a",
+      "docs/native-cdc.md": "60a8747b05e3c02a7c93eed9936818b97e36cd5e",
+      "tools/probe/odin_probe.py": "c0d602f6ba0e27fbb71903a6b229f735104db3e5"
+    }
+  },
+  {
+    "repo": "xVanTuring/UniXNU-qemu",
+    "ref": "bd9c4a84cb8917aa58fe411689d0264d1c5473b7",
+    "files": {
+      "board.toml": "ef6b27120fb449e2e4cfc80be2ff5d469cf66128",
+      "scripts/run-qemu.py": "fdd72de2905f1344fa8ee2f0034c12912f0ab9dd",
+      "configs/qemu_defconfig": "19f123195ba95eabb68939aeee628494e90eea35"
+    }
+  },
+  {
+    "repo": "rui12366B/UniXNU-gts7xlwifi",
+    "ref": "c7e2944c15122790c0bf8bcef392e2e7f3686793",
+    "files": {
+      "board.toml": "866f8b49368ae0343d0f859aaabaa70c0a1bccaf",
+      "README.md": "51092cb6bb55af96a25c27658cf93ff23e98f399"
+    }
+  }
+]

@@ -1,0 +1,624 @@
+{
+  "version": "0.1.0",
+  "command": "replay",
+  "layout": "DVK5",
+  "entries": 87,
+  "source_csc_pit_sha256": "44bfb1f00be490ea8f8a7587ca521b1905480e0e1637778d9bcea4862aa8b962",
+  "boards": {
+    "qemu": {
+      "board": "qemu",
+      "soc": "QEMU virt",
+      "defconfig": "qemu_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 192,
+      "loader": "driver",
+      "dram_span_mib": 6144,
+      "owned_mib": 4096,
+      "cpu_regs": "0,1,2,3",
+      "board_sha256": "57eced97bd444ba1313d800a6512ff74b7dc0be883939c08bfa3035ea43381b6"
+    },
+    "tablet": {
+      "board": "gts7xlwifi",
+      "soc": "SM8250",
+      "defconfig": "gts7xlwifi_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 512,
+      "loader": "firmware",
+      "dram_span_mib": 8192,
+      "owned_mib": 640,
+      "cpu_regs": null,
+      "board_sha256": "ea1516f5bb82040b9b534c025b48475e988f2c6f5c130a56e6c4b64566450193"
+    },
+    "matches_pins": true,
+    "same_source_build": true,
+    "interchangeable": false
+  },
+  "named_esp": false,
+  "physical_writes": false,
+  "flash_authorized": false,
+  "errors": [
+    "SUPER: 10171187200 > 9961472000",
+    "PRISM: 1415577600 > 943718400"
+  ],
+  "source": "DWB2 metadata",
+  "image_count": 41,
+  "missing_reference_files": [],
+  "plan": {
+    "items": [
+      {
+        "slot": "BL",
+        "name": "abl.elf",
+        "logical": 4194304,
+        "decoded": 4194304,
+        "sha256": "7ae0df79095401e9188fd718ba2d8d85bad9848ae4076bafbc1c5d2a3d86fd86",
+        "sparse": false,
+        "partition": "ABL",
+        "candidates": [
+          49
+        ],
+        "capacity": 4194304,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "xbl.elf",
+        "logical": 4194304,
+        "decoded": 4194304,
+        "sha256": "1d21b27976790cc6128aa5c4472da2cb507a9ea9052ca99aef4a4b2fa301b7be",
+        "sparse": false,
+        "partition": "XBL",
+        "candidates": [
+          38,
+          40
+        ],
+        "capacity": 4194304,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "xbl_config.elf",
+        "logical": 102320,
+        "decoded": 102320,
+        "sha256": "15a13cdcf53ac8147453b7a12a470b32a696760f540c85a1d3c75aeb269b17ba",
+        "sparse": false,
+        "partition": "XBL_CONFIG",
+        "candidates": [
+          39,
+          41
+        ],
+        "capacity": 262144,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "tz.mbn",
+        "logical": 4194304,
+        "decoded": 4194304,
+        "sha256": "2d000ecaedda48beb7c01c60274ad7df5af38acc31dfe221d8d83c949607bb43",
+        "sparse": false,
+        "partition": "TZ",
+        "candidates": [
+          46
+        ],
+        "capacity": 4194304,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "hyp.mbn",
+        "logical": 1048576,
+        "decoded": 1048576,
+        "sha256": "c7ab5062db4ea54840c9a70509a4d07ba0cfbf17899452f691ca48f5b588b5fd",
+        "sparse": false,
+        "partition": "HYP",
+        "candidates": [
+          116
+        ],
+        "capacity": 1048576,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "devcfg.mbn",
+        "logical": 53244,
+        "decoded": 53244,
+        "sha256": "f1561acc3f8e4b94aef74d7b650feb6b15cbeeec809e6e742167f39b9ecad656",
+        "sparse": false,
+        "partition": "DEVCFG",
+        "candidates": [
+          64
+        ],
+        "capacity": 131072,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "aop.mbn",
+        "logical": 202372,
+        "decoded": 202372,
+        "sha256": "5550ce5e219141fc5afdea229df83fb88c2ec07d4287d36340c05358a92728f0",
+        "sparse": false,
+        "partition": "AOP",
+        "candidates": [
+          48
+        ],
+        "capacity": 524288,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "cmnlib.mbn",
+        "logical": 392336,
+        "decoded": 392336,
+        "sha256": "b96ae2894bcb1dceb6ad9e47dd17c7924b3747c5c8f20fd78b4e3adfff13f203",
+        "sparse": false,
+        "partition": "CMNLIB",
+        "candidates": [
+          54
+        ],
+        "capacity": 524288,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "cmnlib64.mbn",
+        "logical": 508456,
+        "decoded": 508456,
+        "sha256": "135636a448cf39d037545a486a4944f24e488e9193f0ddcd06bbcc4e24eb705a",
+        "sparse": false,
+        "partition": "CMNLIB64",
+        "candidates": [
+          55
+        ],
+        "capacity": 524288,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "qupv3fw.elf",
+        "logical": 54159,
+        "decoded": 54159,
+        "sha256": "507ba9c5cab6b26f9d69c9c1989fc6ada30673e1945f2b94a7d75cd2fed4ecaf",
+        "sparse": false,
+        "partition": "QUPFW",
+        "candidates": [
+          67
+        ],
+        "capacity": 81920,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "NON-HLOS.bin",
+        "logical": 106361344,
+        "decoded": 106361344,
+        "sha256": "850a3bb9e1a50a2a988afd5bc982e096e250d6c8c96e4f8d20b39e329fd77ea0",
+        "sparse": false,
+        "partition": "APNHLOS",
+        "candidates": [
+          19
+        ],
+        "capacity": 180355072,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "dspso.bin",
+        "logical": 67108864,
+        "decoded": 67108864,
+        "sha256": "12d4f41b1190d78e4c62fff011bbd1c2a5705da3052468994b26320c382cfe9a",
+        "sparse": false,
+        "partition": "DSP",
+        "candidates": [
+          20
+        ],
+        "capacity": 67108864,
+        "matches_reference": true
+      },
+      {
+        "slot": "BL",
+        "name": "km4.mbn",
+        "logical": 255500,
+        "decoded": 255500,
+        "sha256": "6c3455b8f356b7ff7aae4c98a058b542397695b414ec047613241b75ef36eebd",
+        "sparse": false,
+        "partition": "KEYMASTER",
+        "candidates": [
+          53
+        ],
+        "capacity": 524288,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "storsec.mbn",
+        "logical": 20962,
+        "decoded": 20962,
+        "sha256": "ed71efde5a9f4480ab7696c02255192f1c323c7a927b0cad7d77b283eb1bc381",
+        "sparse": false,
+        "partition": "STORSEC",
+        "candidates": [
+          65
+        ],
+        "capacity": 524288,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "sec.elf",
+        "logical": 13376,
+        "decoded": 13376,
+        "sha256": "252a1c297d3ac3a7b03220c5c62c24f6796f16c32750fdf8a0cd2f5f90282ff8",
+        "sparse": false,
+        "partition": "SECDATA",
+        "candidates": [
+          111
+        ],
+        "capacity": 32768,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "bksecapp.mbn",
+        "logical": 43198,
+        "decoded": 43198,
+        "sha256": "9cf9106cf3716532d0c6973263b3d38ff76d6de7bc3e53993e8f29624af4b9f0",
+        "sparse": false,
+        "partition": "BKSECAPP",
+        "candidates": [
+          52
+        ],
+        "capacity": 393216,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "tz_iccc.mbn",
+        "logical": 55462,
+        "decoded": 55462,
+        "sha256": "eae01eea9838b439fabfb36d1017a6e1b50191b7dfcb1c1a4420bcc4449d5a7a",
+        "sparse": false,
+        "partition": "TZICCC",
+        "candidates": [
+          117
+        ],
+        "capacity": 2097152,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "tz_hdm.mbn",
+        "logical": 1194901,
+        "decoded": 1194901,
+        "sha256": "b4f12f62bc6e021eb6aa829e2cc14929169f66a49858c194f378c5f3103d6239",
+        "sparse": false,
+        "partition": "HDM",
+        "candidates": [
+          114
+        ],
+        "capacity": 2097152,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "apdp.mbn",
+        "logical": 14020,
+        "decoded": 14020,
+        "sha256": "561dd087dcf49fd7f028d7cdd9edfdde729c71e32d299163b4f5642e2f5bb4e9",
+        "sparse": false,
+        "partition": "APDP",
+        "candidates": [
+          56
+        ],
+        "capacity": 262144,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "msadp.mbn",
+        "logical": 14020,
+        "decoded": 14020,
+        "sha256": "c9fae7b664636ccb21f368b2fd1759fecb8bb4b10e31d1ae850adbf4c02112a5",
+        "sparse": false,
+        "partition": "MSADP",
+        "candidates": [
+          57
+        ],
+        "capacity": 262144,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "uefi_sec.mbn",
+        "logical": 124946,
+        "decoded": 124946,
+        "sha256": "d7fc54d4e9f44ad310425890ab61d8d029c086491502444e8929677aa0dfbbc1",
+        "sparse": false,
+        "partition": "UEFISECAPP",
+        "candidates": [
+          68
+        ],
+        "capacity": 2097152,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "multi_image.mbn",
+        "logical": 16896,
+        "decoded": 16896,
+        "sha256": "aff1b11fca9ad8c0a52b4e2b6e153829a5191612176d848e7db1815bc3fd5422",
+        "sparse": false,
+        "partition": "MULTIIMGOEM",
+        "candidates": [
+          69
+        ],
+        "capacity": 32768,
+        "matches_reference": false
+      },
+      {
+        "slot": "BL",
+        "name": "quest.fv",
+        "logical": 589824,
+        "decoded": 589824,
+        "sha256": "250480ecefa3655c774b6a4e5d4eb16675ee4f181c2285c25020fac6e3aaf3b5",
+        "sparse": false,
+        "partition": "TOOLSFV",
+        "candidates": [
+          62
+        ],
+        "capacity": 2097152,
+        "matches_reference": true
+      },
+      {
+        "slot": "BL",
+        "name": "testvector.fv",
+        "logical": 8388608,
+        "decoded": 8388608,
+        "sha256": "2daeb1f36095b44b318410b3f4e8b5d989dcc7bb023d1426c492dab0a3053e74",
+        "sparse": false,
+        "partition": "logdump",
+        "candidates": [
+          35
+        ],
+        "capacity": 16777216,
+        "matches_reference": true
+      },
+      {
+        "slot": "BL",
+        "name": "spunvm.bin",
+        "logical": 356352,
+        "decoded": 356352,
+        "sha256": "ca3b8960cf9dfd737cb00b15c7c193e20b8570a3bf5040efbe1c49b8811acc05",
+        "sparse": false,
+        "partition": "SPUNVM",
+        "candidates": [
+          59
+        ],
+        "capacity": 8388608,
+        "matches_reference": true
+      },
+      {
+        "slot": "BL",
+        "name": "vaultkeeper.mbn",
+        "logical": 1295803,
+        "decoded": 1295803,
+        "sha256": "dcd6215dddea37d89d7f5aaf70e52e81eae2ad79a5b30a6be5d2bc01ce1945a6",
+        "sparse": false,
+        "partition": "VK",
+        "candidates": [
+          113
+        ],
+        "capacity": 2097152,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "boot.img",
+        "logical": 71303168,
+        "decoded": 71303168,
+        "sha256": "7e5e144952f82ffec9fb00beb5265b229fa024df771cdc1ca479c1d2e8f9bb67",
+        "sparse": false,
+        "partition": "BOOT",
+        "candidates": [
+          22
+        ],
+        "capacity": 71303168,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "recovery.img",
+        "logical": 86888448,
+        "decoded": 86888448,
+        "sha256": "10e5d82c9e7a8044e21bcc168f223e64d6b9a6ff3474825d2e31da7a9c0ef108",
+        "sparse": false,
+        "partition": "RECOVERY",
+        "candidates": [
+          23
+        ],
+        "capacity": 86888448,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "super.img",
+        "logical": 10171187200,
+        "decoded": 9374029688,
+        "sha256": "01623d04c74204ebf5df5ba9c22c3a01b5c3b9ffda5183232c7b06583e21f95a",
+        "sparse": true,
+        "partition": "SUPER",
+        "candidates": [
+          28
+        ],
+        "capacity": 9961472000,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "dtbo.img",
+        "logical": 10485760,
+        "decoded": 10485760,
+        "sha256": "e6be974fee0fb4569abed07df080062b0d9b086a9eabb5caeb800b710ad09c27",
+        "sparse": false,
+        "partition": "DTBO",
+        "candidates": [
+          21
+        ],
+        "capacity": 10485760,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "persist.img",
+        "logical": 33554432,
+        "decoded": 77960,
+        "sha256": "314210604ebbb7848aeb021dca8e96bc9ef17326682cbc1a8034610143e6de7f",
+        "sparse": true,
+        "partition": "PERSIST",
+        "candidates": [
+          8
+        ],
+        "capacity": 33554432,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "userdata.img",
+        "logical": 17179869184,
+        "decoded": 1088352836,
+        "sha256": "7dc95d38f63a57f550b8ffaad0c6d20a4eac798e8e5ada0dc77fa1359bac1c8a",
+        "sparse": true,
+        "partition": "USERDATA",
+        "candidates": [
+          36
+        ],
+        "capacity": null,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "vbmeta.img",
+        "logical": 9408,
+        "decoded": 9408,
+        "sha256": "81c16adbf1d967a9155ffaec3eb80e772106534c92153db97fc23bf6cc84508e",
+        "sparse": false,
+        "partition": "VBMETA",
+        "candidates": [
+          66
+        ],
+        "capacity": 65536,
+        "matches_reference": false,
+        "duplicate": "BL"
+      },
+      {
+        "slot": "AP",
+        "name": "vbmeta_samsung.img",
+        "logical": 3392,
+        "decoded": 3392,
+        "sha256": "9003203069d856635d8416b5124cdfafa6ab2c9ca7ebc197a6adaa4a4ba38123",
+        "sparse": false,
+        "partition": "VBMETA_SAMSUNG",
+        "candidates": [
+          26
+        ],
+        "capacity": 65536,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "dqmdbg.img",
+        "logical": 16777216,
+        "decoded": 53360,
+        "sha256": "2a8d57de1b5c2aaf2178752690fade83e6ba8c4e02a7c744a5d537069f3802ee",
+        "sparse": true,
+        "partition": "DQMDBG",
+        "candidates": [
+          18
+        ],
+        "capacity": 16777216,
+        "matches_reference": false
+      },
+      {
+        "slot": "AP",
+        "name": "misc.bin",
+        "logical": 520704,
+        "decoded": 520704,
+        "sha256": "4d33acf5422669cef9fc35c183e60c8b686bf94423e5bea4d193e3bdf6770b51",
+        "sparse": false,
+        "partition": "MISC",
+        "candidates": [
+          13
+        ],
+        "capacity": 1048576,
+        "matches_reference": false
+      },
+      {
+        "slot": "CSC",
+        "name": "cache.img",
+        "logical": 419430400,
+        "decoded": 78020,
+        "sha256": "2af54fdbcc7d5de76594b7e7a706eb98b75c7ad7fc627289f30664d9903450e4",
+        "sparse": true,
+        "partition": "CACHE",
+        "candidates": [
+          31
+        ],
+        "capacity": 419430400,
+        "matches_reference": false
+      },
+      {
+        "slot": "CSC",
+        "name": "omr.img",
+        "logical": 52428800,
+        "decoded": 53360,
+        "sha256": "0ee4b78a026c08225602eab6cf8c18f63b26f9566d4bfb23fd83cf622c769b27",
+        "sparse": true,
+        "partition": "OMR",
+        "candidates": [
+          33
+        ],
+        "capacity": 52428800,
+        "matches_reference": false
+      },
+      {
+        "slot": "CSC",
+        "name": "prism.img",
+        "logical": 1415577600,
+        "decoded": 969609592,
+        "sha256": "cadbb16524e041d281c4db7de591eafc03b8b68ae56b6ba0d544a6fc17269e25",
+        "sparse": true,
+        "partition": "PRISM",
+        "candidates": [
+          29
+        ],
+        "capacity": 943718400,
+        "matches_reference": false
+      },
+      {
+        "slot": "CSC",
+        "name": "optics.img",
+        "logical": 20971520,
+        "decoded": 1601672,
+        "sha256": "97f6fec72703bbbe60dceedc25c70662489f862e8b061f936115f791914995ed",
+        "sparse": true,
+        "partition": "OPTICS",
+        "candidates": [
+          30
+        ],
+        "capacity": 20971520,
+        "matches_reference": false
+      }
+    ],
+    "warnings": [
+      "XBL [38, 40]: one logical event, no hardware copy policy inferred",
+      "XBL_CONFIG [39, 41]: one logical event, no hardware copy policy inferred",
+      "USERDATA: capacity unknown, PIT block_count=0"
+    ],
+    "errors": [
+      "SUPER: 10171187200 > 9961472000",
+      "PRISM: 1415577600 > 943718400"
+    ]
+  }
+}

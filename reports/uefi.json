@@ -1,0 +1,76 @@
+{
+  "version": "0.1.0",
+  "command": "smoke",
+  "layout": "DVK5",
+  "entries": 87,
+  "source_csc_pit_sha256": "44bfb1f00be490ea8f8a7587ca521b1905480e0e1637778d9bcea4862aa8b962",
+  "boards": {
+    "qemu": {
+      "board": "qemu",
+      "soc": "QEMU virt",
+      "defconfig": "qemu_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 192,
+      "loader": "driver",
+      "dram_span_mib": 6144,
+      "owned_mib": 4096,
+      "cpu_regs": "0,1,2,3",
+      "board_sha256": "57eced97bd444ba1313d800a6512ff74b7dc0be883939c08bfa3035ea43381b6"
+    },
+    "tablet": {
+      "board": "gts7xlwifi",
+      "soc": "SM8250",
+      "defconfig": "gts7xlwifi_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 512,
+      "loader": "firmware",
+      "dram_span_mib": 8192,
+      "owned_mib": 640,
+      "cpu_regs": null,
+      "board_sha256": "ea1516f5bb82040b9b534c025b48475e988f2c6f5c130a56e6c4b64566450193"
+    },
+    "matches_pins": true,
+    "same_source_build": true,
+    "interchangeable": false
+  },
+  "named_esp": false,
+  "physical_writes": false,
+  "flash_authorized": false,
+  "errors": [],
+  "uefi": [
+    {
+      "accel": "tcg",
+      "cpus": 4,
+      "memory_mib": 6144,
+      "markers": [
+        "T970:UEFI_ENTRY",
+        "T970:FIXTURE_OK"
+      ],
+      "negative_control": false,
+      "exit_code": 0,
+      "serial": "UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)\r\nBdsDxe: loading Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nT970:UEFI_ENTRY\r\nT970:FIXTURE_OK\r\n",
+      "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "firmware_sha256": "5d3147294c56ce8cb636c57c181776a89bc7ba254274c35698dc5795758052d3",
+      "probe_sha256": "34d1c3b645d74739369494c70a9985d1347c6677d6c3a13812055cdcffa7f307",
+      "xnu_booted": false
+    },
+    {
+      "accel": "tcg",
+      "cpus": 4,
+      "memory_mib": 6144,
+      "markers": [
+        "T970:UEFI_ENTRY",
+        "T970:PROBE_FAILED"
+      ],
+      "negative_control": true,
+      "exit_code": 0,
+      "serial": "UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)\r\nBdsDxe: loading Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nT970:UEFI_ENTRY\r\nT970:PROBE_FAILED\r\n",
+      "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "firmware_sha256": "5d3147294c56ce8cb636c57c181776a89bc7ba254274c35698dc5795758052d3",
+      "probe_sha256": "34d1c3b645d74739369494c70a9985d1347c6677d6c3a13812055cdcffa7f307",
+      "xnu_booted": false
+    }
+  ]
+}

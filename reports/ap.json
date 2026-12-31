@@ -1,0 +1,349 @@
+{
+  "version": "0.1.0",
+  "command": "scan",
+  "layout": "DVK5",
+  "entries": 87,
+  "source_csc_pit_sha256": "44bfb1f00be490ea8f8a7587ca521b1905480e0e1637778d9bcea4862aa8b962",
+  "boards": {
+    "qemu": {
+      "board": "qemu",
+      "soc": "QEMU virt",
+      "defconfig": "qemu_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 192,
+      "loader": "driver",
+      "dram_span_mib": 6144,
+      "owned_mib": 4096,
+      "cpu_regs": "0,1,2,3",
+      "board_sha256": "57eced97bd444ba1313d800a6512ff74b7dc0be883939c08bfa3035ea43381b6"
+    },
+    "tablet": {
+      "board": "gts7xlwifi",
+      "soc": "SM8250",
+      "defconfig": "gts7xlwifi_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 512,
+      "loader": "firmware",
+      "dram_span_mib": 8192,
+      "owned_mib": 640,
+      "cpu_regs": null,
+      "board_sha256": "ea1516f5bb82040b9b534c025b48475e988f2c6f5c130a56e6c4b64566450193"
+    },
+    "matches_pins": true,
+    "same_source_build": true,
+    "interchangeable": false
+  },
+  "named_esp": false,
+  "physical_writes": false,
+  "flash_authorized": false,
+  "errors": [],
+  "archives": [
+    {
+      "slot": "AP",
+      "md5": "match",
+      "skipped": [
+        "meta-data",
+        "meta-data/fota.zip"
+      ]
+    }
+  ],
+  "source": "local files",
+  "image_count": 10,
+  "missing_reference_files": [
+    "BL/abl.elf",
+    "BL/xbl.elf",
+    "BL/xbl_config.elf",
+    "BL/tz.mbn",
+    "BL/hyp.mbn",
+    "BL/devcfg.mbn",
+    "BL/aop.mbn",
+    "BL/cmnlib.mbn",
+    "BL/cmnlib64.mbn",
+    "BL/qupv3fw.elf",
+    "BL/NON-HLOS.bin",
+    "BL/dspso.bin",
+    "BL/km4.mbn",
+    "BL/storsec.mbn",
+    "BL/sec.elf",
+    "BL/bksecapp.mbn",
+    "BL/tz_iccc.mbn",
+    "BL/tz_hdm.mbn",
+    "BL/apdp.mbn",
+    "BL/msadp.mbn",
+    "BL/uefi_sec.mbn",
+    "BL/multi_image.mbn",
+    "BL/quest.fv",
+    "BL/testvector.fv",
+    "BL/spunvm.bin",
+    "BL/vbmeta.img",
+    "BL/vaultkeeper.mbn",
+    "CSC/cache.img",
+    "CSC/omr.img",
+    "CSC/prism.img",
+    "CSC/optics.img"
+  ],
+  "plan": {
+    "items": [
+      {
+        "slot": "AP",
+        "name": "boot.img",
+        "logical": 71303168,
+        "decoded": 71303168,
+        "sha256": "aef99279a2335324a4b1aabfea732e1db504761f5b89aff86c7120e160cac1eb",
+        "sparse": false,
+        "partition": "BOOT",
+        "candidates": [
+          22
+        ],
+        "capacity": 71303168,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "recovery.img",
+        "logical": 86888448,
+        "decoded": 86888448,
+        "sha256": "59ae25744632691b3dff08061c8d0a74b2b6aca034df033a67b14d5ca8ff1970",
+        "sparse": false,
+        "partition": "RECOVERY",
+        "candidates": [
+          23
+        ],
+        "capacity": 86888448,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "super.img",
+        "logical": 9961472000,
+        "decoded": 8048989820,
+        "sha256": "f3e9a1428cbfcf92ba218ff84a49c067e095910f78c53d234b48ac1b5a448d7b",
+        "sparse": true,
+        "partition": "SUPER",
+        "candidates": [
+          28
+        ],
+        "capacity": 9961472000,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "dtbo.img",
+        "logical": 10485760,
+        "decoded": 10485760,
+        "sha256": "963d9ab9b07520d62fec96d201835f3bfc9a8a62a4518bfa3d36817a4147505f",
+        "sparse": false,
+        "partition": "DTBO",
+        "candidates": [
+          21
+        ],
+        "capacity": 10485760,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "persist.img",
+        "logical": 33554432,
+        "decoded": 77960,
+        "sha256": "84299e2df83b47dd6f4f4deac7ca05b24754d8bcc2eeb52c095dd8382fad4b31",
+        "sparse": true,
+        "partition": "PERSIST",
+        "candidates": [
+          8
+        ],
+        "capacity": 33554432,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "userdata.img",
+        "logical": 17179869184,
+        "decoded": 785707528,
+        "sha256": "a62eb028f0bfa992006ca8daae32efda511d1c370968f82dbfe9bf4a0eba9071",
+        "sparse": true,
+        "partition": "USERDATA",
+        "candidates": [
+          36
+        ],
+        "capacity": null,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "vbmeta.img",
+        "logical": 9408,
+        "decoded": 9408,
+        "sha256": "27b857e3c59a8b5f941540b9c5d947cd7b99efd2ac09cc92da9a3051b48117df",
+        "sparse": false,
+        "partition": "VBMETA",
+        "candidates": [
+          66
+        ],
+        "capacity": 65536,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "vbmeta_samsung.img",
+        "logical": 3392,
+        "decoded": 3392,
+        "sha256": "6dd004e6414448c79a0244707e88bfeadefb6fdfff840660a947eb32d82d3000",
+        "sparse": false,
+        "partition": "VBMETA_SAMSUNG",
+        "candidates": [
+          26
+        ],
+        "capacity": 65536,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "dqmdbg.img",
+        "logical": 16777216,
+        "decoded": 53360,
+        "sha256": "d2a2fef58bbacc8d79044556d14f3b719ef019dc4c544378bfe611688ef27019",
+        "sparse": true,
+        "partition": "DQMDBG",
+        "candidates": [
+          18
+        ],
+        "capacity": 16777216,
+        "matches_reference": true
+      },
+      {
+        "slot": "AP",
+        "name": "misc.bin",
+        "logical": 520704,
+        "decoded": 520704,
+        "sha256": "f0dca390440e27a8b29cfe584c83e7fe489f2ba2597bc85585ed2988be3c30e3",
+        "sparse": false,
+        "partition": "MISC",
+        "candidates": [
+          13
+        ],
+        "capacity": 1048576,
+        "matches_reference": true
+      }
+    ],
+    "warnings": [
+      "USERDATA: capacity unknown, PIT block_count=0"
+    ],
+    "errors": []
+  },
+  "simulation": {
+    "mode": "digest pages, no hardware writes",
+    "events": [
+      {
+        "partition": "BOOT",
+        "candidates": [
+          22
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "RECOVERY",
+        "candidates": [
+          23
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "SUPER",
+        "candidates": [
+          28
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "DTBO",
+        "candidates": [
+          21
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "PERSIST",
+        "candidates": [
+          8
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "USERDATA",
+        "candidates": [
+          36
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "VBMETA",
+        "candidates": [
+          66
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "VBMETA_SAMSUNG",
+        "candidates": [
+          26
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "DQMDBG",
+        "candidates": [
+          18
+        ],
+        "status": "modeled"
+      },
+      {
+        "partition": "MISC",
+        "candidates": [
+          13
+        ],
+        "status": "modeled"
+      }
+    ],
+    "before": "7df3ecebceb7e7146b8aa272e33add37a4f61aa2157b3fe337141250a6c15506",
+    "staged": "01af24fab20f16dee8387abe203e4a3b0dd83435657c0ee96381894533eef88d",
+    "after": "7df3ecebceb7e7146b8aa272e33add37a4f61aa2157b3fe337141250a6c15506",
+    "rollback_verified": true,
+    "skipped_after_fault": 0
+  },
+  "uefi": [
+    {
+      "accel": "tcg",
+      "cpus": 4,
+      "memory_mib": 6144,
+      "markers": [
+        "T970:UEFI_ENTRY",
+        "T970:AP_HEADERS_OK"
+      ],
+      "negative_control": false,
+      "exit_code": 0,
+      "serial": "UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)\r\nBdsDxe: loading Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nT970:UEFI_ENTRY\r\nT970:AP_HEADERS_OK\r\n",
+      "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "firmware_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+      "probe_sha256": "34d1c3b645d74739369494c70a9985d1347c6677d6c3a13812055cdcffa7f307",
+      "xnu_booted": false
+    },
+    {
+      "accel": "tcg",
+      "cpus": 4,
+      "memory_mib": 6144,
+      "markers": [
+        "T970:UEFI_ENTRY",
+        "T970:PROBE_FAILED"
+      ],
+      "negative_control": true,
+      "exit_code": 0,
+      "serial": "UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)\r\nBdsDxe: loading Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nBdsDxe: starting Boot0001 \"UEFI Misc Device\" from PciRoot(0x0)/Pci(0x1,0x0)\r\nT970:UEFI_ENTRY\r\nT970:PROBE_FAILED\r\n",
+      "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "firmware_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+      "probe_sha256": "34d1c3b645d74739369494c70a9985d1347c6677d6c3a13812055cdcffa7f307",
+      "xnu_booted": false
+    }
+  ]
+}
