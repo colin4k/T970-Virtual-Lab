@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.9 · XNU 读到设备树中的时钟参数
+
+云端 QEMU 执行了 XNU 原生 `PE_init_platform` 并返回。只改设备树中的 CPU 频率，XNU 读回值从 1.2 GHz 变为 1.6 GHz，总线和时基保持不变。频率为合成测试值。实验停在配置 WFE 之前，完整内核和 macOS 仍未启动。
+
+[实验与 Linux 复现](docs/platform-0.9.md) · [三组运行记录](reports/platform.json) · [内核续编](reports/build-kernel-0.9.json) · [候选符号](reports/providers-0.9.json) · [回归测试](reports/tests-0.9.txt)
+
 ## v0.8 · 进入 XNU 原生 C 启动函数
 
 QEMU 启动核进入原始 arm_init.o，复制了 1152 字节的启动参数，并从 cpu_data_init 返回。通过 QEMU 监视器读回的两份数据逐字节相同。实验在调用 PE_init_platform 时由观察程序接管。完整 XNU、macOS 和真机兼容性仍未验证。

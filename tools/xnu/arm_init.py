@@ -11,7 +11,8 @@ from pathlib import Path
 from bootstrap import ROOT, sha
 from bsd import arm64e
 from entry_link import TARGET
-from topology import cpu_tree
+from pe_fixture import platform_tree
+from topology import MACHINE_SHA, cpu_tree
 
 SOURCE = ROOT / "guest/arm-init"
 OSFMK = (
@@ -29,7 +30,58 @@ OSFMK = (
 LIBKERN = ("OSRuntime.cpo", "kernel_mach_header.o", "stack_protector.o")
 
 
-def build(work, folder, control=False, lib_stage="kernel"):
+def platform_objects(work, folder, entry, cc):
+    pe = entry.parents[1] / "pexpert/DEVELOPMENT"
+    objects = [entry / (name + ".o") for name in ("bzero", "strnlen", "strncmp")]
+    objects.extend(
+        pe / (name + ".o")
+        for name in (
+            "pe_init",
+            "pe_identify_machine",
+            "pe_gen",
+            "pe_bootargs",
+            "bootargs",
+            "device_tree",
+        )
+    )
+    src = work / "xnu-entry/osfmk/arm64/machine_routines.c"
+    if sha(src) != MACHINE_SHA:
+        raise ValueError("unexpected machine routines source")
+    (folder / "page_type.inc").write_bytes(
+        b"".join(src.read_bytes().splitlines(keepends=True)[2233:2244])
+    )
+    support = folder / "strings.o"
+    subprocess.run(
+        [
+            cc,
+            "-target",
+            "arm64e-apple-ios27.0",
+            "-c",
+            "-I",
+            folder,
+            "-ffreestanding",
+            "-fno-builtin",
+            "-mgeneral-regs-only",
+            "-Os",
+            SOURCE.parent / "platform/strings.c",
+            "-o",
+            support,
+        ],
+        check=True,
+    )
+
+    def instructions(obj):
+        text = subprocess.check_output(["llvm-objdump", "-d", obj], text=True)
+        body = text.partition("<_ml_page_protection_type>:")[2].partition("\n\n")[0]
+        return re.findall(r"^\s*[0-9a-f]+: ([0-9a-f]{8})\s", body, re.MULTILINE)
+
+    expected = instructions(entry / "machine_routines.o")
+    if not expected or instructions(support) != expected:
+        raise ValueError("page protection query differs from XNU")
+    return objects, support
+
+
+def build(work, folder, control=False, lib_stage="kernel", platform=False):
     pe = (ROOT / "out/pe-current").read_text().strip()
     if not re.fullmatch(r"pexpert\.[A-Za-z0-9]+", pe):
         raise ValueError("build tools/build-pexpert.sh first")
@@ -50,6 +102,10 @@ def build(work, folder, control=False, lib_stage="kernel"):
         raise ValueError("parser bundle changed")
     payload = esp / "EFI/UniXNU/Payloads"
     adt = payload / "kernel.macho.adt"
+    if platform:
+        original = adt.read_bytes()
+        for name, hz in (("base", 0), ("clock", 1200000000), ("alt", 1600000000)):
+            (folder / (name + ".adt")).write_bytes(platform_tree(original, hz))
     adt.write_bytes(cpu_tree(adt.read_bytes(), True))
     image = payload / "kernel.macho"
     image.unlink()
@@ -58,6 +114,10 @@ def build(work, folder, control=False, lib_stage="kernel"):
     objects = [entry / (name + ".o") for name in OSFMK] + [
         lib / name for name in LIBKERN
     ]
+    cc = work / "local/llvm/bin/clang"
+    if platform:
+        more, support = platform_objects(work, folder, entry, cc)
+        objects = objects[: len(OSFMK)] + more + objects[len(OSFMK) :] + [support]
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -73,7 +133,8 @@ def build(work, folder, control=False, lib_stage="kernel"):
             r"ARM64_RELOC_BRANCH26\s+" + function + r"\s*$", body, re.MULTILINE
         ):
             raise ValueError("runtime lacks the expected segment walk")
-    unused = (SOURCE / "unused.list").read_text().splitlines()
+    listing = (SOURCE.parent / "platform" if platform else SOURCE) / "unused.list"
+    unused = listing.read_text().splitlines()
     if (
         not unused
         or sorted(set(unused)) != unused
@@ -84,7 +145,6 @@ def build(work, folder, control=False, lib_stage="kernel"):
         "".join(f".globl {name}\n{name}:\n" for name in unused)
     )
     stop = folder / "observe.o"
-    cc = work / "local/llvm/bin/clang"
     ld = work / "local/CommandLineTools/usr/bin/ld"
     subprocess.run(
         [
@@ -93,6 +153,7 @@ def build(work, folder, control=False, lib_stage="kernel"):
             "arm64e-apple-ios27.0",
             "-I",
             folder,
+            *(["-DLAB_PLATFORM"] if platform else []),
             *(["-DLAB_TRAP_CONTROL"] if control else []),
             "-c",
             SOURCE / "observe.S",
@@ -158,22 +219,43 @@ def build(work, folder, control=False, lib_stage="kernel"):
         "_ml_default_rop_pid": "machine_routines_apple.o",
         "_PE_init_platform": "observe.o",
     }
+    if platform:
+        required.update(
+            {
+                "_PE_init_platform": "pe_init.o",
+                "_PE_state": "pe_init.o",
+                "_gPEClockFrequencyInfo": "pe_init.o",
+                "_pe_identify_machine": "pe_identify_machine.o",
+                "_pe_arm_get_soc_base_phys": "pe_identify_machine.o",
+                "_SecureDTInit": "device_tree.o",
+                "_SecureDTLookupEntry": "device_tree.o",
+                "_pe_init_debug": "pe_gen.o",
+                "_PE_parse_boot_argn": "bootargs.o",
+                "_configure_timer_apple_regs": "machine_routines_apple.o",
+                "_wfe_timeout_configure": "observe.o",
+                "_ml_page_protection_type": "strings.o",
+            }
+        )
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
     if any(origins.get(name) != [stop.name] for name in unused):
         raise ValueError("unavailable symbol collides with an actual provider")
     info = {
-        "mode": "arm-init",
+        "mode": "platform" if platform else "arm-init",
         "full_kernel": False,
         "trap_control": control,
         "providers": required,
-        "unused_sha256": sha(SOURCE / "unused.list"),
+        "unused_sha256": sha(listing),
         "unused_count": len(unused),
         "objects": {o.name: sha(o) for o in objects},
         "observer": sha(stop),
         "image_sha256": sha(image),
     }
+    if platform:
+        info["trees"] = {
+            name: sha(folder / (name + ".adt")) for name in ("base", "clock", "alt")
+        }
     for key, value in (("build-info", info), ("manifest", manifest())):
         (folder / (key + ".json")).write_text(json.dumps(value, indent=2) + "\n")
 
@@ -182,19 +264,23 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--work", type=Path, default=ROOT / "out/xnu")
     p.add_argument("--output", type=Path)
-    p.add_argument("--trap-control", action="store_true")
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--trap-control", action="store_true")
+    modes.add_argument("--platform", action="store_true")
     p.add_argument("--lib-stage", choices=("kernel", "runtime"), default="kernel")
     args = p.parse_args()
     work = args.work.resolve()
     output = args.output or work / (
         "arm-init-trap" if args.trap_control else "arm-init"
     )
+    if args.platform and not args.output:
+        output = work / "platform"
     if output.exists():
         p.error("use a fresh output directory")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent.resolve()) as temp:
         folder = Path(temp) / "fixture"
         folder.mkdir()
-        build(work, folder, args.trap_control, args.lib_stage)
+        build(work, folder, args.trap_control, args.lib_stage, args.platform)
         folder.rename(output)
     print("Created", output)

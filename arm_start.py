@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import platform_check as platform
 from boards import validate_payload, vm_command, vm_tools
 from handoff import APP, ENTRY, EXIT, FAILED, hashes
 from handoff import LOADER as DRIVER
@@ -106,7 +107,7 @@ def memory(channel, regions):
         values = []
         for address, size in regions:
             require(
-                size in (8, SIZE)
+                size in (8, 176, 200, SIZE)
                 and PA <= address <= PA + WINDOW - size
                 and address % 8 == 0,
                 "outside test window",
@@ -160,7 +161,16 @@ def verify(boot, calls, first, sy, case, segments, read):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    expected = [*COLD, *EARLY, *(["_nextsegfromheader"] * segments), *AFTER, *tail]
+    pe_case = case in platform.CASES
+    extra = platform.trace(case) if pe_case else []
+    expected = [
+        *COLD,
+        *EARLY,
+        *(["_nextsegfromheader"] * segments),
+        *AFTER,
+        *extra,
+        *tail,
+    ]
     require(calls == expected, "unexpected arm_init path: " + str(calls[:28]))
     high = args - PA + VA
     dest = sy["_const_boot_args"]
@@ -216,8 +226,9 @@ def verify(boot, calls, first, sy, case, segments, read):
     require(
         last["X06"] == dest and last["X07"] == WINDOW, "invalid BootArgs global or size"
     )
-    src, copy, pointer = read(
+    src, copy, pointer, *blocks = read(
         [(args, SIZE), (dest - VA + PA, SIZE), (sy["_BootArgs"] - VA + PA, 8)]
+        + (platform.regions(sy) if pe_case else [])
     )
     data = verify_copy(src, copy, pointer, dest, command)
     require(last["X08"] == int(data["adt_va"], 16), "ADT pointer changed")
@@ -239,10 +250,13 @@ def verify(boot, calls, first, sy, case, segments, read):
         "virtual_args": hex(high),
         "cpu_slot": hex(sy["_percpu_slot_cpu_data"]),
         "platform_call": {"vm_initialized": pe["X00"], "args": hex(pe["X01"])},
+        **(platform.inspect(case, first, data, blocks) if pe_case else {}),
     }
 
 
-def image_map(image):
+def image_map(image, pe_case=False):
+    checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
+    data = (*DATA, *platform.DATA) if pe_case else DATA
     binary = image.read_bytes()
     require(
         struct.unpack_from("<4I", binary) == (0xFEEDFACF, 0x100000C, 0x80000002, 2),
@@ -258,22 +272,26 @@ def image_map(image):
         segments += int(kind == 0x19)
         cursor += length
     require(cursor == 32 + size and segments > 0, "missing segments")
-    unused = (HERE / "guest/arm-init/unused.list").read_text().splitlines()
+    unused = (
+        (HERE / "guest" / ("platform" if pe_case else "arm-init") / "unused.list")
+        .read_text()
+        .splitlines()
+    )
     sy = {}
     nm = subprocess.check_output(["llvm-nm", "-n", image], text=True)
     for row in nm.splitlines():
         fields = row.split()
-        if len(fields) == 3 and fields[2] in (*CHECKS, *DATA, *unused):
+        if len(fields) == 3 and fields[2] in (*checks, *data, *unused):
             require(fields[2] not in sy, "duplicate symbol")
             sy[fields[2]] = int(fields[0], 16)
-    require(set(sy) == {*CHECKS, *DATA, *unused}, "missing arm_init checkpoint")
+    require(set(sy) == {*checks, *data, *unused}, "missing arm_init checkpoint")
     require(
         all(sy[name] == sy["_lab_unavailable"] for name in unused),
         "unexpected out-of-scope provider",
     )
-    watch = {sy[n] - (VA - PA if n in COLD else 0): n for n in CHECKS}
+    watch = {sy[n] - (VA - PA if n in COLD else 0): n for n in checks}
     require(
-        len(watch) == len(set(CHECKS))
+        len(watch) == len(set(checks))
         and all(VA <= v < VA + WINDOW for v in sy.values()),
         "overlapping or unmapped symbols",
     )
@@ -281,14 +299,15 @@ def image_map(image):
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    require(case in CASES and 1 <= seconds <= 300, "invalid scenario")
+    pe_case = case in platform.CASES
+    require((case in CASES or pe_case) and 1 <= seconds <= 300, "invalid scenario")
     root = base or HERE / "out/xnu"
     trap = case == "arm-trap"
-    folder = root / ("arm-init-trap" if trap else "arm-init")
+    folder = root / ("platform" if pe_case else "arm-init-trap" if trap else "arm-init")
     info = json.loads((folder / "build-info.json").read_text())
     require(
         info["full_kernel"] is False
-        and info["mode"] == "arm-init"
+        and info["mode"] == ("platform" if pe_case else "arm-init")
         and info["trap_control"] is trap
         and info["providers"]["_arm_init"] == "arm_init.o",
         "wrong arm_init fixture",
@@ -305,7 +324,17 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             manifest == hashes(esp) and info["image_sha256"] == manifest[image],
             "fixture changed",
         )
-        sy, watch, segments = image_map(esp / image)
+        sy, watch, segments = image_map(esp / image, pe_case)
+        if pe_case:
+            require(
+                info["providers"]["_PE_init_platform"] == "pe_init.o",
+                "missing native PE",
+            )
+            name = case.removeprefix("pe-")
+            tree = (folder / (name + ".adt")).read_bytes()
+            require(digest(tree) == info["trees"][name], "fixture ADT changed")
+            (esp / (image + ".adt")).write_bytes(tree)
+            validate_payload(esp, "qemu", config)
         cfg = esp / "EFI/UniXNU/unixnu.toml"
         if case == "arm-971":
             cfg.write_text(cfg.read_text().replace("t970lab=970", "t970lab=971"))

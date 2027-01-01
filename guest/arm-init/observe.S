@@ -1,5 +1,5 @@
 // Isolated QEMU fixture only. XNU supplies arm_init and cpu_data_init.
-// No platform expert, wake path, scheduler or complete VM subsystem.
+// No wake path, scheduler or complete VM subsystem.
 .text
 .p2align 11
 .globl _ExceptionVectorsBase
@@ -17,9 +17,16 @@ _lab_fault:
 _lab_failed:
     b _lab_park
 
-// Stop at the call boundary before the real platform expert.
+#ifdef LAB_PLATFORM
+// XNU arm_init has returned from PE_init_platform and the timer hook.
+.globl _wfe_timeout_configure
+_wfe_timeout_configure:
+    adrp x1, _BootArgs@PAGE
+    ldr x1, [x1, _BootArgs@PAGEOFF]
+#else
 .globl _PE_init_platform
 _PE_init_platform:
+#endif
     mrs x2, SCTLR_EL1
     mrs x3, TTBR0_EL1
     mrs x4, TTBR1_EL1
