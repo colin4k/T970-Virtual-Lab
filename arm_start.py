@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import bootcpu_check as cpu
 import platform_check as platform
 import wfe_check as wfe
 from boards import validate_payload, vm_command, vm_tools
@@ -108,7 +109,7 @@ def memory(channel, regions):
         values = []
         for address, size in regions:
             require(
-                size in (8, 176, 200, SIZE)
+                size in (8, 16, 24, 56, 160, 176, 200, 240, 1024, SIZE)
                 and PA <= address <= PA + WINDOW - size
                 and address % 8 == 0,
                 "outside test window",
@@ -146,7 +147,9 @@ def verify_copy(source, copy, pointer, dest, command):
 def verify(boot, calls, first, sy, case, segments, read):
     trap = case == "arm-trap"
     command = "t970lab=" + ("971" if case == "arm-971" else "970")
-    if case in wfe.CASES:
+    if case in cpu.CASES:
+        command = cpu.command(case)
+    elif case in wfe.CASES:
         command = wfe.command(case)
     require(
         all(
@@ -164,12 +167,15 @@ def verify(boot, calls, first, sy, case, segments, read):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    stream = case in wfe.CASES
+    threads = case in cpu.CASES
+    stream = threads or case in wfe.CASES
     pe_case = stream or case in platform.CASES
     profile = "pe-clock" if stream else case
     extra = platform.trace(profile) if pe_case else []
     if stream:
         extra.extend(wfe.TRACE)
+    if threads:
+        extra.extend(cpu.TRACE)
     expected = [
         *COLD,
         *EARLY,
@@ -236,14 +242,24 @@ def verify(boot, calls, first, sy, case, segments, read):
     src, copy, pointer, *blocks = read(
         [(args, SIZE), (dest - VA + PA, SIZE), (sy["_BootArgs"] - VA + PA, 8)]
         + (platform.regions(sy) if pe_case else [])
+        + (cpu.regions(case, sy) if threads else [])
         + ([(sy["_arm64_eventi"] - VA + PA, 8)] if stream else [])
     )
     data = verify_copy(src, copy, pointer, dest, command)
     require(last["X08"] == int(data["adt_va"], 16), "ADT pointer changed")
     word = blocks.pop() if stream else None
-    result = platform.inspect(profile, first, data, blocks) if pe_case else {}
+    result = platform.inspect(profile, first, data, blocks[:4]) if pe_case else {}
     if stream:
-        result.update(wfe.inspect(case, first, word, result["platform"]["timebase_hz"]))
+        result.update(
+            wfe.inspect(
+                "wfe-default" if threads else case,
+                first,
+                word,
+                result["platform"]["timebase_hz"],
+            )
+        )
+    if threads:
+        result.update(cpu.inspect(case, sy, first, blocks[4:]))
     return {
         "case": case,
         "passed": True,
@@ -266,12 +282,15 @@ def verify(boot, calls, first, sy, case, segments, read):
     }
 
 
-def image_map(image, pe_case=False, stream=False):
+def image_map(image, pe_case=False, stream=False, threads=False):
     checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
     data = (*DATA, *platform.DATA) if pe_case else DATA
     if stream:
         checks += wfe.CHECKS
         data += wfe.DATA
+    if threads:
+        checks += cpu.CHECKS
+        data += cpu.DATA
     binary = image.read_bytes()
     require(
         struct.unpack_from("<4I", binary) == (0xFEEDFACF, 0x100000C, 0x80000002, 2),
@@ -291,7 +310,15 @@ def image_map(image, pe_case=False, stream=False):
         (
             HERE
             / "guest"
-            / ("wfe" if stream else "platform" if pe_case else "arm-init")
+            / (
+                "bootcpu"
+                if threads
+                else "wfe"
+                if stream
+                else "platform"
+                if pe_case
+                else "arm-init"
+            )
             / "unused.list"
         )
         .read_text()
@@ -319,24 +346,26 @@ def image_map(image, pe_case=False, stream=False):
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    stream = case in wfe.CASES
+    threads = case in cpu.CASES
+    stream = threads or case in wfe.CASES
     pe_case = stream or case in platform.CASES
     require((case in CASES or pe_case) and 1 <= seconds <= 300, "invalid scenario")
     root = base or HERE / "out/xnu"
     trap = case == "arm-trap"
-    folder = root / (
-        "wfe"
+    mode = (
+        cpu.folder(case)
+        if threads
+        else "wfe"
         if stream
         else "platform"
         if pe_case
-        else "arm-init-trap"
-        if trap
         else "arm-init"
     )
+    folder = root / ("arm-init-trap" if trap else mode)
     info = json.loads((folder / "build-info.json").read_text())
     require(
         info["full_kernel"] is False
-        and info["mode"] == ("wfe" if stream else "platform" if pe_case else "arm-init")
+        and info["mode"] == mode
         and info["trap_control"] is trap
         and info["providers"]["_arm_init"] == "arm_init.o",
         "wrong arm_init fixture",
@@ -353,7 +382,7 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             manifest == hashes(esp) and info["image_sha256"] == manifest[image],
             "fixture changed",
         )
-        sy, watch, segments = image_map(esp / image, pe_case, stream)
+        sy, watch, segments = image_map(esp / image, pe_case, stream, threads)
         if pe_case:
             require(
                 info["providers"]["_PE_init_platform"] == "pe_init.o",
@@ -378,7 +407,11 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
         if case == "arm-971":
             cfg.write_text(cfg.read_text().replace("t970lab=970", "t970lab=971"))
         if stream:
-            cfg.write_text(cfg.read_text().replace("t970lab=970", wfe.command(case)))
+            cfg.write_text(
+                cfg.read_text().replace(
+                    "t970lab=970", cpu.command(case) if threads else wfe.command(case)
+                )
+            )
         inputs = hashes(esp)
         channel = Path(tmp) / "qmp"
         for suffix in (".in", ".out"):

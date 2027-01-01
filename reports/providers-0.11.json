@@ -1,0 +1,1570 @@
+{
+  "entry_report_sha256": "ca780656fe6cbfae7d36120e54b52a410593d2dbcbcbfd567f10b7377a877ace",
+  "kernel_objects": 824,
+  "other_objects_scanned": 772,
+  "missing_in_entry_link": 598,
+  "symbols_with_candidates": 445,
+  "direct_references": {
+    "start.o": {
+      "direct_missing_count": 0,
+      "with_candidates": [],
+      "without_candidates": []
+    },
+    "arm_init.o": {
+      "direct_missing_count": 18,
+      "with_candidates": [
+        "_OSRuntimeSignStructors",
+        "_OSRuntimeSignStructorsInFileset",
+        "___stack_chk_fail",
+        "___stack_chk_guard",
+        "_bootprofile_wake_from_sleep",
+        "_disableConsoleOutput",
+        "_kdebug_enable",
+        "_kdebug_wake",
+        "_kernel_debug",
+        "_kernel_debug_string_early",
+        "_kptimer_curcpu_up",
+        "_machine_timeout_init",
+        "_serialmode",
+        "_switch_to_serial_console",
+        "_thread_bootstrap",
+        "_timer_call_init"
+      ],
+      "without_candidates": [
+        "_early_random",
+        "_sched_preemption_disable_debug_mode"
+      ]
+    },
+    "status.o": {
+      "direct_missing_count": 21,
+      "with_candidates": [
+        "_core_analytics_allocate_event",
+        "_core_analytics_send_event",
+        "_current_task",
+        "_get_bsdtask_info",
+        "_get_threadtask",
+        "_kalloc_type_impl_internal",
+        "_kfree_type_impl_internal",
+        "_os_ref_init_count_internal",
+        "_os_ref_release_barrier_internal",
+        "_proc_name_address",
+        "_strlcpy",
+        "_thread_get_sigreturn_diversifier",
+        "_thread_get_sigreturn_token",
+        "_thread_lck_grp",
+        "_zalloc_flags",
+        "_zfree"
+      ],
+      "without_candidates": [
+        "_lck_spin_lock_grp",
+        "_lck_spin_unlock",
+        "_read_random",
+        "_saved_state_to_thread_state32",
+        "_thread_state32_to_saved_state"
+      ]
+    },
+    "machine_routines.o": {
+      "direct_missing_count": 41,
+      "with_candidates": [
+        "_OSIncrementAtomic",
+        "_PEHaltRestart",
+        "___ubsan_handle_sub_overflow_minimal",
+        "_clock_init",
+        "_current_task",
+        "_delay",
+        "_get_threadtask",
+        "_kdebug_enable",
+        "_kernel_debug",
+        "_kernel_map",
+        "_kmem_free_guard",
+        "_lck_mtx_lock",
+        "_lck_mtx_lock_spin",
+        "_lck_mtx_unlock",
+        "_machine_info",
+        "_machine_timeout_init",
+        "_printf",
+        "_sched_clutch_dispatch",
+        "_sched_cpu_init_completed",
+        "_sched_debug_flags",
+        "_shared_region_find_key",
+        "_smr_cpu_init",
+        "_task_coalition_update_gpu_stats",
+        "_timer_queue_shutdown",
+        "_vm_page_create",
+        "_vm_page_create_canonical",
+        "_vm_page_free_list",
+        "_vm_page_kernelcache_count",
+        "_vm_page_locks",
+        "_vm_page_wire_count",
+        "_vm_page_wire_count_initial",
+        "_vm_shared_region_deallocate",
+        "_vm_shared_region_get"
+      ],
+      "without_candidates": [
+        "_bcopy_phys",
+        "_early_random",
+        "_flsll",
+        "_io_map",
+        "_machine_read_midr",
+        "_random_cpu_init",
+        "_thread_get_cthread_self",
+        "_thread_set_cthread_self"
+      ]
+    }
+  },
+  "candidate_objects": {
+    "bsd/DEVELOPMENT/bsd_init.o": "4426827616b15470484a36ed1f66c676c96d1887929008ecaa0ddbdb4a284c45",
+    "bsd/DEVELOPMENT/crc32.o": "6923147a8e5c3b9373d92079180281a3c33624db016a87fcc063ab0285686104",
+    "bsd/DEVELOPMENT/dtrace.o": "c81e006cf6f52216f73e20bbf727ba8897a914c775c0e5e8093bdf8939127293",
+    "bsd/DEVELOPMENT/kdebug.o": "21bb9901b504f8095179fd724c5a072c300f2139a2b2cb57c2c1a13280e915e0",
+    "bsd/DEVELOPMENT/kdebug_common.o": "f1a80a850dcc7aa40406d622c47359865c7b348ae2a0e812fb55700856da3263",
+    "bsd/DEVELOPMENT/kern_credential.o": "1bb0d464e18df2e5e38e4bf27f7942f1350aae5fb049cc48b68904b17069ee1d",
+    "bsd/DEVELOPMENT/kern_cs.o": "b913b73fe769aabe89db33c6c9740d17a85fac5388bc94da601ab7a33f8495e4",
+    "bsd/DEVELOPMENT/kern_csr.o": "5a31d63b3b817f2f566375a4e56ea49288e6d1feffa1b5ebe5b0fc9e2f7dffb2",
+    "bsd/DEVELOPMENT/kern_exit.o": "9e5be015a7db9f1fb5d2d2ba177f097d25a937b0e69a972ae4182bd1cfab10fd",
+    "bsd/DEVELOPMENT/kern_fork.o": "7f16860f4953880945bded8e90d36495e77fdb50e1fabaf733b4fdf137d5cdb5",
+    "bsd/DEVELOPMENT/kern_guarded.o": "e9184620aa8877d3cab9316d62dbba2d7300cb23bcee88050cb8ce0a1efdaeda",
+    "bsd/DEVELOPMENT/kern_proc.o": "0f8734a061e8ffa059496bde913b21fc877ec234c5ae64a474b15cfe46c26cac",
+    "bsd/DEVELOPMENT/pthread_workqueue.o": "94b67d5ef1bcb2dea2ff8979e21fef83525a0e6ca70ccc6231c35ac0510699bf",
+    "bsd/DEVELOPMENT/random.o": "6359c62bb80ccede125b4911c36bad3caa75d3a3b1ef7aaad9bb32a934909792",
+    "bsd/DEVELOPMENT/unix_startup.o": "c628f83961edf3908423d84b6d24a4a5cbcce2506f7ea019aa3509c800c7a38d",
+    "bsd/DEVELOPMENT/vfs_subr.o": "ce38377ecabfa6e94fd91a15a7f38385f6577ad35d2eeb4dd6602d031c949ebf",
+    "bsd/DEVELOPMENT/vfs_syscalls.o": "ad72d9539b99ee3ccaf80763514a6ae0f0290dbdfa510723aebcc1971064cdfe",
+    "iokit/DEVELOPMENT/IOCPU.cpo": "3b6192d05f17471060b349e293c78ab32aff2ab4f626bc17aef59ed285b4d676",
+    "iokit/DEVELOPMENT/IODeviceTreeSupport.cpo": "cf9d417e202bf01b21b2d75780535fb144bb77b4a1cdb1a85f98eb7e9815f9fd",
+    "iokit/DEVELOPMENT/IOPMrootDomain.cpo": "46c69ea8f4e3ab1e3012edcdd045aecde168403f1b0458079c40494124f825d4",
+    "iokit/DEVELOPMENT/IOPlatformExpert.cpo": "20dbf05a73fd9dee94a8cac35c9172ddec21e7108f34b863612f818870d2a66c",
+    "iokit/DEVELOPMENT/IOPlatformIO.cpo": "05be33e6c1d488889061a6dde807df35bb9deb000e1204286766377789640253",
+    "iokit/DEVELOPMENT/IOStartIOKit.cpo": "b1ec426ca7a6de398c76a9e44ed9bb0c24e6006183406dca90e170a37058dc4a",
+    "libkern/DEVELOPMENT/OSAtomicOperations.o": "ccda5aae1ed9f56bcd4d12a79d06f6a588fa26325a32df47e894e782879c7c66",
+    "libkern/DEVELOPMENT/OSKext.cpo": "b73003056f1a38f60e23fb8195b53f9d85beba7e2b87d943ee51ee87f9e6cc59",
+    "libkern/DEVELOPMENT/OSKextLib.cpo": "17e00dd5435c91969d68818832fd2c98d1585dc851a178ff12275d86d7736794",
+    "libkern/DEVELOPMENT/OSRuntime.cpo": "0748a51da263979d8934ead99f0c807a01139802b22e2b5d81e34ce7455b4400",
+    "libkern/DEVELOPMENT/amfi.o": "6d55083bbcc61c16b042a26de8f350ab42aef093b1404dca0147604679918b45",
+    "libkern/DEVELOPMENT/kernel_mach_header.o": "2964aba297f2a8116a4cd0785577b245a53a67fb646c2b52ac9cb5c5fc4b047e",
+    "libkern/DEVELOPMENT/libclosuredata.o": "0b7ae55e8c9c9a441f0dbef2f09262e43eac3827be08d727c2d4fe9b68231c17",
+    "libkern/DEVELOPMENT/log.o": "fc36aa1f5a801d6b08d1868f4b786781b20a84dfeaf312f919babb182380fd51",
+    "libkern/DEVELOPMENT/refcnt.o": "ebf409d88eed8541a9e93fff9a595929ff68f5e583a664586f69a8aa54860b01",
+    "libkern/DEVELOPMENT/stack_protector.o": "ac59419386f1a44ea22978c360e4aeb6052b80e99c6fb95f7ff1b59c87cfe1ac",
+    "libkern/DEVELOPMENT/uuid.o": "17739605ec9c02e3a73e0cfcd01f8fb9192f0ac262c6446da555936ac43d9583",
+    "osfmk/DEVELOPMENT/ast.o": "0de5910dcaeb6bc25db360a3ccd5df8a61a86c293f04d82e46f0e2c8dd337381",
+    "osfmk/DEVELOPMENT/atm.o": "9720e1c9a552cb4223331ca500537b375b08c35ce59c5928d60fce50bbce20ec",
+    "osfmk/DEVELOPMENT/bootprofile.o": "f83aabacf5175b4edb62ef075913e02b4fa7fe032ce604244912722a6fb0abbd",
+    "osfmk/DEVELOPMENT/bsd_kern.o": "2af3a02f9759ce59166733fc45aac76bdf3c7a9f0e8448917d87db8bedcb8f13",
+    "osfmk/DEVELOPMENT/clock.o": "18a22515ae0e10184b01f8ff7ee0291762d77f7bd4512a9738b5786716c8ccc7",
+    "osfmk/DEVELOPMENT/clock_oldops.o": "62e3ba582b5e5a0a52ce38b69a61ac3856ec50edcdf0f79a70ec9228e37ee7aa",
+    "osfmk/DEVELOPMENT/coalition.o": "9bbe9d8384f417ed09cc95070ffdb7872b927e6a220430cd1f934442f5807ee8",
+    "osfmk/DEVELOPMENT/core_analytics.o": "72e49d74fa952ec310763b827299178c53d24249f0be3bdd1d281aa82896f835",
+    "osfmk/DEVELOPMENT/device_init.o": "70d6f8aa0edf8b84f69701da25878c96736a5af6a35b5ab235c99ce1c8beedbc",
+    "osfmk/DEVELOPMENT/exception.o": "0aad1e8f18ede69af3cdadd838b2effe83eff519b72829bb11b809a5e826510a",
+    "osfmk/DEVELOPMENT/ext_paniclog.o": "a3c90e0b6ce5adbc9b79189e96535942c04d4951fc5848c97ecd36c37aed1519",
+    "osfmk/DEVELOPMENT/host.o": "e431cff7edfa2cf842848111e3b9835e82b120284990fc5be9dfeb68e1fddc78",
+    "osfmk/DEVELOPMENT/iotrace.o": "f19a7856d0bfa4bb940fadb78c478785fe1c9c67ff732cc99a5ce99719de923a",
+    "osfmk/DEVELOPMENT/ipc_host.o": "e3d4beaeb1f44d1381becdc28f1a0355324bd39de0c3e75a642c63f1e54b5b33",
+    "osfmk/DEVELOPMENT/ipc_tt.o": "332c2a2ec0e75008542a6b75524a5ce67e761a22cb1a20f7fac8f08968f38c0e",
+    "osfmk/DEVELOPMENT/ipc_voucher.o": "1abf283a37a905605167af11f736121af0d95b56786d7346e99e7fe58e16e412",
+    "osfmk/DEVELOPMENT/kalloc.o": "9b063c7421513059c8424a98e41fb8c5b0bbf00642bbce9dd49bd2b1153159e4",
+    "osfmk/DEVELOPMENT/kdp_common.o": "db10b63d25f3d1091bd13583b995c106103baa1e8d26e7147863b647bf30d909",
+    "osfmk/DEVELOPMENT/kdp_core.o": "6369217eb4be1fee43eff3f1027d9a528960819f0a926c0eb10164e51f1334dc",
+    "osfmk/DEVELOPMENT/kdp_udp.o": "660677f962db6f0f06b6a0c668784f352a078d5d6c48dcb81246ad964fd4b66d",
+    "osfmk/DEVELOPMENT/kern_cdata.o": "bc739688fccd4a0e8d1f4c499ec6486449eb62a30dac325c91a65562a86ea351",
+    "osfmk/DEVELOPMENT/kern_stackshot.o": "0e02baeaddec7245f4ce4a6c05cdf4cbd0ccaae1e87deda6c2ac8ed977b6fa42",
+    "osfmk/DEVELOPMENT/kernel_tests.o": "13f30e0ec248e03d5b9b41a45f7dfbdeee5a5471af6d091bd1b99cb19495362f",
+    "osfmk/DEVELOPMENT/kperf.o": "a56c4f3506424a4fab3f933cfd952a121fd01a9bd9f4a9ebcefb39c234623152",
+    "osfmk/DEVELOPMENT/kptimer.o": "ce9c76562ca94640a13b2a1291269cb556f9ac4860164c84ad8b418654c55756",
+    "osfmk/DEVELOPMENT/ktest.o": "21fb0a51f70c1598b0383fde420dbf74b26f90ddd29a6980cf4005602a81bbdc",
+    "osfmk/DEVELOPMENT/ktest_accessor.o": "24e6e2af49f5549153613751ba8ac21a6c7d4695c80eaf58600de1eb3f1d3234",
+    "osfmk/DEVELOPMENT/ktest_global.o": "fd253c47c7ce7c6ac7b9dc511ec07ade84c27d70c831a6660dc5491841afa354",
+    "osfmk/DEVELOPMENT/lazy.o": "c4da93360d3b2ee46ba6396c7eed17040f68b645a572e76b950fe997565299a6",
+    "osfmk/DEVELOPMENT/ledger.o": "01defa2cfff4b54e14c85f7b923b193391e2adeb8277dfcfd1b66aa423e8f2c7",
+    "osfmk/DEVELOPMENT/lock_group.o": "f2cf9d82523904a65bcd58806f75d8acdb2f4c0f8cf7b0bd832513e037cd2405",
+    "osfmk/DEVELOPMENT/lock_mtx.o": "b0a224e463d1ee14968efc85cdcde6df795a6248d671f418ab3a1825d7ec1cb3",
+    "osfmk/DEVELOPMENT/lock_rw_old.o": "26439bcaa03c9a103df4195a947a3de7395d83a1f5d483686c759725c8a1c503",
+    "osfmk/DEVELOPMENT/lock_ticket.o": "be8efb910114f9e53c8929d96aca47d27bf30d1a615d9f77608e1daaf2a61d95",
+    "osfmk/DEVELOPMENT/locks.o": "c96f5333ea308a1349876ba082dfc52e5dbbb57437b36b3547dd38e622aa0350",
+    "osfmk/DEVELOPMENT/machine.o": "e0a89b45a40b148ff6526ae57f7bf4f82bef37d88839255b53b0d62500e2e9f6",
+    "osfmk/DEVELOPMENT/out_shmem.o": "29033aad2211bd3e725a13b4f31909215c2eb1233e1b2d73bbfb8118debc0106",
+    "osfmk/DEVELOPMENT/printf.o": "c76af38b4bddefec618560c8b2b1736757c23607a6915524dbaa50acb59042a7",
+    "osfmk/DEVELOPMENT/priority.o": "b645d308e428bfde0d103fee3bff8433e689ca00877f3bdaf6e7eb3a92ad4531",
+    "osfmk/DEVELOPMENT/recount.o": "b5a120397891d4524d5285ab67797e5e759461b4c179d3c8ef494b1dd4a0233a",
+    "osfmk/DEVELOPMENT/restartable.o": "117c5bef1bdf2b77ba7ed17d14c44be295c05dacdd9fa940bcac33e4fb4e2570",
+    "osfmk/DEVELOPMENT/sched_average.o": "4dcdb4919ec2af7acfd78bad2ed9828f0420c2e241dcf4f8d994dcf968cb9623",
+    "osfmk/DEVELOPMENT/sched_clutch.o": "2eea7e39033094a2d8917ab30433cb990852ca3b831f7b246b6d28372a844d87",
+    "osfmk/DEVELOPMENT/sched_common.o": "a8f2fa70b66c25016a926a0593ccc81dc8c6f28253f72a3b72ea096108f440a7",
+    "osfmk/DEVELOPMENT/sched_prim.o": "9134b7c62fc23e423585c55fade49a2db58e863af5b7fb59b0db20076f779b26",
+    "osfmk/DEVELOPMENT/serial_console.o": "361f1f3b8ea602b7c795b9e022d705785f8bcdf3eb38ce8fffd933a347e50da9",
+    "osfmk/DEVELOPMENT/serial_general.o": "bf805eec090a82d5df48f55b90d91e6f0cca6c9d1ad47d8f3cb607e0f8933dd2",
+    "osfmk/DEVELOPMENT/sfi.o": "ce4207ad046d60a24dbbec2f4748a788fa944710cbc51980de20e62c29a70f8a",
+    "osfmk/DEVELOPMENT/smr.o": "807d3986de4a468a06b9fef40a815be0a99c21ffbd88b9205d16fad02664f1d9",
+    "osfmk/DEVELOPMENT/socd_client.o": "040e6ecb09df187963d562657c2485cfe564ca6ea54afe7513df18e3d0e63ead",
+    "osfmk/DEVELOPMENT/stack.o": "48f491e67fbd65ac95eb131260eb130af6487953053816ebd37f8386f2a9b243",
+    "osfmk/DEVELOPMENT/subrs.o": "0a5048d00a51f593c7a65e359f572e46e764f30dc8c0d4fa657355fe4eee34a2",
+    "osfmk/DEVELOPMENT/task.o": "ab58c32fe37018a849c8f5f597f8b7b31c5a8a252e27eeb49fe3e174f98e59fe",
+    "osfmk/DEVELOPMENT/task_ref.o": "f5af0ac1637545af1787915dcf88af592c5903fde6352bbf7e092e3f53a1d378",
+    "osfmk/DEVELOPMENT/thread.o": "fc9eaaa318fb41deb0855c865601d8813ed0532c566a8bf9ffd86bcdd5826123",
+    "osfmk/DEVELOPMENT/thread_act.o": "f0fd67e069ee7c2754192248519fe3f2f8fdd0a329c0628f80ada03fb58a035d",
+    "osfmk/DEVELOPMENT/thread_group.o": "e076d1a084dd6dd6e5bbf89cdb50b7af463ea2a6172d85f6c49c1b9d2c5c84ed",
+    "osfmk/DEVELOPMENT/thread_policy.o": "5c741e76c0095c14960abb22728cb31aae59d0f48578b68b319a0623aab0fd2b",
+    "osfmk/DEVELOPMENT/timeout.o": "9ac084c7e1d751eb7ea9790201b175437f3a7a12451714f4ed6d086ed2d096a4",
+    "osfmk/DEVELOPMENT/timer_call.o": "0e4eb9227a1b5b520faf2522899a479477c0141f10520840d3367ccc273e7aa2",
+    "osfmk/DEVELOPMENT/trap_telemetry.o": "588f6a3bc56d9dcf4e63dcb8d501fa626c4631456bf943a6731dc94449808cc0",
+    "osfmk/DEVELOPMENT/turnstile.o": "5fe244a2aa682f51fbec1a9626d53d3e4b8ecaa40e1635b94f58a0ce8b2857c7",
+    "osfmk/DEVELOPMENT/video_console.o": "9cd9901f58cc4548ae866b5a2f02ec7e67c4893554aabb72b2ef2704f43f9eb1",
+    "osfmk/DEVELOPMENT/vm_compressor.o": "06eb6ec9ce84ecab3150f1e3227c47f606b7cf79fddf85f92f2c4f7561a4ff7b",
+    "osfmk/DEVELOPMENT/vm_compressor_backing_store.o": "2611feadb59824849fbc5d58b4263b481916760c78106d9eca2329aa50c16737",
+    "osfmk/DEVELOPMENT/vm_fault.o": "afa10dda976358e1dab31ba3a3ca17b47a5bf25cc6a8786a117aabfebb5eb25d",
+    "osfmk/DEVELOPMENT/vm_init.o": "456d6b58ae8ddd2910374ec0af0969d0ff0030dd9020f05c96b7fa0257093056",
+    "osfmk/DEVELOPMENT/vm_kern.o": "200ab1a563fd52ed8bb2f045e65d64340c7167d850f21bb2fcad9ba561d9ebb4",
+    "osfmk/DEVELOPMENT/vm_map.o": "bf98531a5e0e5aa4b6f0be4f73b2f94a594ee24cf3f10e2eb465315ea7b18c5b",
+    "osfmk/DEVELOPMENT/vm_object.o": "0dfe0e6231a83c728a64981c52b896594950395c6126ffb4adb85fe856c9b81b",
+    "osfmk/DEVELOPMENT/vm_pageout.o": "33ccb2bb4b80c38684017b4bb62fe46cc873dd33a29649b3d234df24f4fa4e8f",
+    "osfmk/DEVELOPMENT/vm_pmap.o": "f25531ce9d5e79265023874ab8d4423da904ae3256ea3306056c03c1dde2c446",
+    "osfmk/DEVELOPMENT/vm_resident.o": "f111a670677b815c48636e41dd908f1fd241838bb6a7f84b523192a66266eec5",
+    "osfmk/DEVELOPMENT/vm_shared_region.o": "3dcac6876277df784bf8ebdde33f5798d5524407daff40a261949f41f952bd90",
+    "osfmk/DEVELOPMENT/vm_shared_region_pager.o": "ab342e1997b248311d57adf47b15512c446350cf47d7eccbf33e91068e8f97b3",
+    "osfmk/DEVELOPMENT/vm_user.o": "dca083fae80b1e0cdb8df43c62321cf998e3ab90f448fb5c1d67b7b3648231a9",
+    "osfmk/DEVELOPMENT/zalloc.o": "ed42090d4bc8c662f037b34ea334cdba643f086d71639df6f82e1883525391d1",
+    "san/DEVELOPMENT/ubsan_minimal.o": "1b6dd27c59dd352b629e9229c01e4b4fd478b5d223bf4f6c6e9653ea03812846",
+    "security/DEVELOPMENT/mac_base.o": "8fe7b977ee76a8b61903ede6e8653e3cfabc48596df2a922bad069ad3a9d7c4e",
+    "security/DEVELOPMENT/mac_mach.o": "cf3550ee69b0bcd810bbfc44a579564a64fd2320527b4e52a4d15fbe27c89940"
+  },
+  "candidates": {
+    "_AMFI_bootarg_disable_mach_hardening": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_ConfigureIOKit": [
+      "iokit/DEVELOPMENT/IOStartIOKit.cpo"
+    ],
+    "_IODTGetDefault": [
+      "iokit/DEVELOPMENT/IODeviceTreeSupport.cpo"
+    ],
+    "_IODTGetLoaderInfo": [
+      "iokit/DEVELOPMENT/IODeviceTreeSupport.cpo"
+    ],
+    "_InitIOKit": [
+      "iokit/DEVELOPMENT/IOStartIOKit.cpo"
+    ],
+    "_KHEAP_DATA_PRIVATE": [
+      "osfmk/DEVELOPMENT/kalloc.o"
+    ],
+    "_OSAddAtomic": [
+      "libkern/DEVELOPMENT/OSAtomicOperations.o"
+    ],
+    "_OSAddAtomic16": [
+      "libkern/DEVELOPMENT/OSAtomicOperations.o"
+    ],
+    "_OSAddAtomic64": [
+      "libkern/DEVELOPMENT/OSAtomicOperations.o"
+    ],
+    "_OSCompareAndSwap16": [
+      "libkern/DEVELOPMENT/OSAtomicOperations.o"
+    ],
+    "_OSCompareAndSwap64": [
+      "libkern/DEVELOPMENT/OSAtomicOperations.o"
+    ],
+    "_OSCompareAndSwapPtr": [
+      "libkern/DEVELOPMENT/OSAtomicOperations.o"
+    ],
+    "_OSIncrementAtomic": [
+      "libkern/DEVELOPMENT/OSAtomicOperations.o"
+    ],
+    "_OSKextRemoveKextBootstrap": [
+      "libkern/DEVELOPMENT/OSKextLib.cpo"
+    ],
+    "_OSRuntimeSignStructors": [
+      "libkern/DEVELOPMENT/OSRuntime.cpo"
+    ],
+    "_OSRuntimeSignStructorsInFileset": [
+      "libkern/DEVELOPMENT/OSRuntime.cpo"
+    ],
+    "_PEHaltRestart": [
+      "iokit/DEVELOPMENT/IOPlatformExpert.cpo"
+    ],
+    "_PEHaltRestartInternal": [
+      "iokit/DEVELOPMENT/IOPlatformExpert.cpo"
+    ],
+    "_PEInitiatePanic": [
+      "iokit/DEVELOPMENT/IOPlatformExpert.cpo"
+    ],
+    "_PESavePanicInfo": [
+      "iokit/DEVELOPMENT/IOPlatformExpert.cpo"
+    ],
+    "_PE_cpu_machine_init": [
+      "iokit/DEVELOPMENT/IOCPU.cpo"
+    ],
+    "_PE_cpu_machine_quiesce": [
+      "iokit/DEVELOPMENT/IOCPU.cpo"
+    ],
+    "_PE_cpu_power_check_kdp": [
+      "iokit/DEVELOPMENT/IOCPU.cpo"
+    ],
+    "_PE_cpu_signal": [
+      "iokit/DEVELOPMENT/IOCPU.cpo"
+    ],
+    "_PE_cpu_signal_cancel": [
+      "iokit/DEVELOPMENT/IOCPU.cpo"
+    ],
+    "_PE_cpu_signal_deferred": [
+      "iokit/DEVELOPMENT/IOCPU.cpo"
+    ],
+    "_PE_cpu_start_internal": [
+      "iokit/DEVELOPMENT/IOCPU.cpo"
+    ],
+    "_PE_handle_platform_error": [
+      "iokit/DEVELOPMENT/IOPlatformIO.cpo"
+    ],
+    "_StartIOKitMatching": [
+      "iokit/DEVELOPMENT/IOStartIOKit.cpo"
+    ],
+    "__NSConcreteGlobalBlock": [
+      "libkern/DEVELOPMENT/libclosuredata.o"
+    ],
+    "___stack_chk_fail": [
+      "libkern/DEVELOPMENT/stack_protector.o"
+    ],
+    "___stack_chk_guard": [
+      "libkern/DEVELOPMENT/stack_protector.o"
+    ],
+    "___strncpy_chk": [
+      "osfmk/DEVELOPMENT/subrs.o"
+    ],
+    "___ubsan_handle_add_overflow_minimal": [
+      "san/DEVELOPMENT/ubsan_minimal.o"
+    ],
+    "___ubsan_handle_mul_overflow_minimal": [
+      "san/DEVELOPMENT/ubsan_minimal.o"
+    ],
+    "___ubsan_handle_sub_overflow_minimal": [
+      "san/DEVELOPMENT/ubsan_minimal.o"
+    ],
+    "___zone_site_register": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "__doprnt": [
+      "osfmk/DEVELOPMENT/printf.o"
+    ],
+    "__doprnt_log": [
+      "osfmk/DEVELOPMENT/printf.o"
+    ],
+    "__os_log_default": [
+      "libkern/DEVELOPMENT/log.o"
+    ],
+    "__vm_object_allocate": [
+      "osfmk/DEVELOPMENT/vm_object.o"
+    ],
+    "_abort_panic_transfer": [
+      "osfmk/DEVELOPMENT/kdp_udp.o"
+    ],
+    "_amfi": [
+      "libkern/DEVELOPMENT/amfi.o"
+    ],
+    "_assert_wait": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_assert_wait_timeout": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_ast_check": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_ast_taken_kernel": [
+      "osfmk/DEVELOPMENT/ast.o"
+    ],
+    "_ast_taken_user": [
+      "osfmk/DEVELOPMENT/ast.o"
+    ],
+    "_atm_get_diagnostic_config": [
+      "osfmk/DEVELOPMENT/atm.o"
+    ],
+    "_atm_init": [
+      "osfmk/DEVELOPMENT/atm.o"
+    ],
+    "_begin_panic_transfer": [
+      "osfmk/DEVELOPMENT/kdp_udp.o"
+    ],
+    "_bootprofile_wake_from_sleep": [
+      "osfmk/DEVELOPMENT/bootprofile.o"
+    ],
+    "_bootsessionuuid_string": [
+      "iokit/DEVELOPMENT/IOPMrootDomain.cpo"
+    ],
+    "_bsd_init": [
+      "bsd/DEVELOPMENT/bsd_init.o"
+    ],
+    "_bsd_scale_setup": [
+      "bsd/DEVELOPMENT/unix_startup.o"
+    ],
+    "_c_buffers": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_buffers_size": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_segment_count": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_segment_pages_compressed": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_segment_pages_compressed_incore": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_segment_pages_compressed_limit": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_segment_pages_compressed_nearing_limit": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_segments_limit": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_segments_nearing_limit": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_swappedout_count": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_c_swappedout_sparse_count": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_clear_wait": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_clock_absolutetime_interval_to_deadline": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_config": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_delay_until": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_get_boottime_microtime": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_get_calendar_microtime": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_init": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_lock": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_lock_grp": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_clock_service_create": [
+      "osfmk/DEVELOPMENT/clock_oldops.o"
+    ],
+    "_clock_timebase_init": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_cluster_powerdown_lock": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_coalitions_init": [
+      "osfmk/DEVELOPMENT/coalition.o"
+    ],
+    "_commpage_text64_location": [
+      "osfmk/DEVELOPMENT/vm_shared_region.o"
+    ],
+    "_cons_putc_locked": [
+      "osfmk/DEVELOPMENT/printf.o"
+    ],
+    "_consdebug_putc": [
+      "osfmk/DEVELOPMENT/printf.o"
+    ],
+    "_console_init": [
+      "osfmk/DEVELOPMENT/serial_console.o"
+    ],
+    "_console_suspend": [
+      "osfmk/DEVELOPMENT/serial_console.o"
+    ],
+    "_console_write_char": [
+      "osfmk/DEVELOPMENT/serial_console.o"
+    ],
+    "_console_write_unbuffered": [
+      "osfmk/DEVELOPMENT/serial_console.o"
+    ],
+    "_convert_task_array_to_ports": [
+      "osfmk/DEVELOPMENT/ipc_tt.o"
+    ],
+    "_core_analytics_allocate_event": [
+      "osfmk/DEVELOPMENT/core_analytics.o"
+    ],
+    "_core_analytics_send_event": [
+      "osfmk/DEVELOPMENT/core_analytics.o"
+    ],
+    "_cpm_allocate": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_cpu_event_register_callback": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_cpu_quiescent_set_storage": [
+      "osfmk/DEVELOPMENT/smr.o"
+    ],
+    "_crc32": [
+      "bsd/DEVELOPMENT/crc32.o"
+    ],
+    "_cs_debug_unsigned_exec_failures": [
+      "bsd/DEVELOPMENT/kern_cs.o"
+    ],
+    "_cs_debug_unsigned_mmap_failures": [
+      "bsd/DEVELOPMENT/kern_cs.o"
+    ],
+    "_cs_process_enforcement_enable": [
+      "bsd/DEVELOPMENT/kern_cs.o"
+    ],
+    "_csr_check": [
+      "bsd/DEVELOPMENT/kern_csr.o"
+    ],
+    "_current_cached_proc_cred_update": [
+      "bsd/DEVELOPMENT/kern_credential.o"
+    ],
+    "_current_task": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_delay": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_device_service_create": [
+      "osfmk/DEVELOPMENT/device_init.o"
+    ],
+    "_disableConsoleOutput": [
+      "osfmk/DEVELOPMENT/serial_console.o"
+    ],
+    "_do_panic_stackshot": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_do_stackshot": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_doprnt_hide_pointers": [
+      "osfmk/DEVELOPMENT/printf.o"
+    ],
+    "_dtrace_early_init": [
+      "bsd/DEVELOPMENT/dtrace.o"
+    ],
+    "_dtrace_thread_bootstrap": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_dump_cpu_event_log": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_exception_init": [
+      "osfmk/DEVELOPMENT/exception.o"
+    ],
+    "_exception_triage": [
+      "osfmk/DEVELOPMENT/exception.o"
+    ],
+    "_exit_with_fatal_exception_and_notify": [
+      "bsd/DEVELOPMENT/kern_exit.o"
+    ],
+    "_exit_with_mach_exception_using_ast": [
+      "bsd/DEVELOPMENT/kern_exit.o"
+    ],
+    "_ext_paniclog_init": [
+      "osfmk/DEVELOPMENT/ext_paniclog.o"
+    ],
+    "_ext_paniclog_panic_with_data": [
+      "osfmk/DEVELOPMENT/ext_paniclog.o"
+    ],
+    "_ext_paniclog_write_panicdata": [
+      "osfmk/DEVELOPMENT/ext_paniclog.o"
+    ],
+    "_flag_kdp_trigger_reboot": [
+      "osfmk/DEVELOPMENT/kdp_udp.o"
+    ],
+    "_freezer_incore_cseg_acct": [
+      "osfmk/DEVELOPMENT/vm_compressor.o"
+    ],
+    "_gIOLastSleepTime": [
+      "iokit/DEVELOPMENT/IOPMrootDomain.cpo"
+    ],
+    "_gIOLastWakeTime": [
+      "iokit/DEVELOPMENT/IOPMrootDomain.cpo"
+    ],
+    "_get_bsdtask_info": [
+      "osfmk/DEVELOPMENT/bsd_kern.o"
+    ],
+    "_get_bsdthreadtask_info": [
+      "osfmk/DEVELOPMENT/bsd_kern.o"
+    ],
+    "_get_threadtask": [
+      "osfmk/DEVELOPMENT/bsd_kern.o"
+    ],
+    "_get_threadtask_early": [
+      "osfmk/DEVELOPMENT/bsd_kern.o"
+    ],
+    "_getlastkerneladdr": [
+      "libkern/DEVELOPMENT/kernel_mach_header.o"
+    ],
+    "_getsectdatafromheader": [
+      "libkern/DEVELOPMENT/kernel_mach_header.o"
+    ],
+    "_getsegdatafromheader": [
+      "libkern/DEVELOPMENT/kernel_mach_header.o"
+    ],
+    "_getuuidfromheader": [
+      "libkern/DEVELOPMENT/kernel_mach_header.o"
+    ],
+    "_host_statistics_init": [
+      "osfmk/DEVELOPMENT/host.o"
+    ],
+    "_hw_lock_bit": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_hw_unlock_bit": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_hw_wait_while_equals32": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_hz_tick_interval": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_idle_thread": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_idle_thread_create": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_initialize_screen": [
+      "osfmk/DEVELOPMENT/video_console.o"
+    ],
+    "_ipc_processor_init": [
+      "osfmk/DEVELOPMENT/ipc_host.o"
+    ],
+    "_is_debug_ptr_in_ext_paniclog": [
+      "osfmk/DEVELOPMENT/ext_paniclog.o"
+    ],
+    "_kalloc_ext": [
+      "osfmk/DEVELOPMENT/kalloc.o"
+    ],
+    "_kalloc_type_impl_internal": [
+      "osfmk/DEVELOPMENT/kalloc.o"
+    ],
+    "_kcdata_init_compress": [
+      "osfmk/DEVELOPMENT/kern_cdata.o"
+    ],
+    "_kcdata_memory_get_used_bytes": [
+      "osfmk/DEVELOPMENT/kern_cdata.o"
+    ],
+    "_kcdata_memory_static_init": [
+      "osfmk/DEVELOPMENT/kern_cdata.o"
+    ],
+    "_kdbg_dump_trace_to_file": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kdebug_commpage_state": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kdebug_debugid_enabled": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kdebug_enable": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kdebug_free_early_buf": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kdebug_wake": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kdp_clock_is_locked": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_kdp_has_polled_corefile": [
+      "osfmk/DEVELOPMENT/kdp_core.o"
+    ],
+    "_kdp_init": [
+      "osfmk/DEVELOPMENT/kdp_udp.o"
+    ],
+    "_kdp_memcpy": [
+      "osfmk/DEVELOPMENT/kdp_common.o"
+    ],
+    "_kdp_polled_corefile_error": [
+      "osfmk/DEVELOPMENT/kdp_core.o"
+    ],
+    "_kdp_polled_corefile_mode": [
+      "osfmk/DEVELOPMENT/kdp_core.o"
+    ],
+    "_kdp_raise_exception": [
+      "osfmk/DEVELOPMENT/kdp_udp.o"
+    ],
+    "_kdp_snapshot_preflight": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_kdp_stack_snapshot_bytes_traced": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_kdp_stack_snapshot_bytes_uncompressed": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_kern_allocation_get_name": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_kern_dump": [
+      "osfmk/DEVELOPMENT/kdp_core.o"
+    ],
+    "_kern_timeout_cycles_instrs": [
+      "osfmk/DEVELOPMENT/timeout.o"
+    ],
+    "_kern_timeout_end": [
+      "osfmk/DEVELOPMENT/timeout.o"
+    ],
+    "_kern_timeout_override": [
+      "osfmk/DEVELOPMENT/timeout.o"
+    ],
+    "_kern_timeout_restart": [
+      "osfmk/DEVELOPMENT/timeout.o"
+    ],
+    "_kern_timeout_start": [
+      "osfmk/DEVELOPMENT/timeout.o"
+    ],
+    "_kern_timeout_try_panic": [
+      "osfmk/DEVELOPMENT/timeout.o"
+    ],
+    "_kernel_debug": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kernel_debug_string_early": [
+      "bsd/DEVELOPMENT/kdebug.o"
+    ],
+    "_kernel_do_post": [
+      "osfmk/DEVELOPMENT/kernel_tests.o"
+    ],
+    "_kernel_list_tests": [
+      "osfmk/DEVELOPMENT/kernel_tests.o"
+    ],
+    "_kernel_map": [
+      "osfmk/DEVELOPMENT/vm_kern.o"
+    ],
+    "_kernel_stack_size": [
+      "osfmk/DEVELOPMENT/stack.o"
+    ],
+    "_kernel_task": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_kernel_thread_create": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_kext_dump_panic_lists": [
+      "libkern/DEVELOPMENT/OSKextLib.cpo"
+    ],
+    "_kfree_ext": [
+      "osfmk/DEVELOPMENT/kalloc.o"
+    ],
+    "_kfree_type_impl_internal": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_kmem_alloc_contig_guard": [
+      "osfmk/DEVELOPMENT/vm_kern.o"
+    ],
+    "_kmem_alloc_guard": [
+      "osfmk/DEVELOPMENT/vm_kern.o"
+    ],
+    "_kmem_free_guard": [
+      "osfmk/DEVELOPMENT/vm_kern.o"
+    ],
+    "_kmod": [
+      "libkern/DEVELOPMENT/OSKext.cpo"
+    ],
+    "_kmod_panic_dump": [
+      "libkern/DEVELOPMENT/OSKextLib.cpo"
+    ],
+    "_kperf_init_early": [
+      "osfmk/DEVELOPMENT/kperf.o"
+    ],
+    "_kperf_lazy_cpu_action": [
+      "osfmk/DEVELOPMENT/lazy.o"
+    ],
+    "_kperf_lazy_cpu_sample": [
+      "osfmk/DEVELOPMENT/lazy.o"
+    ],
+    "_kperf_signal_handler": [
+      "osfmk/DEVELOPMENT/kptimer.o"
+    ],
+    "_kperf_timer_expire": [
+      "osfmk/DEVELOPMENT/kperf.o"
+    ],
+    "_kptimer_curcpu_up": [
+      "osfmk/DEVELOPMENT/kptimer.o"
+    ],
+    "_kptimer_stop_curcpu": [
+      "osfmk/DEVELOPMENT/kptimer.o"
+    ],
+    "_ktest_current_file": [
+      "osfmk/DEVELOPMENT/ktest_global.o"
+    ],
+    "_ktest_current_func": [
+      "osfmk/DEVELOPMENT/ktest_global.o"
+    ],
+    "_ktest_current_line": [
+      "osfmk/DEVELOPMENT/ktest_global.o"
+    ],
+    "_ktest_log": [
+      "osfmk/DEVELOPMENT/ktest.o"
+    ],
+    "_ktest_set_current_expr": [
+      "osfmk/DEVELOPMENT/ktest_accessor.o"
+    ],
+    "_ktest_set_current_msg": [
+      "osfmk/DEVELOPMENT/ktest_accessor.o"
+    ],
+    "_ktest_set_current_var": [
+      "osfmk/DEVELOPMENT/ktest_accessor.o"
+    ],
+    "_ktest_temp1": [
+      "osfmk/DEVELOPMENT/ktest_global.o"
+    ],
+    "_ktest_temp2": [
+      "osfmk/DEVELOPMENT/ktest_global.o"
+    ],
+    "_ktest_testcase": [
+      "osfmk/DEVELOPMENT/ktest.o"
+    ],
+    "_lck_attr_setdefault": [
+      "osfmk/DEVELOPMENT/lock_group.o"
+    ],
+    "_lck_attr_startup_init": [
+      "osfmk/DEVELOPMENT/lock_group.o"
+    ],
+    "_lck_grp_init": [
+      "osfmk/DEVELOPMENT/lock_group.o"
+    ],
+    "_lck_grp_startup_init": [
+      "osfmk/DEVELOPMENT/lock_group.o"
+    ],
+    "_lck_mtx_assert": [
+      "osfmk/DEVELOPMENT/lock_mtx.o"
+    ],
+    "_lck_mtx_lock": [
+      "osfmk/DEVELOPMENT/lock_mtx.o"
+    ],
+    "_lck_mtx_lock_spin": [
+      "osfmk/DEVELOPMENT/lock_mtx.o"
+    ],
+    "_lck_mtx_sleep": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_lck_mtx_startup_init": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_lck_mtx_unlock": [
+      "osfmk/DEVELOPMENT/lock_mtx.o"
+    ],
+    "_lck_rw_assert": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_destroy": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_init": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_lock_exclusive": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_lock_exclusive_b": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_lock_shared": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_lock_shared_b": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_lock_shared_to_exclusive": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_startup_init": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_lck_rw_try_lock_exclusive": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_unlock_exclusive": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_rw_unlock_shared": [
+      "osfmk/DEVELOPMENT/lock_rw_old.o"
+    ],
+    "_lck_ticket_assert_owned": [
+      "osfmk/DEVELOPMENT/lock_ticket.o"
+    ],
+    "_lck_ticket_init": [
+      "osfmk/DEVELOPMENT/lock_ticket.o"
+    ],
+    "_lck_ticket_lock": [
+      "osfmk/DEVELOPMENT/lock_ticket.o"
+    ],
+    "_lck_ticket_lock_try": [
+      "osfmk/DEVELOPMENT/lock_ticket.o"
+    ],
+    "_lck_ticket_unlock": [
+      "osfmk/DEVELOPMENT/lock_ticket.o"
+    ],
+    "_ledger_credit_scalable": [
+      "osfmk/DEVELOPMENT/ledger.o"
+    ],
+    "_ledger_debit_scalable": [
+      "osfmk/DEVELOPMENT/ledger.o"
+    ],
+    "_ledger_dereference": [
+      "osfmk/DEVELOPMENT/ledger.o"
+    ],
+    "_ledger_disable_panic_on_negative": [
+      "osfmk/DEVELOPMENT/ledger.o"
+    ],
+    "_ledger_get_balance": [
+      "osfmk/DEVELOPMENT/ledger.o"
+    ],
+    "_ledger_reference": [
+      "osfmk/DEVELOPMENT/ledger.o"
+    ],
+    "_ledger_tab_open": [
+      "osfmk/DEVELOPMENT/ledger.o"
+    ],
+    "_mac_policy_init": [
+      "security/DEVELOPMENT/mac_base.o"
+    ],
+    "_mac_policy_initmach": [
+      "security/DEVELOPMENT/mac_base.o"
+    ],
+    "_mac_task_check_expose_task": [
+      "security/DEVELOPMENT/mac_mach.o"
+    ],
+    "_mach_absolutetime_asleep": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_mach_continuous_time": [
+      "osfmk/DEVELOPMENT/clock.o"
+    ],
+    "_mach_init_activity_id": [
+      "osfmk/DEVELOPMENT/ipc_voucher.o"
+    ],
+    "_machine_info": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_machine_timeout_init": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_machine_timeout_init_always_enabled": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_maintenance_ack_ipi": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_manual_pkt": [
+      "osfmk/DEVELOPMENT/kdp_udp.o"
+    ],
+    "_memcmp": [
+      "osfmk/DEVELOPMENT/subrs.o"
+    ],
+    "_ml_broadcast_cpu_event": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_mmiotrace_enabled": [
+      "osfmk/DEVELOPMENT/iotrace.o"
+    ],
+    "_not_in_kdp": [
+      "osfmk/DEVELOPMENT/vm_map.o"
+    ],
+    "_os_log_with_args": [
+      "libkern/DEVELOPMENT/log.o"
+    ],
+    "_os_ref_init_count_internal": [
+      "libkern/DEVELOPMENT/refcnt.o"
+    ],
+    "_os_ref_release_barrier_internal": [
+      "libkern/DEVELOPMENT/refcnt.o"
+    ],
+    "_os_ref_retain_internal": [
+      "libkern/DEVELOPMENT/refcnt.o"
+    ],
+    "_page_shift": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_page_worker_init": [
+      "osfmk/DEVELOPMENT/vm_object.o"
+    ],
+    "_panic_display_zalloc": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_panic_fault_address": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_panic_print_vnodes": [
+      "bsd/DEVELOPMENT/vfs_subr.o"
+    ],
+    "_panic_spin_shmcon": [
+      "osfmk/DEVELOPMENT/out_shmem.o"
+    ],
+    "_panic_stackshot_active": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_paniclog_append_noflush": [
+      "osfmk/DEVELOPMENT/printf.o"
+    ],
+    "_percpu_slot_sched_stats": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_perfcontrol_timer_expire": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_pmap_steal_memory": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_preemption_enabled": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_printf": [
+      "osfmk/DEVELOPMENT/printf.o"
+    ],
+    "_proc_get_effective_thread_policy": [
+      "osfmk/DEVELOPMENT/thread_policy.o"
+    ],
+    "_proc_longname_address": [
+      "bsd/DEVELOPMENT/kern_proc.o"
+    ],
+    "_proc_name_address": [
+      "bsd/DEVELOPMENT/kern_proc.o"
+    ],
+    "_proc_name_kdp": [
+      "bsd/DEVELOPMENT/kern_proc.o"
+    ],
+    "_proc_pid": [
+      "bsd/DEVELOPMENT/kern_proc.o"
+    ],
+    "_processor_cpu_reinit": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_processor_doshutdown": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_processor_up": [
+      "osfmk/DEVELOPMENT/machine.o"
+    ],
+    "_random": [
+      "bsd/DEVELOPMENT/random.o"
+    ],
+    "_realhost": [
+      "osfmk/DEVELOPMENT/host.o"
+    ],
+    "_recount_add_energy": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_enter_interrupt": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_enter_user": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_leave_interrupt": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_leave_user": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_processor_online": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_processor_usage": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_snapshot": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_recount_usage_system_time_mach": [
+      "osfmk/DEVELOPMENT/recount.o"
+    ],
+    "_restartable_init": [
+      "osfmk/DEVELOPMENT/restartable.o"
+    ],
+    "_resume_cluster_powerdown": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_running_timer_cancel": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_running_timer_clear": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_running_timer_enter": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_running_timers_deadline": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_running_timers_expire": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_sched_available_cores_lock": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_clutch_dispatch": [
+      "osfmk/DEVELOPMENT/sched_clutch.o"
+    ],
+    "_sched_cpu_init_completed": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_debug_flags": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_is_cpu_init_completed": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_is_in_sleep": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_load_average": [
+      "osfmk/DEVELOPMENT/sched_average.o"
+    ],
+    "_sched_mach_factor": [
+      "osfmk/DEVELOPMENT/sched_average.o"
+    ],
+    "_sched_num_psets": [
+      "osfmk/DEVELOPMENT/sched_common.o"
+    ],
+    "_sched_processor_change_mode_locked": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_processor_exit_user": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_processor_start_user": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_startup": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_sched_stats_active": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_serial_keyboard_init": [
+      "osfmk/DEVELOPMENT/serial_general.o"
+    ],
+    "_serialmode": [
+      "osfmk/DEVELOPMENT/serial_general.o"
+    ],
+    "_set_vm_privilege": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_sfi_init": [
+      "osfmk/DEVELOPMENT/sfi.o"
+    ],
+    "_shared_region_find_key": [
+      "osfmk/DEVELOPMENT/vm_shared_region_pager.o"
+    ],
+    "_shmem_mark_as_busy": [
+      "osfmk/DEVELOPMENT/out_shmem.o"
+    ],
+    "_shmem_unmark_as_busy": [
+      "osfmk/DEVELOPMENT/out_shmem.o"
+    ],
+    "_smr_cpu_init": [
+      "osfmk/DEVELOPMENT/smr.o"
+    ],
+    "_smr_cpu_join": [
+      "osfmk/DEVELOPMENT/smr.o"
+    ],
+    "_socd_client_trace": [
+      "osfmk/DEVELOPMENT/socd_client.o"
+    ],
+    "_spinlock_timeout_panic": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_stack_alloc_try": [
+      "osfmk/DEVELOPMENT/stack.o"
+    ],
+    "_stackshot_active": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_stackshot_aux_cpu_entry": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_stackshot_cpu_preflight": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_stackshot_cpu_signal_panic": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_stackshot_init": [
+      "osfmk/DEVELOPMENT/kern_stackshot.o"
+    ],
+    "_strcmp": [
+      "osfmk/DEVELOPMENT/subrs.o"
+    ],
+    "_strlcpy": [
+      "osfmk/DEVELOPMENT/subrs.o"
+    ],
+    "_strnstr": [
+      "osfmk/DEVELOPMENT/subrs.o"
+    ],
+    "_suspend_cluster_powerdown": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_switch_to_old_console": [
+      "osfmk/DEVELOPMENT/serial_general.o"
+    ],
+    "_switch_to_serial_console": [
+      "osfmk/DEVELOPMENT/serial_general.o"
+    ],
+    "_sync_internal": [
+      "bsd/DEVELOPMENT/vfs_syscalls.o"
+    ],
+    "_task_coalition_update_gpu_stats": [
+      "osfmk/DEVELOPMENT/coalition.o"
+    ],
+    "_task_deallocate_grp": [
+      "osfmk/DEVELOPMENT/task_ref.o"
+    ],
+    "_task_init": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_task_is_exec_copy": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_task_ledger_template": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_task_ledgers": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_task_max": [
+      "osfmk/DEVELOPMENT/task.o"
+    ],
+    "_task_reference_grp": [
+      "osfmk/DEVELOPMENT/task_ref.o"
+    ],
+    "_task_threadmax": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_bind": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_thread_block": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_thread_bootstrap": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_continue": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_thread_daemon_init": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_deallocate": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_get_perfcontrol_class": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_thread_get_sigreturn_diversifier": [
+      "bsd/DEVELOPMENT/kern_fork.o"
+    ],
+    "_thread_get_sigreturn_token": [
+      "bsd/DEVELOPMENT/kern_fork.o"
+    ],
+    "_thread_get_urgency": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_thread_group_get": [
+      "osfmk/DEVELOPMENT/thread_group.o"
+    ],
+    "_thread_group_get_flags": [
+      "osfmk/DEVELOPMENT/thread_group.o"
+    ],
+    "_thread_group_get_id": [
+      "osfmk/DEVELOPMENT/thread_group.o"
+    ],
+    "_thread_group_get_machine_data": [
+      "osfmk/DEVELOPMENT/thread_group.o"
+    ],
+    "_thread_group_init": [
+      "osfmk/DEVELOPMENT/thread_group.o"
+    ],
+    "_thread_group_machine_data_size": [
+      "osfmk/DEVELOPMENT/thread_group.o"
+    ],
+    "_thread_group_resync": [
+      "osfmk/DEVELOPMENT/thread_group.o"
+    ],
+    "_thread_init": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_is_eager_preempt": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_thread_lck_grp": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_machine_init_template": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_max": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_preempt_expire": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_thread_quantum_expire": [
+      "osfmk/DEVELOPMENT/priority.o"
+    ],
+    "_thread_require": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_reset_pcs_done_faulting": [
+      "osfmk/DEVELOPMENT/restartable.o"
+    ],
+    "_thread_reset_pcs_will_fault": [
+      "osfmk/DEVELOPMENT/restartable.o"
+    ],
+    "_thread_set_thread_name": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_terminate": [
+      "osfmk/DEVELOPMENT/thread_act.o"
+    ],
+    "_thread_tid": [
+      "osfmk/DEVELOPMENT/thread.o"
+    ],
+    "_thread_wakeup_prim": [
+      "osfmk/DEVELOPMENT/sched_prim.o"
+    ],
+    "_timer_call_init": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_timer_call_queue_init": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_timer_call_setup": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_timer_queue_expire": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_timer_queue_shutdown": [
+      "osfmk/DEVELOPMENT/timer_call.o"
+    ],
+    "_trap_telemetry_init": [
+      "osfmk/DEVELOPMENT/trap_telemetry.o"
+    ],
+    "_trap_telemetry_report_exception": [
+      "osfmk/DEVELOPMENT/trap_telemetry.o"
+    ],
+    "_turnstiles_init": [
+      "osfmk/DEVELOPMENT/turnstile.o"
+    ],
+    "_ubsan_handle_brk_trap": [
+      "san/DEVELOPMENT/ubsan_minimal.o"
+    ],
+    "_ubsan_minimal_init": [
+      "san/DEVELOPMENT/ubsan_minimal.o"
+    ],
+    "_unified_page_list_iterator_end": [
+      "osfmk/DEVELOPMENT/vm_pmap.o"
+    ],
+    "_unified_page_list_iterator_init": [
+      "osfmk/DEVELOPMENT/vm_pmap.o"
+    ],
+    "_unified_page_list_iterator_next": [
+      "osfmk/DEVELOPMENT/vm_pmap.o"
+    ],
+    "_unified_page_list_iterator_page": [
+      "osfmk/DEVELOPMENT/vm_pmap.o"
+    ],
+    "_usimple_lock_startup_init": [
+      "osfmk/DEVELOPMENT/locks.o"
+    ],
+    "_uuid_unparse_upper": [
+      "libkern/DEVELOPMENT/uuid.o"
+    ],
+    "_vc_display_icon": [
+      "osfmk/DEVELOPMENT/video_console.o"
+    ],
+    "_vc_progress_initialize": [
+      "osfmk/DEVELOPMENT/video_console.o"
+    ],
+    "_vcattach": [
+      "osfmk/DEVELOPMENT/video_console.o"
+    ],
+    "_virtual_space_end": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_virtual_space_start": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_cache_geometry_colors": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_commpage_init": [
+      "osfmk/DEVELOPMENT/vm_shared_region.o"
+    ],
+    "_vm_commpage_text_init": [
+      "osfmk/DEVELOPMENT/vm_shared_region.o"
+    ],
+    "_vm_fault$XNU_INTERNAL": [
+      "osfmk/DEVELOPMENT/vm_fault.o"
+    ],
+    "_vm_kernel_map_is_kernel": [
+      "osfmk/DEVELOPMENT/vm_map.o"
+    ],
+    "_vm_map_entry_has_device_pager": [
+      "osfmk/DEVELOPMENT/vm_map.o"
+    ],
+    "_vm_map_in_user_range_voids": [
+      "osfmk/DEVELOPMENT/vm_user.o"
+    ],
+    "_vm_map_pmap_check_ledgers": [
+      "osfmk/DEVELOPMENT/vm_map.o"
+    ],
+    "_vm_mem_bootstrap": [
+      "osfmk/DEVELOPMENT/vm_init.o"
+    ],
+    "_vm_num_swap_files": [
+      "osfmk/DEVELOPMENT/vm_compressor_backing_store.o"
+    ],
+    "_vm_object_lock": [
+      "osfmk/DEVELOPMENT/vm_object.o"
+    ],
+    "_vm_object_unlock": [
+      "osfmk/DEVELOPMENT/vm_object.o"
+    ],
+    "_vm_page_create": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_create_canonical": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_fictitious_addr": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_free": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_free_list": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_grab_options": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_init_local_q": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_insert_flush_accounting": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_insert_internal": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_kernelcache_count": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_locks": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_lookup": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_wait": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_wire": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_wire_count": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_page_wire_count_initial": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_pageout": [
+      "osfmk/DEVELOPMENT/vm_pageout.o"
+    ],
+    "_vm_pages": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_pages_array_finalize": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_pages_end": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_pages_first_pnum": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_protect": [
+      "osfmk/DEVELOPMENT/vm_user.o"
+    ],
+    "_vm_set_page_size": [
+      "osfmk/DEVELOPMENT/vm_resident.o"
+    ],
+    "_vm_set_restrictions": [
+      "osfmk/DEVELOPMENT/vm_pageout.o"
+    ],
+    "_vm_shared_region_deallocate": [
+      "osfmk/DEVELOPMENT/vm_shared_region.o"
+    ],
+    "_vm_shared_region_get": [
+      "osfmk/DEVELOPMENT/vm_shared_region.o"
+    ],
+    "_vm_swap_low_on_space": [
+      "osfmk/DEVELOPMENT/vm_compressor_backing_store.o"
+    ],
+    "_vnguard_policy_init": [
+      "bsd/DEVELOPMENT/kern_guarded.o"
+    ],
+    "_vnode_put": [
+      "bsd/DEVELOPMENT/vfs_subr.o"
+    ],
+    "_workq_init": [
+      "bsd/DEVELOPMENT/pthread_workqueue.o"
+    ],
+    "_write_trace_on_panic": [
+      "bsd/DEVELOPMENT/kdebug_common.o"
+    ],
+    "_zalloc": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zalloc_flags": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zalloc_iokit_lockdown": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zalloc_permanent_tag": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zfree": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zone_create_ext": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zone_create_startup": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zone_id_require": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zone_require": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zone_require_ro": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zone_ro_size_params": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ],
+    "_zone_spans_ro_va": [
+      "osfmk/DEVELOPMENT/zalloc.o"
+    ]
+  },
+  "link_attempted": false,
+  "kernel_boot_verified": false
+}

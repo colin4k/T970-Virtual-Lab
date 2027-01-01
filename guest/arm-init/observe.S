@@ -19,10 +19,17 @@ _lab_failed:
 
 #ifdef LAB_PLATFORM
 #ifdef LAB_WFE
+#ifdef LAB_BOOTCPU
+// Boundary after machine_set_current_thread and cpu_bootstrap.
+.globl _rtclock_early_init
+_rtclock_early_init:
+    mrs x18, TPIDR_EL1
+#else
 // Observe after the original XNU event configuration and /chosen lookups.
 // Only the disposable guest makes this second, EVNTEN-off measurement.
 .globl _check_for_failure_injection
 _check_for_failure_injection:
+#endif
     isb
     mrs x9, CNTKCTL_EL1
     mrs x10, CNTFRQ_EL0

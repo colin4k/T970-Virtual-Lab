@@ -12,7 +12,7 @@ from bootstrap import ROOT, sha
 from bsd import arm64e
 from entry_link import TARGET
 from pe_fixture import platform_tree
-from topology import MACHINE_SHA, cpu_tree
+from topology import MACHINE_SHA, cpu_tree, tablet_assignment, tablet_limits
 
 SOURCE = ROOT / "guest/arm-init"
 OSFMK = (
@@ -96,7 +96,66 @@ def platform_objects(work, folder, entry, cc, wfe):
     return objects, support
 
 
-def build(work, folder, control=False, lib_stage="kernel", platform=False, wfe=False):
+def boot_objects(work, folder, entry, cc, adapted):
+    root = work / "xnu-entry"
+    kern = root / "osfmk/kern"
+    if (
+        sha(kern / "debug.c")
+        != "f4694593a5dfeb5805efe869da9461d951e58b5ea2c4eb343d25d5ca166fe14c"
+        or sha(kern / "upsi.h")
+        != "f71506586c36e94daeee331f8702d59e5279f74f0681eddfac7c05c40e9f513a"
+    ):
+        raise ValueError("unexpected debug source")
+    (folder / "stage.inc").write_bytes(
+        b"".join((kern / "debug.c").read_bytes().splitlines(keepends=True)[2430:2469])
+    )
+    stage = folder / "stage.o"
+    subprocess.run(
+        [
+            cc,
+            "-target",
+            "arm64e-apple-ios27.0",
+            "-ffreestanding",
+            "-mgeneral-regs-only",
+            "-Os",
+            "-I",
+            kern,
+            "-I",
+            folder,
+            "-c",
+            SOURCE.parent / "bootcpu/stage.c",
+            "-o",
+            stage,
+        ],
+        check=True,
+    )
+    other = work / "xnu-bootcpu"
+    for name, adapt in (
+        ("osfmk/arm64/machine_routines.c", tablet_assignment),
+        ("pexpert/pexpert/arm64/board_config.h", tablet_limits),
+    ):
+        if (other / name).read_bytes() != adapt((root / name).read_bytes()):
+            raise ValueError("unexpected three-cluster source")
+    boot = work / "ios-obj-bootcpu" / TARGET / "osfmk/DEVELOPMENT"
+    return [
+        (boot if adapted else entry) / "machine_routines.o",
+        entry / "cswitch.o",
+        entry / "processor.o",
+        stage,
+        *[boot / (n + ".o") for n in ("thread", "timer", "compact_id")],
+    ]
+
+
+def build(
+    work,
+    folder,
+    control=False,
+    lib_stage="kernel",
+    platform=False,
+    wfe=False,
+    bootcpu=None,
+):
+    wfe = wfe or bool(bootcpu)
     platform = platform or wfe
     pe = (ROOT / "out/pe-current").read_text().strip()
     if not re.fullmatch(r"pexpert\.[A-Za-z0-9]+", pe):
@@ -134,6 +193,9 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False, wfe=F
     if platform:
         more, support = platform_objects(work, folder, entry, cc, wfe)
         objects = objects[: len(OSFMK)] + more + objects[len(OSFMK) :] + [support]
+    if bootcpu:
+        objects = [o for o in objects if o.name != "machine_routines.o"]
+        objects.extend(boot_objects(work, folder, entry, cc, bootcpu == "tablet"))
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -152,6 +214,8 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False, wfe=F
     listing = (SOURCE.parent / "platform" if platform else SOURCE) / "unused.list"
     if wfe:
         listing = SOURCE.parent / "wfe/unused.list"
+    if bootcpu:
+        listing = SOURCE.parent / "bootcpu/unused.list"
     unused = listing.read_text().splitlines()
     if (
         not unused
@@ -172,6 +236,7 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False, wfe=F
             "-I",
             folder,
             *(["-DLAB_WFE"] if wfe else []),
+            *(["-DLAB_BOOTCPU"] if bootcpu else []),
             *(["-DLAB_PLATFORM"] if platform else []),
             *(["-DLAB_TRAP_CONTROL"] if control else []),
             "-c",
@@ -268,6 +333,22 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False, wfe=F
                 "_check_for_failure_injection": "observe.o",
             }
         )
+    if bootcpu:
+        required.update(
+            {
+                "_check_for_failure_injection": "stage.o",
+                "_ml_parse_cpu_topology": "machine_routines.o",
+                "_ml_get_boot_cpu_number": "machine_routines.o",
+                "_boot_cpu_id": "processor.o",
+                "_thread_bootstrap": "thread.o",
+                "_init_thread": "thread.o",
+                "_timer_init": "timer.o",
+                "_compact_id_resolve": "compact_id.o",
+                "_machine_set_current_thread": "cswitch.o",
+                "_cpu_bootstrap": "cpu.o",
+                "_rtclock_early_init": "observe.o",
+            }
+        )
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
@@ -288,6 +369,8 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False, wfe=F
         info["trees"] = {
             name: sha(folder / (name + ".adt")) for name in ("base", "clock", "alt")
         }
+    if bootcpu:
+        info["mode"] = "bootcpu-" + bootcpu
     for key, value in (("build-info", info), ("manifest", manifest())):
         (folder / (key + ".json")).write_text(json.dumps(value, indent=2) + "\n")
 
@@ -299,6 +382,7 @@ if __name__ == "__main__":
     modes = p.add_mutually_exclusive_group()
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
+    modes.add_argument("--bootcpu", choices=["reference", "tablet"])
     modes.add_argument("--wfe", action="store_true")
     p.add_argument("--lib-stage", choices=("kernel", "runtime"), default="kernel")
     args = p.parse_args()
@@ -310,12 +394,22 @@ if __name__ == "__main__":
         output = work / "platform"
     if args.wfe and not args.output:
         output = work / "wfe"
+    if args.bootcpu and not args.output:
+        output = work / ("bootcpu-" + args.bootcpu)
     if output.exists():
         p.error("use a fresh output directory")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent.resolve()) as temp:
         folder = Path(temp) / "fixture"
         folder.mkdir()
-        build(work, folder, args.trap_control, args.lib_stage, args.platform, args.wfe)
+        build(
+            work,
+            folder,
+            args.trap_control,
+            args.lib_stage,
+            args.platform,
+            args.wfe,
+            args.bootcpu,
+        )
         folder.rename(output)
     print("Created", output)

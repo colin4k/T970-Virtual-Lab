@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.11 · 启动核完成拓扑解析并设置初始线程
+
+原始双簇解析将 CPU7 与 CPU4–6 合并。三簇适配版在同一份设备树上得到 4＋3＋1，指定 cpus=7 时得到 4＋3。三组均从 XNU 的 thread_bootstrap 返回，TPIDR_EL1 与初始线程地址一致。实验止于 rtclock_early_init 入口，尚未启动调度器或 macOS。
+
+[实验与 Linux 复现](docs/bootcpu-0.11.md) · [三组运行记录](reports/bootcpu.json) · [内核续编](reports/build-kernel-0.11.json) · [符号扫描](reports/providers-0.11.json) · [回归测试](reports/tests-0.11.txt)
+
 ## v0.10 · 验证 XNU 事件流和 WFE 返回
 
 启动核执行了原始 XNU 的 WFE 配置和初始化函数，四组参数的事件位和寄存器值均符合预期。慢速组在下一次预期触发前就返回，关闭事件流后也能返回，尚不能证明定时事件唤醒了 CPU。完整 XNU 和 macOS 仍未启动。

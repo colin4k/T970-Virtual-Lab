@@ -48,6 +48,7 @@ STAGES = (
     "network",
     "runtime",
     "tablet",
+    "bootcpu",
 )
 
 

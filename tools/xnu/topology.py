@@ -59,13 +59,7 @@ def probe_source(source, tablet=False):
 
     if tablet:
         # XNU 12377 adaptation of gts7xlwifi's three-cluster grouping.
-        original = b"uint32_t phys_cluster_id = (cpu->cluster_type == CLUSTER_TYPE_P);"
-        if unit.count(original) != 1:
-            raise ValueError("unexpected cluster assignment")
-        unit = unit.replace(
-            original,
-            b'uint32_t phys_cluster_id = (uint32_t)ml_readprop(child, "die-cluster-id", ML_READPROP_MANDATORY);',
-        )
+        unit = tablet_assignment(unit)
         unit += b"""
 _Static_assert(MAX_CPUS == 8 && MAX_CPU_CLUSTERS == 3 && MAX_CPU_CLUSTER_PHY_ID == 2, "tablet limits");
 #if HAS_CLUSTER
@@ -86,6 +80,17 @@ int lab_verify_clusters(void) {
     return unit
 
 
+def tablet_assignment(unit):
+    original = b"uint32_t phys_cluster_id = (cpu->cluster_type == CLUSTER_TYPE_P);"
+    if unit.count(original) != 1:
+        raise ValueError("unexpected cluster assignment")
+    unit = unit.replace(
+        original,
+        b'uint32_t phys_cluster_id = (uint32_t)ml_readprop(child, "die-cluster-id", ML_READPROP_MANDATORY);',
+    )
+    return unit
+
+
 def tablet_limits(data):
     begin = data.index(b"#ifdef ARM64_BOARD_CONFIG_BCM2837")
     end = data.index(b"#endif  /* ARM64_BOARD_CONFIG_BCM2837 */", begin)
@@ -102,8 +107,15 @@ if __name__ == "__main__":
 
     folder = Path(sys.argv[1])
     tablet = sys.argv[2] == "tablet"
-    if tablet:
+    if tablet or sys.argv[2] == "bootcpu":
         board = folder.parents[1] / "pexpert/pexpert/arm64/board_config.h"
         board.write_bytes(tablet_limits(board.read_bytes()))
+    if sys.argv[2] == "bootcpu":
+        src = folder / "machine_routines.c"
+        data = src.read_bytes()
+        if hashlib.sha256(data).hexdigest() != MACHINE_SHA:
+            raise ValueError("unexpected machine routines source")
+        src.write_bytes(tablet_assignment(data))
+        sys.exit(0)
     with (folder / "topology_probe.c").open("xb") as f:
         f.write(probe_source((folder / "machine_routines.c").read_bytes(), tablet))

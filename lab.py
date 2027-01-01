@@ -11,6 +11,7 @@ from pathlib import Path
 from arm_start import CASES as ARM_CASES
 from arm_start import run_arm
 from boards import boards, smoke, validate_payload
+from bootcpu_check import CASES as CPU_CASES
 from cpu_features import cpuinfo
 from handoff import BSD_CASES, CASES, PE_CASES, run_case
 from inventory import compare_pit, profile, require, scan
@@ -80,6 +81,7 @@ def parser():
             PLATFORM_CASES,
             "trace XNU platform initialization and verify clocks",
         ),
+        ("bootcpu", CPU_CASES, "verify topology and bootstrap thread in XNU"),
         ("wfe", WFE_CASES, "verify XNU event stream registers and observe WFE returns"),
         ("native", BSD_CASES, "trace cold entry and virtual-address parser"),
         ("bsd", BSD_CASES, "run ARM64e kernel object checks"),
@@ -90,7 +92,9 @@ def parser():
         boot.add_argument(
             "--bundle",
             type=Path,
-            help=f"parent of {name}/"
+            help="parent of bootcpu-reference/ and bootcpu-tablet/"
+            if name == "bootcpu"
+            else f"parent of {name}/"
             if name in ("platform", "wfe")
             else "parent of arm-init and arm-init-trap"
             if name == "arm-init"
@@ -113,7 +117,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.10.0",
+        "version": "0.11.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -168,6 +172,7 @@ def execute(args):
         "arm-init",
         "platform",
         "wfe",
+        "bootcpu",
     ):
         cases = {
             "handoff": CASES,
@@ -177,6 +182,7 @@ def execute(args):
             "arm-init": ARM_CASES,
             "platform": PLATFORM_CASES,
             "wfe": WFE_CASES,
+            "bootcpu": CPU_CASES,
         }[args.command]
         out[args.command] = []
         for case in cases if args.case == "all" else (args.case,):
@@ -185,6 +191,7 @@ def execute(args):
                 "arm-init": run_arm,
                 "platform": run_arm,
                 "wfe": run_arm,
+                "bootcpu": run_arm,
             }.get(args.command, run_case)
             r = runner(case, cfg, args.efi, args.seconds, args.bundle)
             out[args.command].append(r)
@@ -198,6 +205,16 @@ def execute(args):
             if r.get("accounting_wrap_observed"):
                 print(
                     "  Control reproduced unsigned wrap for the excluded-memory sample."
+                )
+            if "bootcpu" in r:
+                state = r["bootcpu"]
+                print(
+                    "  CPUs",
+                    state["cpu_count"],
+                    "cluster masks",
+                    state["masks"],
+                    "current thread",
+                    state["tpidr_el1"],
                 )
             if "wfe" in r:
                 reg = r["wfe"]
@@ -283,7 +300,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.10.0 |",
+            "T970 Virtual Lab 0.11.0 |",
             result["layout"],
             "|",
             result["entries"],
