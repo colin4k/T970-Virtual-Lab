@@ -1,4 +1,4 @@
-"""Trace the local, unmodified linked XNU executable in disposable QEMU RAM."""
+"""Trace local XNU builds, including the optional module test kernel, in disposable QEMU RAM."""
 
 import argparse
 import hashlib
@@ -13,6 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import lab_module
 import prelink_trace
 import provider_trace
 import running_check
@@ -222,7 +223,7 @@ def capture(cmd, watch, seconds):
                 proc.kill()
 
 
-def analyze(boot, trace, watch, sy, image):
+def analyze(boot, trace, watch, sy, image, *, module_points=None):
     matches = LOADER.findall(boot)
     require(
         len(matches) == 1 and "inputs validated; exiting boot services" in boot,
@@ -356,6 +357,11 @@ def analyze(boot, trace, watch, sy, image):
         ),
         "path": path,
         **({"prelink": prelink_trace.summarize(progress, watch)} if is_fileset else {}),
+        **(
+            {"probe": lab_module.summarize(progress, watch, module_points)}
+            if module_points
+            else {}
+        ),
         "stop": stop,
         "boot_timer_indices": ids,
         "processor_init_calls": path.count("_processor_init"),
@@ -406,10 +412,19 @@ def experiment(
     fileset=None,
     chained_control=False,
     codeless=False,
+    probe_link=None,
+    probe_mode="ready",
 ):
     require(
         not codeless or (fileset is not None and extensions),
         "codeless requires a traced fileset",
+    )
+    require(
+        probe_link is None or (extensions and fileset is not None and not codeless),
+        "need extension trace and reader for probe",
+    )
+    require(
+        probe_mode == "ready" or probe_link is not None, "probe mode without fixture"
     )
     provider = provider or extensions
     require(case in CASES and 10 <= seconds <= 300, "invalid linked kernel profile")
@@ -437,7 +452,22 @@ def experiment(
         member_info = info
         source = image.read_bytes()
         require(digest(source) == member_info["sha256"], "member changed")
-        binary, layout = assemble(fileset, source, codeless=codeless)
+        obj = None
+        if probe_link is not None:
+            from tools.xnu.fetch_kc import pinned
+
+            link = json.loads(probe_link.read_text())
+            require(
+                link["chained_sha256"] == member_info["sha256"]
+                and link["member_offset"] == 16384
+                and link["threaded_relink_identical"]
+                and link["undefined_symbols"] == 0,
+                "probe build mismatch",
+            )
+            obj = pinned(image.with_name("probe.o"), link["probe_sha256"])
+        binary, layout = assemble(
+            fileset, source, codeless=codeless, module=obj, mode=probe_mode
+        )
         info = {
             **member_info,
             "link_format": "fileset",
@@ -474,6 +504,8 @@ def experiment(
         require(digest(binary) == info["sha256"], "kernel changed")
         if fileset is not None:
             prelink_trace.extend(binary, sy, watch)
+            if probe_link is not None:
+                lab_module.extend(binary, sy, watch, layout["points"])
         if provider:
             provider_trace.extend(binary, sy, watch)
         if extensions:
@@ -505,7 +537,16 @@ def experiment(
         require(
             "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
         )
-        result = analyze(boot, trace, watch, sy, binary)
+        result = analyze(
+            boot,
+            trace,
+            watch,
+            sy,
+            binary,
+            module_points=layout["points"] if probe_link is not None else None,
+        )
+        if probe_link is not None:
+            result["layout"] = {k: v for k, v in layout.items() if k != "points"}
         if extensions:
             result["extension_entries"] = {
                 n: result["path"].count(n) for n in EXTENSIONS.values()
@@ -556,6 +597,10 @@ if __name__ == "__main__":
         action="store_true",
         help="add a lab metadata record with no executable",
     )
+    p.add_argument(
+        "--probe-link", type=Path, help="link report from kc_link.py --member --probe"
+    )
+    p.add_argument("--probe-mode", choices=("ready", "missing"), default="ready")
     p.add_argument("--seconds", type=int, default=150)
     p.add_argument("--json", type=Path, required=True)
     a = p.parse_args()
@@ -575,6 +620,8 @@ if __name__ == "__main__":
         fileset=reader,
         chained_control=a.chained_control,
         codeless=a.codeless,
+        probe_link=a.probe_link,
+        probe_mode=a.probe_mode,
     )
     with a.json.open("x") as f:
         json.dump(report, f, indent=2)

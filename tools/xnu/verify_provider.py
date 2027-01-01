@@ -162,7 +162,17 @@ def replace_one(lines, old, new):
     return [str(new) if line == str(old) else line for line in lines]
 
 
-def relink(directory, filelist, output, env, extra=(), *, chained=False, member=False):
+def relink(
+    directory,
+    filelist,
+    output,
+    env,
+    extra=(),
+    *,
+    chained=False,
+    member=False,
+    reserve=None,
+):
     cmd = shlex.split((directory / ".LDFLAGS").read_text().rstrip("\0\n"))
     lib = cmd.pop()
     check(
@@ -182,6 +192,25 @@ def relink(directory, filelist, output, env, extra=(), *, chained=False, member=
         )
         order.remove("__LASTDATA_CONST")
         order.insert(order.index("__DATA_CONST") + 1, "__LASTDATA_CONST")
+        if reserve is not None:
+            check(
+                reserve.stat().st_size == 16384 and "," not in str(reserve),
+                "bad lab reservation",
+            )
+            cmd.append("-Wl,-no_zero_fill_sections")
+            for anchor, name, prot in [
+                ("-Wl,-segment_order,__TEXT", "__LAB_HEADER", "r--"),
+                ("__LASTDATA_CONST", "__LAB_CONST", "r--"),
+                ("__LAST", "__LAB_CODE", "r-x"),
+                ("__DATA", "__LAB_DATA", "rw-"),
+            ]:
+                order.insert(order.index(anchor) + 1, name)
+                cmd.extend(
+                    [
+                        f"-Wl,-sectcreate,{name},__slots,{reserve}",
+                        f"-Wl,-segprot,{name},{prot},{prot}",
+                    ]
+                )
         cmd[i] = ":".join(order)
     if chained:
         # XNU MakeInc.def LDFLAGS_KERNEL_ONLY_SUBARCH_arm64e for KC inputs.

@@ -1,0 +1,354 @@
+Cloud Linux, local QEMU. 162 distinct tests across 27 modules, no skips.
+Each module ran with python3 -B -m unittest discover -s tests -p <module.py> -v
+Final results by module. Includes private provider, pinned kernel collections and executable module checks.
+
+test_arm_start.py
+test_copy (test_arm_start.ColdEntry.test_copy) ... ok
+test_live (test_arm_start.ColdEntry.test_live) ... ok
+test_recorded (test_arm_start.ColdEntry.test_recorded) ... ok
+test_words (test_arm_start.ColdEntry.test_words) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 43.850s
+
+OK
+
+test_bootcpu.py
+test_live (test_bootcpu.BootCPU.test_live) ... ok
+test_saved (test_bootcpu.BootCPU.test_saved) ... ok
+test_windows (test_bootcpu.BootCPU.test_windows) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 54.579s
+
+OK
+
+test_clock.py
+test_frequency (test_clock.EarlyClock.test_frequency) ... ok
+test_live (test_clock.EarlyClock.test_live) ... ok
+test_saved (test_clock.EarlyClock.test_saved) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 56.932s
+
+OK
+
+test_cpuid.py
+test_adapter (test_cpuid.CPUIdentity.test_adapter) ... ok
+test_geometry (test_cpuid.CPUIdentity.test_geometry) ... ok
+test_live (test_cpuid.CPUIdentity.test_live) ... ok
+test_saved (test_cpuid.CPUIdentity.test_saved) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 110.260s
+
+OK
+
+test_extensions.py
+test_checkpoints (test_extensions.Extensions.test_checkpoints) ... ok
+test_local_collection (test_extensions.Extensions.test_local_collection) ... ok
+test_profile (test_extensions.Extensions.test_profile) ... ok
+test_reject_mixed_observations (test_extensions.Extensions.test_reject_mixed_observations) ... ok
+test_relocation_is_not_a_scalar (test_extensions.Extensions.test_relocation_is_not_a_scalar) ... ok
+test_topology (test_extensions.Extensions.test_topology) ... ok
+test_two_cold_boots (test_extensions.Extensions.test_two_cold_boots) ... ok
+test_wrong_inputs (test_extensions.Extensions.test_wrong_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 11.768s
+
+OK
+
+test_fileset.py
+test_mixed_runs (test_fileset.Collection.test_mixed_runs) ... ok
+test_prelink_payload (test_fileset.Collection.test_prelink_payload) ... ok
+test_private_member (test_fileset.Collection.test_private_member) ... ok
+test_run_modes (test_fileset.Collection.test_run_modes) ... ok
+test_saved_matrix (test_fileset.Collection.test_saved_matrix) ... ok
+test_word (test_fileset.Collection.test_word) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.704s
+
+OK
+
+test_handoff.py
+test_early_stop (test_handoff.Handoff.test_early_stop) ... ok
+test_fail_closed (test_handoff.Handoff.test_fail_closed) ... ok
+test_fault_must_return (test_handoff.Handoff.test_fault_must_return) ... ok
+test_guest (test_handoff.Handoff.test_guest) ... ok
+test_missing_bundle (test_handoff.Handoff.test_missing_bundle) ... ok
+test_partial_menu_word (test_handoff.Handoff.test_partial_menu_word) ... ok
+test_positive (test_handoff.Handoff.test_positive) ... ok
+test_timeout (test_handoff.Handoff.test_timeout) ... ok
+test_trace (test_handoff.Handoff.test_trace) ... ok
+test_validation_must_pass (test_handoff.Handoff.test_validation_must_pass) ... ok
+test_conflict (test_handoff.MacAudit.test_conflict) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 25.352s
+
+OK
+
+test_lab.py
+test_all (test_lab.Lab.test_all) ... ok
+test_collision (test_lab.Lab.test_collision) ... ok
+test_cross (test_lab.Lab.test_cross) ... ok
+test_disk (test_lab.Lab.test_disk) ... ok
+test_esp (test_lab.Lab.test_esp) ... ok
+test_esp_qemu (test_lab.Lab.test_esp_qemu) ... ok
+test_header_bounds (test_lab.Lab.test_header_bounds) ... ok
+test_profiles (test_lab.Lab.test_profiles) ... ok
+test_sparse (test_lab.Lab.test_sparse) ... ok
+test_sparse_invalid (test_lab.Lab.test_sparse_invalid) ... ok
+test_stop (test_lab.Lab.test_stop) ... ok
+test_vm (test_lab.Lab.test_vm) ... ok
+test_md5 (test_lab.Odin.test_md5) ... ok
+test_members (test_lab.Odin.test_members) ... ok
+test_pit (test_lab.Odin.test_pit) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 13.286s
+
+OK
+
+test_linked_boot.py
+test_build (test_linked_boot.LinkedBoot.test_build) ... ok
+test_control (test_linked_boot.LinkedBoot.test_control) ... ok
+test_iokit (test_linked_boot.LinkedBoot.test_iokit) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 3.441s
+
+OK
+
+test_locks.py
+test_live (test_locks.Locks.test_live) ... ok
+test_objects (test_locks.Locks.test_objects) ... ok
+test_saved (test_locks.Locks.test_saved) ... ok
+test_source_guard (test_locks.Locks.test_source_guard) ... ok
+test_specs (test_locks.Locks.test_specs) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 72.860s
+
+OK
+
+test_macos_target.py
+test_changed_patch (test_macos_target.Target.test_changed_patch) ... ok
+test_jump (test_macos_target.Target.test_jump) ... ok
+test_profile (test_macos_target.Target.test_profile) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.039s
+
+OK
+
+test_module.py
+test_inconsistent_reports (test_module.Module.test_inconsistent_reports) ... ok
+test_member_and_callbacks (test_module.Module.test_member_and_callbacks) ... ok
+test_metadata_only_delta (test_module.Module.test_metadata_only_delta) ... ok
+test_no_standalone_probe (test_module.Module.test_no_standalone_probe) ... ok
+test_reject_bad_objects (test_module.Module.test_reject_bad_objects) ... ok
+test_saved_observations (test_module.Module.test_saved_observations) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.625s
+
+OK
+
+test_native.py
+test_entry_and_negative (test_native.Native.test_entry_and_negative) ... ok
+test_live (test_native.Native.test_live) ... ok
+test_no_shortcut (test_native.Native.test_no_shortcut) ... ok
+test_trace_decoding (test_native.Native.test_trace_decoding) ... ok
+test_translations (test_native.Native.test_translations) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 27.339s
+
+OK
+
+test_osfmk.py
+test_accounting_regression (test_osfmk.MachineProbe.test_accounting_regression) ... ok
+test_board_limit_scoped (test_osfmk.MachineProbe.test_board_limit_scoped) ... ok
+test_cluster_change (test_osfmk.MachineProbe.test_cluster_change) ... ok
+test_compile_only (test_osfmk.MachineProbe.test_compile_only) ... ok
+test_osfmk_artifacts (test_osfmk.MachineProbe.test_osfmk_artifacts) ... ok
+test_pinned_inputs (test_osfmk.MachineProbe.test_pinned_inputs) ... ok
+test_topology_transcript (test_osfmk.MachineProbe.test_topology_transcript) ... ok
+test_wrong_cluster_guest (test_osfmk.MachineProbe.test_wrong_cluster_guest) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 9.273s
+
+OK
+
+test_pairing.py
+test_arm64_page_pair (test_pairing.Pairing.test_arm64_page_pair) ... ok
+test_build_identity (test_pairing.Pairing.test_build_identity) ... ok
+test_distinct_profiles (test_pairing.Pairing.test_distinct_profiles) ... ok
+test_layout_and_standalone_are_separate (test_pairing.Pairing.test_layout_and_standalone_are_separate) ... ok
+test_private_comparison (test_pairing.Pairing.test_private_comparison) ... ok
+test_profiles (test_pairing.Pairing.test_profiles) ... ok
+test_reject_changed_collection (test_pairing.Pairing.test_reject_changed_collection) ... ok
+test_zip_bounds_and_uniqueness (test_pairing.Pairing.test_zip_bounds_and_uniqueness) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 48.612s
+
+OK
+
+test_pexpert.py
+test_component_only (test_pexpert.Evidence.test_component_only) ... ok
+test_guest (test_pexpert.Evidence.test_guest) ... ok
+test_malformed (test_pexpert.Evidence.test_malformed) ... ok
+test_pack_guard (test_pexpert.Evidence.test_pack_guard) ... ok
+test_registers (test_pexpert.Evidence.test_registers) ... ok
+test_report_redaction (test_pexpert.Evidence.test_report_redaction) ... ok
+test_unexpected_transcripts (test_pexpert.Evidence.test_unexpected_transcripts) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 29.384s
+
+OK
+
+test_platform.py
+test_bad_tree (test_platform.Platform.test_bad_tree) ... ok
+test_live (test_platform.Platform.test_live) ... ok
+test_saved (test_platform.Platform.test_saved) ... ok
+test_state (test_platform.Platform.test_state) ... ok
+test_wrong_clock (test_platform.Platform.test_wrong_clock) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 66.646s
+
+OK
+
+test_provider.py
+test_archive_rejected_before_unpacking (test_provider.Provider.test_archive_rejected_before_unpacking) ... ok
+test_compare_observations (test_provider.Provider.test_compare_observations) ... ok
+test_control (test_provider.Provider.test_control) ... ok
+test_direct_bl (test_provider.Provider.test_direct_bl) ... ok
+test_missing_evidence (test_provider.Provider.test_missing_evidence) ... ok
+test_private_kernel (test_provider.Provider.test_private_kernel) ... ok
+test_profile_rejects_missing_provider (test_provider.Provider.test_profile_rejects_missing_provider) ... ok
+test_recorded_registration (test_provider.Provider.test_recorded_registration) ... ok
+test_replace_only_original (test_provider.Provider.test_replace_only_original) ... ok
+test_short_trace (test_provider.Provider.test_short_trace) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.858s
+
+OK
+
+test_running.py
+test_live (test_running.Running.test_live) ... ok
+test_saved (test_running.Running.test_saved) ... ok
+test_stage (test_running.Running.test_stage) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 56.029s
+
+OK
+
+test_smp.py
+test_direct_dependencies (test_smp.EntryObjects.test_direct_dependencies) ... ok
+test_incomplete_input (test_smp.EntryObjects.test_incomplete_input) ... ok
+test_link_inputs (test_smp.EntryObjects.test_link_inputs) ... ok
+test_provider_candidates (test_smp.EntryObjects.test_provider_candidates) ... ok
+test_eight_cores (test_smp.Multiprocessor.test_eight_cores) ... ok
+test_missing_cpu_is_not_timeout (test_smp.Multiprocessor.test_missing_cpu_is_not_timeout) ... ok
+test_reject_before_cpu_on (test_smp.Multiprocessor.test_reject_before_cpu_on) ... ok
+test_seven_live (test_smp.Multiprocessor.test_seven_live) ... ok
+test_wrong_identity_order_and_release (test_smp.Multiprocessor.test_wrong_identity_order_and_release) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 8.415s
+
+OK
+
+test_startup.py
+test_live (test_startup.StartupTests.test_live) ... ok
+test_saved (test_startup.StartupTests.test_saved) ... ok
+test_specs (test_startup.StartupTests.test_specs) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 82.801s
+
+OK
+
+test_startup_inventory.py
+test_live (test_startup_inventory.StartupInventory.test_live) ... ok
+test_records (test_startup_inventory.StartupInventory.test_records) ... ok
+test_relocations (test_startup_inventory.StartupInventory.test_relocations) ... ok
+test_saved (test_startup_inventory.StartupInventory.test_saved) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.859s
+
+OK
+
+test_timeout_compare.py
+test_different_calls (test_timeout_compare.ObjectComparison.test_different_calls) ... ok
+test_local_objects (test_timeout_compare.ObjectComparison.test_local_objects) ... ok
+test_missing_symbol (test_timeout_compare.ObjectComparison.test_missing_symbol) ... ok
+test_saved (test_timeout_compare.ObjectComparison.test_saved) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.374s
+
+OK
+
+test_timeouts.py
+test_concat (test_timeouts.Timeouts.test_concat) ... ok
+test_inputs (test_timeouts.Timeouts.test_inputs) ... ok
+test_live (test_timeouts.Timeouts.test_live) ... ok
+test_saved (test_timeouts.Timeouts.test_saved) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 86.312s
+
+OK
+
+test_timers.py
+test_live (test_timers.Timers.test_live) ... ok
+test_objects (test_timers.Timers.test_objects) ... ok
+test_queue (test_timers.Timers.test_queue) ... ok
+test_records (test_timers.Timers.test_records) ... ok
+test_static_registration (test_timers.Timers.test_static_registration) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 76.258s
+
+OK
+
+test_wfe.py
+test_config (test_wfe.Events.test_config) ... ok
+test_live (test_wfe.Events.test_live) ... ok
+test_mismatched_counter (test_wfe.Events.test_mismatched_counter) ... ok
+test_samples (test_wfe.Events.test_samples) ... ok
+test_saved (test_wfe.Events.test_saved) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 79.565s
+
+OK
+
+test_xnu.py
+test_build_diagnostics (test_xnu.KernelObjects.test_build_diagnostics) ... ok
+test_expected (test_xnu.KernelObjects.test_expected) ... ok
+test_four_object_marker (test_xnu.KernelObjects.test_four_object_marker) ... ok
+test_guest (test_xnu.KernelObjects.test_guest) ... ok
+test_kernel_inventory (test_xnu.KernelObjects.test_kernel_inventory) ... ok
+test_machine_diagnostics (test_xnu.KernelObjects.test_machine_diagnostics) ... ok
+test_macho_subtype (test_xnu.KernelObjects.test_macho_subtype) ... ok
+test_recorded_object_provenance (test_xnu.KernelObjects.test_recorded_object_provenance) ... ok
+test_source_excerpt (test_xnu.KernelObjects.test_source_excerpt) ... ok
+test_source_lock (test_xnu.KernelObjects.test_source_lock) ... ok
+test_wrong_parser (test_xnu.KernelObjects.test_wrong_parser) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 16.710s
+
+OK

@@ -1,0 +1,9 @@
+{
+  "control_sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
+  "chained_sha256": "ee9e525f347606c75ae879e09bdf00b2fd7e0503b0f242a5416a3cd854f3aba4",
+  "member_offset": 16384,
+  "threaded_relink_identical": true,
+  "undefined_symbols": 0,
+  "probe_sha256": "221dec0187f62cab7b268489b36164c97028358bcfcf7af20522af6f41ed37d4",
+  "chained_boot_verified": false
+}

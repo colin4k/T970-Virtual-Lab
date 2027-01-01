@@ -1,4 +1,4 @@
-"""Single-kernel MH_FILESET experiment for the private, locally linked lab XNU."""
+"""Build a private lab MH_FILESET with XNU and an optional test member."""
 
 import argparse
 import hashlib
@@ -7,6 +7,7 @@ import plistlib
 import struct
 from pathlib import Path
 
+import lab_module
 from extension_audit import readers
 from inventory import require
 from native import VA
@@ -57,7 +58,7 @@ def seg(name, addr, size, off, length, prot, section=b""):
     )
 
 
-def root_segments(image):
+def root_segments(image, *, module=False):
     by = {s["name"]: s for s in image.segments}
     groups = [
         ("__PRELINK_TEXT", 1, ["__TEXT"]),
@@ -69,6 +70,9 @@ def root_segments(image):
         ("__LINKINFO", 1, ["__LINKINFO"]),
         ("__LINKEDIT", 1, ["__LINKEDIT"]),
     ]
+    if module:
+        for index, slot in zip((0, 1, 2, 4), lab_module.SLOTS, strict=True):
+            groups[index][2].append(slot)
     require(
         {n for _, _, names in groups for n in names}
         == {s["name"] for s in image.segments if s["size"]},
@@ -93,8 +97,11 @@ def root_segments(image):
         roots.append(
             seg(name, start, top - start, first["fileoff"] + PAD, length, prot)
         )
-    require(by["__LAST"]["va"] == by["__KLDDATA"]["va"], "wrong text boundary")
-    return roots, top, by["__BOOTDATA"]["va"]
+    require(
+        by["__LAST"]["va"] == by["__LAB_CODE" if module else "__KLDDATA"]["va"],
+        "wrong text boundary",
+    )
+    return roots, top, by["__LAB_DATA" if module else "__BOOTDATA"]["va"]
 
 
 def convert(image, roots, raw, fixups):
@@ -153,7 +160,13 @@ def relocate_headers(image, raw, data_end):
             continue
         if kind == 25:
             s = next(s for s in image.segments if s["command_offset"] == at)
-            if s["size"]:
+            if s["name"] in lab_module.SLOTS:
+                # Keep the original section ordinals for symbols, but transfer
+                # the reserved ranges to the second fileset member.
+                require(u32(raw, at + 64) == 1, "unexpected reservation")
+                struct.pack_into("<3Q", raw, at + 32, 0, 0, 0)
+                struct.pack_into("<QI", raw, at + 72 + 40, 0, 0)
+            elif s["size"]:
                 struct.pack_into("<Q", raw, at + 40, s["fileoff"] + PAD)
             if s["name"] == "__PRELINK_DATA":
                 require(not s["size"], "unexpected prelinked data")
@@ -198,7 +211,7 @@ def prelink_info(codeless):
     return plistlib.dumps({"_PrelinkInfoDictionary": records}) + b"\0"
 
 
-def assemble(reader, source, *, codeless=False):
+def assemble(reader, source, *, codeless=False, module=None, mode="ready"):
     image = reader.Image(source)
     require(
         image.kind == 2
@@ -207,7 +220,8 @@ def assemble(reader, source, *, codeless=False):
         and not image.entries,
         "unexpected member",
     )
-    roots, top, data_end = root_segments(image)
+    require(not (codeless and module is not None), "incompatible fixtures")
+    roots, top, data_end = root_segments(image, module=module is not None)
     raw = bytearray(source)
     fixups = image.fixups()
     require(fixups, "no chained records")
@@ -223,6 +237,16 @@ def assemble(reader, source, *, codeless=False):
         "need 4 KiB ARM64e kernel chains",
     )
     info = prelink_info(codeless)
+    entries = {NAME: (image.base, PAD)}
+    more = []
+    report = {}
+    if module is not None:
+        info, entry, detail, points = lab_module.install(
+            image, raw, fixups, module, mode, seg
+        )
+        more.append(entry)
+        entries[lab_module.BUNDLE] = struct.unpack_from("<QQ", entry, 8)
+        report = {"module": detail, "points": points}
     require(len(info) <= PAD, "metadata overflow")
     pos = (len(raw) + PAD - 1) // PAD * PAD + PAD
     section = struct.pack(
@@ -242,8 +266,30 @@ def assemble(reader, source, *, codeless=False):
     )
     roots.append(seg("__PRELINK_INFO", top, PAD, pos, PAD, 1, section))
     blob = convert(image, roots, raw, fixups)
-    require(len(blob) <= limit, "chain table outgrew reserved space")
-    raw[off : off + limit] = blob.ljust(limit, b"\0")
+    if len(blob) > limit:
+        # An added page of writable data can enlarge the page-start index.
+        # Use the root's final file-backed padding without moving the symbols.
+        last = image.segments[-1]
+        require(
+            module is not None
+            and last["name"] == "__LINKEDIT"
+            and len(raw) == last["fileoff"] + last["filesize"]
+            and len(raw) + len(blob) <= pos - PAD,
+            "chain table outgrew reserved space",
+        )
+        raw[off : off + limit] = bytes(limit)
+        off = len(raw)
+        raw.extend(blob)
+        roots[-2] = seg(
+            "__LINKEDIT",
+            last["va"],
+            last["size"],
+            last["fileoff"] + PAD,
+            last["filesize"] + len(blob),
+            1,
+        )
+    else:
+        raw[off : off + limit] = blob.ljust(limit, b"\0")
     relocate_headers(image, raw, data_end)
     at, n = image.command(5)
     commands = [
@@ -252,6 +298,7 @@ def assemble(reader, source, *, codeless=False):
         struct.pack("<4I", FIX, 16, off + PAD, len(blob)),
         struct.pack("<IIQQII24s", ENTRY, 56, image.base, PAD, 32, 0, NAME.encode()),
     ]
+    commands.extend(more)
     cmds = b"".join(commands)
     require(len(cmds) + 32 <= PAD, "header overflow")
     hdr = source[:12] + struct.pack("<5I", 12, len(commands), len(cmds), 0, 0) + cmds
@@ -259,10 +306,12 @@ def assemble(reader, source, *, codeless=False):
     kc = reader.Image(result)
     member = reader.Image(result, PAD)
     require(
-        kc.entries == {NAME: (image.base, PAD)} and kc.fixups() == fixups,
+        kc.entries == entries and kc.fixups() == fixups,
         "fixup round trip failed",
     )
     require(member.symbols() == image.symbols(), "symbol table changed")
+    if module is not None:
+        report["module"].update(lab_module.verify(reader, kc, image, points))
     require(
         kc.kind == 12
         and member.kind == 2
@@ -287,12 +336,14 @@ def assemble(reader, source, *, codeless=False):
         "unmapped pointer target",
     )
     return result, {
-        "entries": [NAME],
+        **report,
+        "entries": list(entries),
         "fixups": len(fixups),
         "authenticated": sum(r[1] for r in fixups.values()),
         "code_identical": True,
         "fixups_equal": True,
         "external_extensions": 0,
+        **({"lab_executables": 1} if module is not None else {}),
         "lab_metadata_records": int(codeless),
         "sha256": hashlib.sha256(result).hexdigest(),
     }

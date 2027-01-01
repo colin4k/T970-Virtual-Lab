@@ -12,7 +12,8 @@ else:
     import verify_provider as build
 
 
-def link(work, root, report, out, *, member=False):
+def link(work, root, report, out, *, member=False, probe=False):
+    build.check(not probe or member, "probe requires member")
     meta = json.loads(report.read_text())
     base = work / "ios-obj-kernel" / build.TARGET
     trial = root / "trial"
@@ -41,6 +42,13 @@ def link(work, root, report, out, *, member=False):
     for chained in [False, True]:
         name = "member.macho" if member else "chained.macho"
         dst = out / (name if chained else "internal.macho")
+        reserve = None
+        if probe and chained:
+            if __package__:
+                from .probe_build import prepare
+            else:
+                from probe_build import prepare
+            filelist, reserve = prepare(work, base, out, env, filelist)
         build.relink(
             base,
             filelist,
@@ -49,6 +57,7 @@ def link(work, root, report, out, *, member=False):
             [archive],
             chained=chained,
             member=member and chained,
+            reserve=reserve,
         )
         subprocess.run(
             [
@@ -76,6 +85,7 @@ def link(work, root, report, out, *, member=False):
         **({"member_offset": 16384} if member else {}),
         "threaded_relink_identical": True,
         "undefined_symbols": 0,
+        **({"probe_sha256": build.sha(out / "probe.o")} if probe else {}),
         "chained_boot_verified": False,
     }
 
@@ -89,10 +99,18 @@ if __name__ == "__main__":
         action="store_true",
         help="reserve a 16 KiB fileset header before the linked kernel",
     )
+    p.add_argument(
+        "--probe", action="store_true", help="compile and request the lab module"
+    )
     a = p.parse_args()
     build.check(not a.json.exists(), "use a new report path")
     result = link(
-        a.work.resolve(), a.root.resolve(), a.build, a.out.resolve(), member=a.member
+        a.work.resolve(),
+        a.root.resolve(),
+        a.build,
+        a.out.resolve(),
+        member=a.member,
+        probe=a.probe,
     )
     with a.json.open("x") as f:
         f.write(json.dumps(result, indent=2) + "\n")

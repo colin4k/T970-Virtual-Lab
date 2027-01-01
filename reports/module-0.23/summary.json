@@ -1,0 +1,47 @@
+{
+  "member_count": 2,
+  "lab_bundle": "org.t970lab.StartProbe",
+  "common_payload_sha256": "fd6717b8af08e6b2f3c1d0c24b927924a250dd02f1721a413007fec9758501fa",
+  "clock_import": "_mach_absolute_time",
+  "fixups": 116551,
+  "authenticated_fixups": 43051,
+  "observations": {
+    "ready": {
+      "loader_results": [
+        "0x0",
+        "0x0"
+      ],
+      "start_calls": [
+        1,
+        1
+      ],
+      "callback_results": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "nonzero_clock_reads": 2
+    },
+    "missing": {
+      "loader_results": [
+        "0xdc00800e",
+        "0xdc00800e"
+      ],
+      "start_calls": [
+        0,
+        0
+      ],
+      "callback_results": [
+        [],
+        []
+      ],
+      "nonzero_clock_reads": 0
+    }
+  },
+  "all_stop_at": "image4-unavailable",
+  "apple_extension_execution_verified": false,
+  "boot_complete_verified": false
+}

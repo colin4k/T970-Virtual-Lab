@@ -1,0 +1,83 @@
+"""Compile the lab's start callback and request it once in a private XNU build."""
+
+import json
+import subprocess
+from pathlib import Path
+
+if __package__:
+    from . import verify_provider as build
+else:
+    import verify_provider as build
+
+BOOTSTRAP = "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7"
+
+
+def prepare(work, base, out, env, objects):
+    original = work / "xnu-kernel/libsa/bootstrap.cpp"
+    build.check(build.sha(original) == BOOTSTRAP, "unexpected libsa source")
+    cpp = out / "bootstrap.cpp"
+    text = original.read_text()
+    anchor = "\tloadKernelExternalComponents();"
+    build.check(text.count(anchor) == 1, "unknown boot order")
+    # Use XNU's normal dependency resolver. The noinline function gives the
+    # QEMU trace a stable point at which to read the OSReturn argument.
+    text = text.replace(
+        "static void bootstrapRecordStartupExtensions(void);",
+        """static __attribute__((noinline)) void lab_probe_result(OSReturn result)
+{
+    __asm__ volatile("" : : "r"(result) : "memory");
+}
+static void bootstrapRecordStartupExtensions(void);""",
+    )
+    cpp.write_text(
+        text.replace(
+            anchor,
+            anchor
+            + '\n\tlab_probe_result(OSKext::loadKextWithIdentifier("org.t970lab.StartProbe", false));',
+        )
+    )
+    old = base / "libsa/DEVELOPMENT/bootstrap.cpo"
+    row = json.loads(Path(str(old) + ".json").read_text().strip().rstrip(","))
+    cmd = row["arguments"]
+    build.check(
+        row["file"] == str(original)
+        and row["directory"] == str(old.parent)
+        and cmd.count("-o") == 1
+        and cmd[cmd.index("-o") + 1] == old.name
+        and "-fptrauth-function-pointer-type-discrimination" in cmd,
+        "wrong compile flags",
+    )
+    cmd[cmd.index(str(original))] = str(cpp)
+    cmd[cmd.index("-o") + 1] = str(out / old.name)
+    subprocess.run(cmd, cwd=old.parent, env=env, check=True)
+    src = Path(__file__).resolve().with_name("start_probe.c")
+    subprocess.run(
+        [
+            work / "local/llvm/bin/clang",
+            "-target",
+            "arm64e-apple-ios27.0",
+            "-isysroot",
+            work / "sdk",
+            "-DKERNEL",
+            "-DKERNEL_PRIVATE",
+            "-I",
+            work / "sdk/System/Library/Frameworks/Kernel.framework/Headers",
+            "-I",
+            work / "ios-obj-kernel/EXPORT_HDRS/osfmk",
+            "-ffreestanding",
+            "-fptrauth-function-pointer-type-discrimination",
+            "-O2",
+            "-c",
+            src,
+            "-o",
+            out / "probe.o",
+        ],
+        env=env,
+        check=True,
+    )
+    lines = build.replace_one(objects.read_text().splitlines(), old, out / old.name)
+    new = out / "probe.filelist"
+    new.write_text("\n".join(lines) + "\n")
+    blank = out / "reserve.bin"
+    blank.write_bytes(bytes(16384))
+    return new, blank

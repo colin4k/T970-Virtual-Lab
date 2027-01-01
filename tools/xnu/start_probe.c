@@ -1,0 +1,22 @@
+// No device, service or I/O. Built only for the T970 QEMU collection.
+#include <mach/kmod.h>
+#include <mach/mach_time.h>
+
+_Static_assert(sizeof(kmod_info_t) == 196, "unexpected kmod ABI");
+_Static_assert(__builtin_offsetof(kmod_info_t, start) == 180, "unexpected start offset");
+
+kern_return_t probe_start(kmod_info_t *info, void *data)
+{
+    (void)data;
+    if (!info || info->info_version != KMOD_INFO_VERSION) return 4;
+    return mach_absolute_time() != 0 ? 0 : 5;
+}
+
+kern_return_t probe_stop(kmod_info_t *info, void *data)
+{
+    (void)info;
+    (void)data;
+    return 0;
+}
+
+KMOD_EXPLICIT_DECL(org.t970lab.StartProbe, "1.0.0", probe_start, probe_stop)
