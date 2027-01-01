@@ -2,7 +2,16 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
-**v0.2 已在 QEMU 中运行 UniXNU 和 DarwinBoot。** UEFI 退出后，ARM64 Mach-O 测试程序验证了 640 MiB 启动窗口和启动参数。尚未运行真正的 XNU 内核、iPadOS 或 macOS。通用 virt 主板不能代替 SM8250 真机。
+**v0.3 已在 QEMU 中运行 XNU 的启动参数和设备树解析代码。** 两个虚拟 CPU 型号均通过，错误参数也按预期被拒绝。运行的是独立 arm64 测试程序。完整 XNU 内核、macOS 和 SM8250 真机兼容性仍待验证。
+
+[0.3 实验与复现指南](docs/pexpert-0.3.md) · [三次启动记录](reports/pexpert.json) · [回归结果](reports/tests-0.3.txt)
+
+在 Linux 上准备好下文的构建依赖后运行以下命令。脚本会复用或自动生成 DarwinBoot 基础环境。
+
+```bash
+bash tools/build-pexpert.sh
+python3 -B lab.py pexpert --case all
+```
 
 [0.2 实验与复现指南](docs/handoff-0.2.md) · [启动证据](reports/handoff.json) · [macOS 配置差异](reports/macos-inputs.json) · [0.1 固件测试](docs/cloud-test.md) · [固件设计](docs/design.md)
 

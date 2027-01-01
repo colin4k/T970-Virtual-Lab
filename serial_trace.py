@@ -2,7 +2,7 @@
 
 import re
 
-from handoff import APP, EXIT, LOADER, PASS, clean
+from handoff import APP, EXIT, LOADER, PASS, PE_PASS, PE_REJECT, clean
 from inventory import require
 
 EVENTS = [
@@ -11,6 +11,10 @@ EVENTS = [
     ("boot_attempt", r"UNIXNU: boot: entry "),
     ("refused", r"DARWINBOOT: boot refused:"),
     ("exit_requested", re.escape(EXIT)),
+    ("parser_entry", r"^PE: ENTER$"),
+    ("parser_pass", re.escape(PE_PASS)),
+    ("parser_reject", re.escape(PE_REJECT)),
+    ("parser_failure", r"^PE: FAIL"),
     ("synthetic_pass", re.escape(PASS)),
     ("synthetic_failure", r"DARWINBOOT-FIXTURE: FAIL"),
     ("validation_failure", r"DARWINBOOT-(?:VIDEO-)?VALIDATION: FAIL"),
@@ -44,7 +48,13 @@ def analyze(raw):
             e
             for e in events
             if e["event"]
-            in ("panic", "exception", "validation_failure", "synthetic_failure")
+            in (
+                "panic",
+                "exception",
+                "parser_failure",
+                "validation_failure",
+                "synthetic_failure",
+            )
         ]
         # Upstream validation invokes deliberately invalid requests before the real menu entry.
         start = names.index("boot_attempt") if "boot_attempt" in names else 0
@@ -52,6 +62,12 @@ def analyze(raw):
         state = "incomplete"
         if faults:
             state = "fault"
+        elif "parser_reject" in observed:
+            state = "parser_rejection"
+        elif "parser_pass" in observed:
+            state = "xnu_components_only"
+        elif "parser_entry" in observed:
+            state = "parser_incomplete"
         elif "synthetic_pass" in observed:
             state = "synthetic_only"
         elif "kernel_banner" in observed:

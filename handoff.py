@@ -12,9 +12,19 @@ import time
 from pathlib import Path
 
 from boards import validate_payload, vm_command, vm_tools
+from cpu_features import registers
 from inventory import HERE, require
 
 CASES = ("tablet-window", "validation", "bad-adt")
+PE_CASES = ("a710", "a55", "bad-arg")
+PE_PASS = "PE: XNU_PEXPERT_PASS"
+PE_REJECT = "PE: REJECT_ARGUMENT t970lab=971"
+PE_STEPS = [
+    "PE: PE_parse_boot_argn t970lab=970",
+    "PE: SecureDTGetProperty window=640MiB",
+    "PE: RAMDisk=16384",
+    PE_PASS,
+]
 APP = "UNIXNU: UniXNU "
 LOADER = "DARWINBOOT: loader v2 installed EL1"
 CHECK = "DARWINBOOT-VALIDATION: 33 rejected requests; firmware retained PASS"
@@ -39,13 +49,18 @@ def clean(data):
 
 
 def verdict(log, case):
-    require(case in CASES, "unknown scenario")
+    pe = case in PE_CASES
+    require(pe or case in CASES, "unknown scenario")
     steps = [APP, LOADER]
     if case == "validation":
         steps += [CHECK, VIDEO]
     steps += [ENTRY]
     reject = case == "bad-adt"
-    steps += [REFUSED, BACK] if reject else ["owned=0x28000000", EXIT, PASS]
+    if pe:
+        steps += ["owned=0x28000000", EXIT, "PE: ENTER", "PE: ISAR1="]
+        steps += [PE_REJECT] if case == "bad-arg" else PE_STEPS
+    else:
+        steps += [REFUSED, BACK] if reject else ["owned=0x28000000", EXIT, PASS]
     found = []
     pos = 0
     for step in steps:
@@ -61,7 +76,25 @@ def verdict(log, case):
         reasons.append("firmware or fixture failure")
     if log.count(APP) != 1 or log.count(LOADER) != 1 or log.count(ENTRY) != 1:
         reasons.append("incomplete or repeated boot")
-    if reject:
+    if pe:
+        features = registers(log)
+        expected = case != "a55"
+        if not features or any(
+            features[k] != expected for k in ("address_reported", "generic_reported")
+        ):
+            reasons.append("missing or unexpected boot CPU features")
+        observed_pe = [
+            line
+            for line in log.splitlines()
+            if line.startswith("PE: ") and not line.startswith("PE: ISAR1=")
+        ]
+        if observed_pe != ["PE: ENTER"] + (
+            [PE_REJECT] if case == "bad-arg" else PE_STEPS
+        ):
+            reasons.append("unexpected parser transcript")
+        if "boot refused" in log or BACK in log or PASS in log or log.count(EXIT) != 1:
+            reasons.append("ambiguous handoff")
+    elif reject:
         if (
             EXIT in log
             or "DARWINBOOT-FIXTURE:" in log
@@ -78,11 +111,19 @@ def verdict(log, case):
         "errors": reasons,
         "fixture_entered": PASS in log,
         "xnu_booted": False,
+        **(
+            {"boot_cpu_features": features, "parser_pass_marker": PE_PASS in log}
+            if pe
+            else {}
+        ),
     }
 
 
 def collect(cmd, case, seconds):
     # The fixture parks in WFE. Terminate only our own QEMU after a terminal marker.
+    terminal = BACK if case == "bad-adt" else PASS
+    if case in PE_CASES:
+        terminal = PE_REJECT if case == "bad-arg" else PE_PASS
     data = bytearray()
     stop = "timeout"
     with subprocess.Popen(
@@ -107,7 +148,9 @@ def collect(cmd, case, seconds):
                     if FAILED.search(tail):
                         stop = "guest-error"
                         break
-                    if (BACK if case == "bad-adt" else PASS) in tail:
+                    if terminal in tail or (
+                        case in PE_CASES and (PE_PASS in tail or PE_REJECT in tail)
+                    ):
                         stop = "terminal-marker"
                         break
         finally:
@@ -130,16 +173,24 @@ def hashes(esp):
 
 
 def run_case(case, config, efi=None, seconds=60, base=None):
-    require(case in CASES and 1 <= seconds <= 300, "invalid case or timeout")
+    pe = case in PE_CASES
+    require((pe or case in CASES) and 1 <= seconds <= 300, "invalid case or timeout")
     require(config["tablet"]["owned_mib"] == 640, "unexpected tablet window")
     if base is None:
-        marker = HERE / "out/current"
+        marker = HERE / ("out/pe-current" if pe else "out/current")
         require(
             marker.is_file(),
-            "run bash tools/build-handoff.sh first or provide --bundle",
+            "run bash tools/build-pexpert.sh first or provide --bundle"
+            if pe
+            else "run bash tools/build-handoff.sh first or provide --bundle",
         )
         name = marker.read_text().strip()
-        require(re.fullmatch(r"build\.[A-Za-z0-9]+", name), "invalid build marker")
+        require(
+            re.fullmatch(
+                r"pexpert\.[A-Za-z0-9]+" if pe else r"build\.[A-Za-z0-9]+", name
+            ),
+            "invalid build marker",
+        )
         base = marker.parent / name
     source = base / "esp"
     validate_payload(source, "qemu", config)
@@ -153,6 +204,17 @@ def run_case(case, config, efi=None, seconds=60, base=None):
         require(hashes(esp) == manifest, "bundle differs from local manifest")
         cfg = esp / "EFI/UniXNU/unixnu.toml"
         payload = cfg.parent / "Payloads"
+        if pe:
+            info = json.loads((base / "build-info.json").read_text())
+            require(
+                info["image_sha256"] == manifest["EFI/UniXNU/Payloads/kernel.macho"]
+                and info["guest_arch"] == "arm64"
+                and info["full_kernel"] is False,
+                "unexpected parser build",
+            )
+            require(cfg.read_text().count("t970lab=970") == 1, "expected lab argument")
+            if case == "bad-arg":
+                cfg.write_text(cfg.read_text().replace("t970lab=970", "t970lab=971"))
         if case == "validation":
             cfg.write_text(
                 cfg.read_text().replace(
@@ -165,6 +227,8 @@ def run_case(case, config, efi=None, seconds=60, base=None):
         details = validate_payload(esp, "qemu", config)
         inputs = hashes(esp)
         cmd = vm_command(exe, fw, "tcg", memory, cpus, [("esp", "fat:" + str(esp))])
+        if case == "a55":
+            cmd[cmd.index("-cpu") + 1] = "cortex-a55"
         log, stop = collect(cmd, case, seconds)
     result = verdict(log, case)
     if stop != "terminal-marker":
@@ -175,12 +239,20 @@ def run_case(case, config, efi=None, seconds=60, base=None):
         x[:280]
         for x in log.splitlines()
         if x.startswith(
-            ("UEFI firmware", "UNIXNU:", "DARWINBOOT", "CurrentEL", "entry    pa")
+            (
+                "PE:",
+                "UEFI firmware",
+                "UNIXNU:",
+                "DARWINBOOT",
+                "CurrentEL",
+                "entry    pa",
+            )
         )
     ]
     return {
         **result,
         "case": case,
+        **({"build": info, "cpu": cmd[cmd.index("-cpu") + 1]} if pe else {}),
         "stop": stop,
         "memory_mib": memory,
         "cpus": cpus,
