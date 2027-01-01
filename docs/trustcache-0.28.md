@@ -1,8 +1,8 @@
-# v0.28 · TrustCache 可变运行时 ABI 与布局对照（r5 私有实验）
+# v0.28 · TrustCache 可变运行时 ABI 与布局对照（r6 私有实验）
 
-**状态**：在获批私有实验段按 design_revision 6 / spec_revision 2 完成 S1–S7、冻结 B0、普通/观测各 2 次冷启动、来源审计、三候选构建/配平/观测与布局对照。来源判定 `supported`（E1–E6 全部 pass，退出 0，最远访问末端 16 字节 ≤ 64）；布局判定 `isolated-layout-effect`（退出码 0）。按 Q3 决定，来源判定 `supported` 且布局结论为有效对照结论，v0.28 里程碑**已完成**。项目基线为 Plan r6 的 `95790b12c75b636c093bbf3dd78de8401f680500`；实验提交为 `007c49e81b7f7cf3a4e8864739e276b188237f90`（最终测试版本，其后提交仅改动 docs、reports 与 README）。
+**状态**：在获批私有实验段按 design_revision 6 / spec_revision 2 完成 S1–S7、冻结 B0、普通/观测各 2 次冷启动、来源审计、三候选构建/配平/观测与布局对照。来源判定 `supported`（E1–E6 全部 pass，退出 0，最远访问末端 16 字节 ≤ 64）；布局判定 `isolated-layout-effect`（退出码 0）。按 Q3 决定，来源判定 `supported` 且布局结论为有效对照结论，v0.28 里程碑**已完成**。项目基线为 Plan r6 的 `95790b12c75b636c093bbf3dd78de8401f680500`；实验提交为 `7c13ed396a539f8ee5257c676728cfc3088ce315`（最终测试版本，其后提交仅改动 docs、reports 与 README）。
 
-**提交绑定**：八份核心记录（`baseline.json`、`baseline-observed.json`、`rebuild.json`、`shift.json`、`reserve.json`、`origin.json`、`parity.json`、`layout.json`）的 `base_sha` 与 `experiment_sha` 均为实验提交 `007c49e81b7f7cf3a4e8864739e276b188237f90`；`check-build.json`、`check-boot.json` 的 `base_sha` 为 null、`experiment_sha` 为实验提交；`smoke-sha384.json`、`smoke-model.json`、`build-summary.json` 不携带这两个字段，由 `status.json` 汇总关联。`status.json` 以 `base_sha` 记项目基线 `95790b12c75b636c093bbf3dd78de8401f680500`，以 `experiment_commit` 记实验提交，并通过 `record_binding`、`bundle_digests` 与 `raw_record_digests` 汇总各记录。`T970_EXPERIMENT_SHA` 按仓库提交号格式（40 位小写十六进制）校验。
+**提交绑定**：八份核心记录（`baseline.json`、`baseline-observed.json`、`rebuild.json`、`shift.json`、`reserve.json`、`origin.json`、`parity.json`、`layout.json`）的 `base_sha` 与 `experiment_sha` 均为实验提交 `7c13ed396a539f8ee5257c676728cfc3088ce315`；`check-build.json`、`check-boot.json` 的 `base_sha` 为 null、`experiment_sha` 为实验提交；`smoke-sha384.json`、`smoke-model.json`、`build-summary.json` 不携带这两个字段，由 `status.json` 汇总关联。`status.json` 以 `base_sha` 记项目基线 `95790b12c75b636c093bbf3dd78de8401f680500`，以 `experiment_commit` 记实验提交，并通过 `record_binding`、`bundle_digests` 与 `raw_record_digests` 汇总各记录。`T970_EXPERIMENT_SHA` 用 `fullmatch` 按仓库提交号格式（40 位小写十六进制）严格校验，带前后空白、内嵌空白或尾随换行的取值一律拒绝（返回 null）。
 
 - [状态汇总](../reports/trustcache-0.28/status.json) · [来源判定](../reports/trustcache-0.28/origin.json) · [启动前配平](../reports/trustcache-0.28/parity.json) · [布局对照](../reports/trustcache-0.28/layout.json) · [测试记录](../reports/tests-0.28.txt)
 - 基线运行：[普通](../reports/trustcache-0.28/baseline.json) · [观测](../reports/trustcache-0.28/baseline-observed.json)；候选：[rebuild](../reports/trustcache-0.28/rebuild.json) · [shift](../reports/trustcache-0.28/shift.json) · [reserve](../reports/trustcache-0.28/reserve.json)
@@ -63,7 +63,7 @@ MACHOST 为开发与审核用 Mac，只做代码、离线测试、Ruff、链接�
 | shift | `1852683d…` | 观测模式 2 次 `same-fault`；`mutableRT=S+56`；E3 读地址 `A=S+64=L`（锁起点），命中锁；E4 初值/读值一致；E5 同基线；2 次一致 |
 | reserve | `32e32c81…` | 观测模式 2 次 `other-fault` 一致：`mutableRT=S`、`sizeof=8`；E3 读地址 `A=S`（相对 `S+0`）、宽 8、读值为零（在 64 字节声明对象内，`within_declared_object=true`），不再命中锁（`A-L=-64`）；`query_reached=true`、`old_fault=false`、`passed_old_site=true`、`static_entered=true`、`static_returned=true`、`target_tc_return=0`；随后在相对偏移 `43884136` 发生另一异常（ESR `0x9600004f`）并 panic。旧故障点已越过且静态加载已返回，2 次窗口完整 |
 
-`trustcache_boot.py compare`：rebuild、shift、reserve 三候选统一要求 `mode=observed` 与完整观测（`read_only=true`、无客户机写入、窗口完整、`E2`–`E5` 齐备）；任一缺失即记控制问题且只判 `not-isolated`（退出 5），不给有效布局结论。结果：`origin_verdict=supported`，`layout_verdict=isolated-layout-effect`，退出 0，`parity_ready=true`，无冲突与控制问题；`layout.json` 各组保留脱敏观测并输出读落点 `read_landing`（`A_minus_S`、`A_minus_L`、`width`、`lands_on_lock`、`within_declared_object`），来源判定与原始观察未被改写。
+`trustcache_boot.py compare`：rebuild、shift、reserve 三候选统一要求 `mode=observed` 与完整观测（`read_only=true`、无客户机写入、窗口完整）。`compare` 对每条观测的 `E2`–`E5` 逐项校验规格 r2 的字段契约、类型与切片完整性：`E2` 需 `storage_symbol`（`_trust_cache_mut_rt_storage`）、`S`、`mutableRT`、正数 `sizeof`、非空 `abi_ref`；`E3` 需 `pc_rel`、32 位 `opcode`、`base`、`index`、`displacement`、`A`、`w`、`value`（按 `w` 字节宽）与 `seq`；`E4` 需 `lock_symbol`（`_trust_cache_rt_lock`）、`L`、正数 `lock_size`、`init_seq`、`read_seq` 与完整 `read_slice`（`2*w` 位小写十六进制），读取落在锁对象内时还需完整的 `init_slice`；`E5` 需 `fault_pc_rel`、`FAR`、格式合法的 `ESR`、逐步完整的 `flow[]`（`seq`/`pc_rel`/`src`/`dst`/`transform`/`before`/`after`）、整数字段 `fault_base` 与完整的 `fault_operand`（`base_reg`/`index`/`displacement`/`width`/`load`）。复现旧故障的运行（`old_fault`）必须给出非空 `flow`、`fault_base` 与 `fault_operand`；越过旧故障点的 reserve 运行按规格无旧故障数据流，键保留并可空，但其余子字段仍需齐全（`init_slice` 仅在读取落在锁内时必需）。任一缺失、类型不符（含布尔冒充整数）、空对象、`null` 或切片不完整即记控制问题且只判 `not-isolated`（退出 5），不给有效布局结论。结果：`origin_verdict=supported`，`layout_verdict=isolated-layout-effect`，退出 0，`parity_ready=true`，无冲突与控制问题；`layout.json` 各组保留脱敏观测并输出读落点 `read_landing`（`A_minus_S`、`A_minus_L`、`width`、`lands_on_lock`、`within_declared_object`），来源判定与原始观察未被改写。
 
 ## v0.27 九项观察的 v0.28 对照
 
@@ -100,13 +100,18 @@ MACHOST 为开发与审核用 Mac，只做代码、离线测试、Ruff、链接�
 17. `experiment_sha` 改为按仓库 40 位小写十六进制提交号校验；项目基线与实验提交在记录与 `status.json` 中分别绑定，八份核心记录同时写入 `base_sha` 与 `experiment_sha`。
 18. 测试版本先固定在实验提交 `007c49e81b7f7cf3a4e8864739e276b188237f90`，再于现有 LABVM 环境按只读输入与隔离规则重跑全部实验步骤生成最终记录；其后提交只改动 docs、reports 与 README，测试不再变动。
 19. `reports/tests-0.28.txt` 按套列出四组历史私有回归的发现、运行、通过、失败、错误、跳过、退出码与依据；无记录项写 `unknown`，未通过（linked_boot 缺 `ios-obj-running`）与未运行（fileset/provider/catalogue 缺精确样本）原因保留。
+20. r6 返工（代码评审 CHANGES_REQUESTED）：`compare` 新增 `observation_field_problems()`（`trustcache_layout.py:3709`），对每条观测的 `E2`–`E5` 按规格 r2 契约逐项校验必需子字段、类型与切片/摘要完整性，并在 `observation_problems()`（`trustcache_layout.py:3991`）中调用（`trustcache_layout.py:3997`）；空对象、`null`、缺键、类型不符（含布尔冒充整数）或切片不完整均记控制问题，只判 `not-isolated`（退出 5），不再产出有效布局结论。
+21. `E5` 的 `flow`/`fault_base`/`fault_operand` 与 `E4` 的 `init_slice` 仅在对应情形下必需：复现旧故障的运行必须完整给出，越过旧故障点且读取不在锁内的 reserve 运行保留键但可为空/`null`，其余 `E2`–`E5` 子字段一律必需。
+22. `experiment_sha()`（`trustcache_layout.py:232`）改用 `HEX40.fullmatch`（`trustcache_layout.py:235`）严格校验 40 位小写十六进制提交号，带尾随换行、前后空白或内嵌空白的取值返回 null。
+23. 测试版本先固定在新的实验提交 `7c13ed396a539f8ee5257c676728cfc3088ce315`（仅改 `trustcache_layout.py` 与 `tests/test_trustcache.py`），再于现有 LABVM 环境按只读输入与隔离规则重跑全部实验步骤生成最终记录；其后提交只改动 docs、reports 与 README，测试不再变动。
 
 ## 离线测试与构造负例
 
-- 默认测试：`python3.13 -B -m unittest discover -s tests` → Ran 271 tests，OK（skipped=39）；`test_image4.py` 8 tests OK（文件未改动）；`test_trustcache.py` 85 tests OK（skipped=1，私有回归未设置变量）；`MarkdownLinks` 2 tests OK；空/缺失私有目录回归按预期失败（退出 1）。Ruff check/format 与 `git diff --check` 均为 0。
-- 构造负例覆盖：摘要篡改、假/越界 `normal_ref`、缺证/超时/中断/写包/断档/越圈/错误基址位移宽度/填充区/其他符号/部分跨锁/流断裂/FAR 无法解释均为退出 3 或 4；C1–C6 任一破坏或缺失证据、补丁属性变化、未列出集合差异、锁不邻接、零区未验证、reserve 末端 65 字节、环境或开关不符均为 `not-isolated`（退出 5）；三候选任一非 `observed` 或观测缺项/不完整（缺 `E4`、有客户机写入、窗口不完整）均 `not-isolated`（退出 5）；reserve 末端等于 64 可继续；shift 前置零区不否决 C5；平台门禁、停止七分类、gdbstub 只读协议、私有回归分支均有正反例。
+- 默认测试：`python3.13 -B -m unittest discover -s tests` → Ran 277 tests，OK（skipped=39）；`test_image4.py` 8 tests OK（文件未改动）；`test_trustcache.py` 91 tests OK（skipped=1，私有回归未设置变量）；`MarkdownLinks` 2 tests OK；空/缺失私有目录回归按预期失败（退出 1）。Ruff check/format 与 `git diff --check` 均为 0。
+- 构造负例覆盖：摘要篡改、假/越界 `normal_ref`、缺证/超时/中断/写包/断档/越圈/错误基址位移宽度/填充区/其他符号/部分跨锁/流断裂/FAR 无法解释均为退出 3 或 4；C1–C6 任一破坏或缺失证据、补丁属性变化、未列出集合差异、锁不邻接、零区未验证、reserve 末端 65 字节、环境或开关不符均为 `not-isolated`（退出 5）；三候选任一非 `observed` 或观测缺项/不完整（缺 `E2`–`E5` 任一项、该项为空对象/`null`/缺键、单个运行不完整、子字段缺失或类型不符、切片不完整、有客户机写入、窗口不完整）均 `not-isolated`（退出 5）；reserve 末端等于 64 可继续；shift 前置零区不否决 C5；平台门禁、停止七分类、gdbstub 只读协议、私有回归分支均有正反例。
 - r5 新增/加强的契约测试：三候选观测正反例与汇总 `read_landing`/脱敏观测核对；`parity` C1–C6 字段契约、缺证 `unknown` 与反证 `fail` 区分；`audit` E1–E6 字段契约与缺证 `unknown`；`experiment_sha` 40 位提交号正反例与记录携带；文档/报告对项目基线、实验提交、逐套统计、C 契约与观测汇总的一致性断言。
-- LABVM 私有回归结果见 [测试记录](../reports/tests-0.28.txt)。测试记录与状态报告已同步到 r5 完成状态。
+- r6 新增/加强的契约测试：三候选逐组逐项清空 `E2`–`E5`（空对象、`null`、缺键，共 12 组 × 3 变体）与只清空单次运行（`runs[0]`/`runs[1]` 各 12 例）均为 `not-isolated`（退出 5）；逐项删除必需子字段（含 `E4` 的锁与切片、`E5` 的 `flow` 步骤与 `fault_operand` 键）均阻止有效结论；类型不符（字符串/负数/布尔冒充整数/32 位以上 `opcode`、超宽 `value`、非 2 位对齐或大写十六进制切片、截断切片、畸形 `ESR`）同样阻止；正例仍为 `isolated-layout-effect`（退出 0）；reserve 越过旧故障点的缩减契约（`flow=[]`、`fault_base=null`、`fault_operand=null`、无 `init_slice`）在其余子字段齐全时仍有效、缺失任一项即阻止；`experiment_sha` 拒绝尾随换行、前后空白与内嵌空白。
+- LABVM 私有回归结果见 [测试记录](../reports/tests-0.28.txt)。测试记录与状态报告已同步到 r6 完成状态。
 
 ## 复核命令
 
@@ -123,7 +128,7 @@ ruff format --check --no-cache .
 git diff --check
 ```
 
-LABVM（私有输入与实验提交 `007c49e81b7f7cf3a4e8864739e276b188237f90`，结果留在未提交的 `results/tc28/`）：
+LABVM（私有输入与实验提交 `7c13ed396a539f8ee5257c676728cfc3088ce315`，结果留在未提交的 `results/tc28/`）：
 
 ```bash
 python3 -B trustcache_layout.py check --profile build --work "$WORK" --prelink "$PRELINK" --cache "$CACHE" --json results/tc28/check-build.json
@@ -141,10 +146,10 @@ python3 -B trustcache_boot.py compare --origin results/tc28/origin.json --parity
 ## 局限与未验证项
 
 - 结论仅限本构建与已验证输入摘要；不证明内容信任验证、操作系统启动、IOKit 匹配或真机可用。r3 阶段遗留的离线 `BLOCKED`/`not-run` 状态已由本轮实跑结果取代；v0.27 九项中的 controls 1–5、controls 7 与 early 1 在本轮未完成重跑（`not-run`），仍为存档复核。
-- 提交绑定：项目基线为 `95790b12c75b636c093bbf3dd78de8401f680500`（`status.json` 的 `base_sha`）；实验提交为 `007c49e81b7f7cf3a4e8864739e276b188237f90`，写入八份核心记录的 `base_sha` 与 `experiment_sha`，以及两个 check 记录的 `experiment_sha`（其 `base_sha` 为 null）；smoke 与 build-summary 记录不含这两个字段，由 `status.json` 汇总关联。`T970_EXPERIMENT_SHA` 按仓库 40 位小写十六进制提交号校验（64 位摘要校验仅用于数据摘要，不用于提交号）。
+- 提交绑定：项目基线为 `95790b12c75b636c093bbf3dd78de8401f680500`（`status.json` 的 `base_sha`）；实验提交为 `7c13ed396a539f8ee5257c676728cfc3088ce315`，写入八份核心记录的 `base_sha` 与 `experiment_sha`，以及两个 check 记录的 `experiment_sha`（其 `base_sha` 为 null）；smoke 与 build-summary 记录不含这两个字段，由 `status.json` 汇总关联。`T970_EXPERIMENT_SHA` 用 `fullmatch` 按仓库 40 位小写十六进制提交号严格校验（64 位摘要校验仅用于数据摘要，不用于提交号；带空白或尾随换行的取值拒绝）。
 - rebuild 清单中的 `layout.rebuild_identical=false` 表示完整集合文件字节不等（仅 `__LINKEDIT` 中 5 处对象路径字符串相关差异）；C2 比较的已加载段逐字节一致。为复现归档链接结果，候选重编使用从恢复对象 DWARF 推导的归档路径作调试前缀并保持对象路径长度一致；未修改原树或归档输入。
 - 历史私有回归（逐套统计见 [测试记录](../reports/tests-0.28.txt)）：linked_boot 在 LABVM 运行，发现 3、运行 3、通过 2、失败 0、错误 1、跳过 0、退出码 1（内核样本摘要与存档 `linked-0.18/scaled` 一致，但交付归档不含 `ios-obj-running`，`running_compare` 读取缺失的 `osfmk/DEVELOPMENT/timer_call.o` 报 `FileNotFoundError`，不记为通过）；fileset、provider、catalogue 的精确样本未随本轮输入交付到 LABVM，未运行，其私有回归计数均标 `unknown`（默认发现中相应私有用例仍跳过）。
-- 测试版本固定在实验提交 `007c49e81b7f7cf3a4e8864739e276b188237f90`；实验提交之后的提交仅改动 docs、reports 与 README，测试不再变动；最终测试在最终提交（同一测试版本 + 最终文档/报告）上运行。
+- 测试版本固定在实验提交 `7c13ed396a539f8ee5257c676728cfc3088ce315`；实验提交之后的提交仅改动 docs、reports 与 README，测试不再变动；最终测试在最终提交（同一测试版本 + 最终文档/报告）上运行。
 - 只读 gdbstub 观测器在真实 QEMU/固件上验证了断点/读监视点、应答配对与 E2–E5 证据；仍未验证真机或其它固件版本。故障指令解码覆盖 AArch64 无符号偏移与未缩放 imm9 加载及 LDAPR，其他编码退化为寄存器差值推断且不据此判为旧故障。
 - 私有输入归档与原始运行记录（含完整事件、原始字节与宿主信息）不进入仓库；仓库报告为脱敏投影（原始字节/运行值替换为摘要，`process_launch_id` 等不发布）。
 - `canonical_adt_digest` 与 ABI 探针在本轮真实输入上运行并绑定；spec r2 未定义 `participants` 字段；`verify-exact` 属于仓库外私有工具 `sums.py`（F3），不在仓库允许路径内。

@@ -1,7 +1,7 @@
 {
   "schema_version": "3.0",
-  "base_sha": "007c49e81b7f7cf3a4e8864739e276b188237f90",
-  "experiment_sha": "007c49e81b7f7cf3a4e8864739e276b188237f90",
+  "base_sha": "7c13ed396a539f8ee5257c676728cfc3088ce315",
+  "experiment_sha": "7c13ed396a539f8ee5257c676728cfc3088ce315",
   "stage": "parity",
   "status": "ready",
   "exit_code": 0,
@@ -13,10 +13,10 @@
   },
   "inputs": {
     "bundles": {
-      "baseline": "d363b14a021291055ce730ec9b17df38d705cb153c25c329c9a5a260314e986d",
-      "rebuild": "acd1e05dc13dc8149e6aaa5c6f6e70b670c4c7500bc0fdaee6f817879c80383c",
-      "shift": "1852683d6672a611b1949faaa96435b92a4a0ca336a8aac697be5998ecf98dc3",
-      "reserve": "32e32c8116ff4669f2ac7d90dab6b742bfb37e9dd9af2f36b189060f15a53a5b"
+      "baseline": "9486b3404ca5037367def423aced4dc6f1d151ba67f34763878e2f1354262970",
+      "rebuild": "dc9074eda330b49b74d4ec4e78d1cb8537ae5b91c2854a7f1ac8a002267ef5f3",
+      "shift": "0ff31fbfe7a02ec3fe49713ee73980867376faae59f985e144efdd06e7ba42a0",
+      "reserve": "6298987747b8ed9fb0cb5523a6fc0cb40ed8600d634c40474d1b7afef7634013"
     },
     "patches": {
       "shift": "trustcache-shift.patch",
@@ -26,10 +26,10 @@
   "unverified": [],
   "ready": true,
   "bundle_digests": {
-    "baseline": "d363b14a021291055ce730ec9b17df38d705cb153c25c329c9a5a260314e986d",
-    "rebuild": "acd1e05dc13dc8149e6aaa5c6f6e70b670c4c7500bc0fdaee6f817879c80383c",
-    "shift": "1852683d6672a611b1949faaa96435b92a4a0ca336a8aac697be5998ecf98dc3",
-    "reserve": "32e32c8116ff4669f2ac7d90dab6b742bfb37e9dd9af2f36b189060f15a53a5b"
+    "baseline": "9486b3404ca5037367def423aced4dc6f1d151ba67f34763878e2f1354262970",
+    "rebuild": "dc9074eda330b49b74d4ec4e78d1cb8537ae5b91c2854a7f1ac8a002267ef5f3",
+    "shift": "0ff31fbfe7a02ec3fe49713ee73980867376faae59f985e144efdd06e7ba42a0",
+    "reserve": "6298987747b8ed9fb0cb5523a6fc0cb40ed8600d634c40474d1b7afef7634013"
   },
   "patches": {
     "shift": {
@@ -49,7 +49,7 @@
         56
       ],
       "text_size": 4304,
-      "object_sha256": "ab47b389cbf99d6cb31d41e316cb4a863a2bf913cc2c23c8a53fe811b6d7093c"
+      "object_sha256": "4a51c00f12650f73eebbc58d7f06af6bd66805bfafa12f40cf028bb051ed4800"
     },
     "reserve": {
       "name": "trustcache-reserve.patch",
@@ -68,7 +68,7 @@
         64
       ],
       "text_size": 4304,
-      "object_sha256": "36f1c3b09f091bcd4c7a2085a173c7f810143c20d4e783a8ad4c66ff7153fd25"
+      "object_sha256": "c75a63a6fabbdbf0043beded7ccff04f3e36739fdf18893b692819213d060989"
     }
   },
   "C1": {
