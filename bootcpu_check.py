@@ -73,7 +73,7 @@ def regions(case, sy):
     ]
 
 
-def inspect(case, sy, first, blocks):
+def inspect(case, sy, first, blocks, *, locked=False):
     info, cpus, clusters, boot, entries, slot, thread, prio, ctid, table, zero = blocks
     expected = MASKS[case]
     count = sum(m.bit_count() for m in expected)
@@ -137,7 +137,7 @@ def inspect(case, sy, first, blocks):
     )
     require(
         struct.unpack_from("<Q", slot, 48)[0] == ptr
-        and struct.unpack_from("<QQI", thread) == (0, data, 0),
+        and struct.unpack_from("<QQI", thread) == (0, data, 2 if locked else 0),
         "thread/CPU binding failed",
     )
     require(

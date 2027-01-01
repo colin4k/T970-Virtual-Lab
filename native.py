@@ -48,7 +48,8 @@ def points(symbols):
     return result
 
 
-def decode(trace, watch):
+def decode(trace, watch, *, repeated=()):
+    hits = dict.fromkeys(repeated, 0)
     calls = []
     first = {}
     text = bytearray()
@@ -63,6 +64,10 @@ def decode(trace, watch):
             require(values["X00"] < 128, "invalid output byte")
             text.append(values["X00"])
         else:
+            if name in hits:
+                hits[name] += 1
+                if hits[name] > 1:
+                    first[f"{name}#{hits[name]}"] = values
             first.setdefault(name, values)
             calls.append(name)
     return calls, first, text.decode("ascii")
@@ -172,7 +177,7 @@ def verify(boot, case, symbols, calls, first, output):
     }
 
 
-def observe(cmd, watch, seconds, *, inspect_stop=None):
+def observe(cmd, watch, seconds, *, inspect_stop=None, repeated=()):
     # Only log CPU state at the selected block entries. Guest output bytes
     # arrive via x0 at lab_put. Keep host memory and elapsed time bounded.
     filt = ",".join(hex(pc) + "+4" for pc in watch)
@@ -212,7 +217,11 @@ def observe(cmd, watch, seconds, *, inspect_stop=None):
                 ):
                     result = (
                         clean(serial),
-                        *decode(trace.decode("ascii", errors="replace"), watch),
+                        *decode(
+                            trace.decode("ascii", errors="replace"),
+                            watch,
+                            repeated=repeated,
+                        ),
                     )
                     if inspect_stop is not None:
                         return inspect_stop(*result)

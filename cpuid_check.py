@@ -186,7 +186,7 @@ def cache(case, sample, raw, page_shift, colors):
     }
 
 
-def inspect(case, sy, first, blocks, table):
+def inspect(case, sy, first, blocks, table, *, locked=False):
     result = timers.inspect(
         "timers-default", sy, first, blocks[: -len(WINDOWS)], table, processor=True
     )
@@ -244,11 +244,11 @@ def inspect(case, sy, first, blocks, table):
         "wrong CPU running or scheduler status",
     )
     require(
-        read(11, "QQ") == (0, 0x11)
+        read(11, "QQ") == (sy["_init_thread"] if locked else 0, 0x11)
         and read(12, "B") == (1,)
         and word(13) == word(15) == pset
         and word(14) == sy["_pset_nodes"]
-        and read(16, "QQ") == (0x44000000, 0x144)
+        and read(16, "QQ") == (0x44000000, 0xFFFFF01000144 if locked else 0x144)
         and read(17, "Q", 0x20) == (pset,),
         "wrong initial processor set",
     )

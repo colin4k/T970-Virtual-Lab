@@ -1,0 +1,390 @@
+"""Trace the local, unmodified linked XNU executable in disposable QEMU RAM."""
+
+import argparse
+import hashlib
+import json
+import re
+import secrets
+import selectors
+import shutil
+import struct
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import running_check
+from boards import boards, validate_payload, vm_command, vm_tools
+from handoff import clean, hashes
+from inventory import HERE, require
+from native import COLD, FRAME, LOADER, PA, VA, WINDOW
+from tools.xnu.topology import _prop
+
+TARGET = "DEVELOPMENT_ARM64_BCM2837"
+IMAGE = "mach.development.bcm2837.unstripped"
+CASES = (
+    "chained",
+    "base",
+    "dram",
+    "seed",
+    "defaults",
+    "headless",
+    "scaled",
+    "progress",
+)
+POINTS = (
+    *COLD,
+    "_arm_init",
+    "_OSRuntimeSignStructors",
+    "_static_if_init",
+    "_cpu_data_init",
+    "_PE_init_platform",
+    "_ml_parse_cpu_topology",
+    "_ml_get_boot_cpu_number",
+    "_thread_bootstrap",
+    "_cpu_bootstrap",
+    "_rtclock_early_init",
+    "_kernel_startup_bootstrap",
+    "_timer_call_init",
+    "_cpu_init",
+    "_processor_bootstrap",
+    "_processor_init",
+    "_running_timer_clear",
+    "_sched_processor_change_mode_locked",
+    "_processor_update_offline_state_locked",
+    "_arm_vm_init",
+    "_PE_get_random_seed",
+    "_pmap_bootstrap",
+    "_pmap_data_bootstrap",
+    "_PE_consistent_debug_inherit",
+    "_serial_init",
+    "_machine_startup",
+    "_kernel_bootstrap",
+    "_vm_mem_bootstrap",
+    "_sched_init",
+    "_kernel_bootstrap_thread",
+    "_PE_init_iokit",
+    "_InitIOKit",
+    "_register_crypto_functions",
+    "_crypto_random_kmem_ctx_size",
+    "_zalloc_iokit_lockdown",
+    "_StartIOKitMatching",
+    "_bsd_init",
+    "_sleh_synchronous",
+    "_panic",
+)
+TARGETS = (
+    "_CleanPoC_DcacheRegion_Force_nopreempt_nohid",
+    "_ml_device_is_prod_fused",
+    "_pmap_pending_preemption",
+    "_bootstrap_pagetables",
+    "_ExceptionVectorsBase",
+    "_intstack_top",
+    "_percpu_slot_processor",
+)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def tree(source, case):
+    require(case in CASES, "unknown ADT stage")
+    data = bytearray(running_check.tree(source, "running-a710"))
+    require(
+        data[152:196] == _prop(b"darwinboot-memory-size", struct.pack("<Q", WINDOW)),
+        "wrong guest RAM window",
+    )
+    if case in ("base", "chained"):
+        return bytes(data)
+    props = [
+        _prop(b"dram-base", struct.pack("<Q", PA)),
+        _prop(b"dram-size", struct.pack("<Q", WINDOW)),
+    ]
+    if case != "dram":
+        props.append(_prop(b"random-seed", secrets.token_bytes(256)))
+    struct.pack_into("<I", data, 100, 2 + len(props))
+    data[196:196] = b"".join(props)
+    if case in ("defaults", "headless", "scaled", "progress"):
+        struct.pack_into("<I", data, 4, 4)
+        data += struct.pack("<II", 1, 0) + _prop(b"name", b"defaults\0")
+    return bytes(data)
+
+
+def identify(path, case):
+    raw = path.read_bytes()
+    require(
+        len(raw) >= 32
+        and struct.unpack_from("<4I", raw) == (0xFEEDFACF, 0x100000C, 0x80000002, 2),
+        "expected unstripped ARM64e executable",
+    )
+
+    def tool(*args):
+        return subprocess.check_output([*args, path], text=True)
+
+    require(not tool("llvm-nm", "-u").strip(), "unresolved kernel symbols")
+    header = tool("llvm-objdump", "--macho", "--private-headers")
+    chained = "LC_DYLD_CHAINED_FIXUPS" in header
+    threaded = re.search(
+        r"sectname __thread_starts\s+segname __TEXT\s+addr \w+\s+size (0x\w+)", header
+    )
+    require(
+        chained == (case == "chained")
+        and bool(threaded and int(threaded[1], 16)) != chained,
+        "wrong kernel link profile",
+    )
+    sy = {}
+    for line in tool("llvm-nm").splitlines():
+        row = line.split()
+        if len(row) == 3 and row[1] in "SsTt":
+            if row[2] in POINTS + TARGETS:
+                require(row[2] not in sy, "duplicate checkpoint")
+            sy[row[2]] = int(row[0], 16)
+    require(
+        all(k in sy for k in POINTS + TARGETS)
+        and "_lab_unavailable" not in sy
+        and "_lab_done" not in sy,
+        "incomplete kernel symbols",
+    )
+    entry = re.findall(r"\bpc (0x[0-9a-f]+)", header)
+    require(
+        len(entry) == 1 and int(entry[0], 16) == sy["__start"], "wrong Mach-O entry"
+    )
+    return sy, {
+        "bytes": len(raw),
+        "sha256": digest(raw),
+        "link_format": "chained" if chained else "threaded",
+        "entry": entry[0],
+        "undefined_symbols": 0,
+        "build_platform": re.search(r"platform (\w+)", header)[1],
+    }
+
+
+def watchpoints(sy):
+    watch = {sy[n] - (VA - PA if n in COLD else 0): n for n in POINTS}
+    watch.update(
+        {sy["_ExceptionVectorsBase"] + 128 * i: f"vector-{i}" for i in range(16)}
+    )
+    require(len(watch) == len(POINTS) + 16, "overlapping checkpoints")
+    return watch
+
+
+def capture(cmd, watch, seconds):
+    filt = ",".join(hex(pc) + "+4" for pc in watch)
+    deadline = time.monotonic() + seconds
+    serial, trace = bytearray(), bytearray()
+    marker = f" PC={next(k for k, v in watch.items() if v == '__start'):016x} ".encode()
+    started = False
+    with (
+        subprocess.Popen(
+            [*cmd, "-d", "cpu,nochain,int", "-dfilter", filt],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ) as proc,
+        selectors.DefaultSelector() as sel,
+    ):
+        try:
+            sel.register(proc.stdout, selectors.EVENT_READ, serial)
+            sel.register(proc.stderr, selectors.EVENT_READ, trace)
+            while time.monotonic() < deadline:
+                for key, _ in sel.select(max(0, deadline - time.monotonic())):
+                    data = key.fileobj.read1(65536)
+                    require(data, "early QEMU exit")
+                    key.data.extend(data)
+                    require(len(serial) + len(trace) <= 8 << 20, "trace limit exceeded")
+                    if not started and marker in trace[-70000:]:
+                        started = True
+                        deadline = min(deadline, time.monotonic() + 8)
+            require(started, "kernel entry timed out")
+            return clean(serial), trace[trace.index(marker) :].decode(
+                "ascii", "replace"
+            )
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
+def analyze(boot, trace, watch, sy, image):
+    matches = LOADER.findall(boot)
+    require(
+        len(matches) == 1 and "inputs validated; exiting boot services" in boot,
+        "unconfirmed handoff",
+    )
+    va, pa, args, entry, window = (int(x, 16) for x in matches[0])
+    require(
+        (va, pa, entry, window) == (VA, PA, sy["__start"] - VA + PA, WINDOW)
+        and PA <= args <= PA + WINDOW - 0x480,
+        "wrong kernel mapping",
+    )
+    rows = []
+    for m in FRAME.finditer(trace):
+        pc = int(m[1], 16)
+        require(pc in watch, "unexpected trace point")
+        regs = {
+            k: int(v, 16) for k, v in re.findall(r"(X\d\d|SP)=([0-9a-f]{16})", m[0])
+        }
+        require(len(regs) == 32, "incomplete CPU frame")
+        rows.append((watch[pc], regs, m.start()))
+    names = [name for name, _, _ in rows]
+    require(names[:6] == list(POINTS[:6]), "failed cold entry sequence")
+    require(
+        rows[0][1]["X00"] == rows[1][1]["X00"] == args
+        and rows[3][1]["X00"] == sy["_bootstrap_pagetables"] - VA + PA
+        and rows[4][1]["X00"] == args - PA + VA
+        and rows[4][1]["SP"] == sy["_intstack_top"]
+        and rows[5][1]["X00"] == VA,
+        "invalid physical/virtual handoff",
+    )
+    first_stop = next(
+        (i for i, n in enumerate(names) if n == "_panic" or n.startswith("vector-")),
+        len(names),
+    )
+    progress = rows[:first_stop]
+    stop = {"kind": "observation-limit"}
+    if first_stop < len(names):
+        name, regs, pos = rows[first_stop]
+        if name == "_panic":
+            offset = regs["X00"] - VA
+            require(0 <= offset < min(len(image), 0x18C000), "unmapped panic format")
+            # Classify a fixed, read-only format string. Do not persist guest buffers.
+            fmt = image[offset : offset + 192].split(b"\0")[0]
+            labels = {
+                b"Unable to find 'dram-base'": "missing-dram-base",
+                b"no random seed": "missing-seed",
+                b"(start: %llu, end: %llu)": "timeout",
+            }
+            stop = {
+                "kind": "panic",
+                "reason": next((v for k, v in labels.items() if k in fmt), "other"),
+                "format_va": hex(regs["X00"]),
+            }
+        else:
+            fault = trace[rows[first_stop - 1][2] : pos].rsplit("Taking exception ", 1)[
+                -1
+            ]
+            pc = re.search(r"with ELR (0x[0-9a-f]+)", fault)
+            esr = re.search(r"with ESR 0x[0-9a-f]+/(0x[0-9a-f]+)", fault)
+            require(pc and esr, "missing fault record")
+            elr = int(pc[1], 16)
+            closest = max(
+                ((v, k) for k, v in sy.items() if VA <= v <= elr), default=None
+            )
+            stop = {"kind": "exception", "vector": name, "elr": hex(elr), "esr": esr[1]}
+            far = re.search(r"with FAR (0x[0-9a-f]+)", fault)
+            if far:
+                stop["far"] = far[1]
+            if closest:
+                stop.update(nearest_symbol=closest[1], offset=hex(elr - closest[0]))
+    path = names[:first_stop]
+    ids = []
+    if "_processor_init" in path:
+        index = path.index("_processor_init")
+        proc = sy["_percpu_slot_processor"]
+        require(
+            rows[index][1]["X00"] == proc and rows[index][1]["X01"] == 0,
+            "wrong boot processor",
+        )
+        for n, r, _ in progress[index + 1 :]:
+            if n == "_sched_processor_change_mode_locked":
+                require(
+                    ids == [0, 1, 2, 3]
+                    and (r["X00"], r["X01"], r["X02"]) == (proc, 0, 1),
+                    "unexpected boot processor mode",
+                )
+                break
+            if n == "_running_timer_clear":
+                require(r["X00"] == proc, "wrong timer owner")
+                ids.append(r["X01"])
+    return {
+        "path": path,
+        "stop": stop,
+        "boot_timer_indices": ids,
+        "processor_init_calls": path.count("_processor_init"),
+        "arm_vm_init_entered": "_arm_vm_init" in path,
+        "kernel_bootstrap_entered": "_kernel_bootstrap" in path,
+        "iokit_entry": "_PE_init_iokit" in path,
+        "matching_entry": "_StartIOKitMatching" in path,
+        "bsd_entry": "_bsd_init" in path,
+        "boot_complete_verified": False,
+    }
+
+
+def experiment(work, case, kernel=None, seconds=150):
+    require(case in CASES and 10 <= seconds <= 300, "invalid linked kernel profile")
+    image = kernel or work / "ios-obj-kernel" / TARGET / IMAGE
+    sy, info = identify(image, case)
+    watch = watchpoints(sy)
+    base = work / "running"
+    config = boards()
+    exe, fw = vm_tools(None, "tcg")
+    args = running_check.command("running-a710")
+    if case in ("headless", "scaled"):
+        args += " -noprogress"
+    if case in ("scaled", "progress"):
+        args += " ml-timeout-global-scale=100"
+    with tempfile.TemporaryDirectory(prefix="t970-full-") as d:
+        esp = Path(d) / "esp"
+        validate_payload(base / "esp", "qemu", config)
+        shutil.copytree(base / "esp", esp, symlinks=True)
+        validate_payload(esp, "qemu", config)
+        manifest = json.loads((base / "manifest.json").read_text())
+        require(hashes(esp) == manifest, "modified loader fixture")
+        dst = esp / "EFI/UniXNU/Payloads/kernel.macho"
+        shutil.copyfile(image, dst)
+        binary = dst.read_bytes()
+        require(digest(binary) == info["sha256"], "kernel changed")
+        raw = (base / "clock.adt").read_bytes()
+        require(
+            digest(raw)
+            == json.loads((base / "build-info.json").read_text())["trees"]["clock"],
+            "unexpected ADT",
+        )
+        adt = tree(raw, case)
+        dst.with_suffix(".macho.adt").write_bytes(adt)
+        cfg = esp / "EFI/UniXNU/unixnu.toml"
+        require(
+            cfg.read_text().count("t970lab=970") == 1, "unexpected loader arguments"
+        )
+        cfg.write_text(cfg.read_text().replace("t970lab=970", args))
+        validate_payload(esp, "qemu", config)
+        cmd = vm_command(
+            exe,
+            fw,
+            "tcg",
+            config["tablet"]["dram_span_mib"],
+            8,
+            [("esp", "fat:" + str(esp))],
+        )
+        cmd[cmd.index("-cpu") + 1] = "cortex-a710,cntfrq=19200000"
+        boot, trace = capture(cmd, watch, seconds)
+        require(
+            "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
+        )
+        result = analyze(boot, trace, watch, sy, binary)
+    return {
+        "case": case,
+        "kernel": info,
+        "args": args,
+        "adt_bytes": len(adt),
+        "efi_sha256": digest(fw.read_bytes()),
+        "loader_sha256": manifest["EFI/UniXNU/Payloads/DarwinBoot.efi"],
+        "qemu": subprocess.check_output([exe, "--version"], text=True).splitlines()[0],
+        **result,
+    }
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--work", type=Path, default=HERE / "out/xnu")
+    p.add_argument("--case", choices=CASES, default="headless")
+    p.add_argument("--kernel", type=Path)
+    p.add_argument("--seconds", type=int, default=150)
+    p.add_argument("--json", type=Path, required=True)
+    a = p.parse_args()
+    require(not a.json.exists(), "use a new result path")
+    report = experiment(a.work, a.case, a.kernel, a.seconds)
+    with a.json.open("x") as f:
+        json.dump(report, f, indent=2)
+        f.write("\n")
+    print(a.case, report["path"][-5:], report["stop"])

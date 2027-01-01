@@ -55,6 +55,7 @@ STAGES = (
     "timers",
     "cpuid",
     "ccidx",
+    "running",
 )
 
 

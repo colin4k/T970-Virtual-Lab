@@ -17,6 +17,7 @@ import clock_check as clock
 import cpuid_check as identity
 import lock_check as locks
 import platform_check as platform
+import running_check as runstage
 import startup_check as startup
 import timeout_check as timeout
 import timer_check as timers
@@ -26,6 +27,7 @@ from handoff import APP, ENTRY, EXIT, FAILED, hashes
 from handoff import LOADER as DRIVER
 from inventory import HERE, require
 from native import COLD, LOADER, PA, VA, WINDOW, observe
+from tools.xnu.running_source import PROVIDERS as RUNNING_PROVIDERS
 from tools.xnu.timer_source import unavailable as timer_unavailable
 
 CASES = ("arm-970", "arm-971", "arm-trap")
@@ -174,7 +176,9 @@ def verify_copy(source, copy, pointer, dest, command):
 def verify(boot, calls, first, sy, case, segments, read, table=None):
     trap = case == "arm-trap"
     command = "t970lab=" + ("971" if case == "arm-971" else "970")
-    if case in identity.CASES:
+    if case in runstage.CASES:
+        command = runstage.command(case)
+    elif case in identity.CASES:
         command = identity.command(case)
     elif case in timers.CASES:
         command = timers.command(case)
@@ -204,9 +208,12 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    cpuid = case in identity.CASES
+    running = case in runstage.CASES
+    cpuid = running or case in identity.CASES
     queues = cpuid or case in timers.CASES
-    lock_stage = identity if cpuid else timers if queues else locks
+    lock_stage = (
+        runstage if running else identity if cpuid else timers if queues else locks
+    )
     locking = queues or case in locks.CASES
     later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
@@ -325,7 +332,9 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         )
     if threads:
         result.update(
-            cpu.inspect(profile_cpu, sy, first, blocks[4 : 4 + len(cpu.WINDOWS)])
+            cpu.inspect(
+                profile_cpu, sy, first, blocks[4 : 4 + len(cpu.WINDOWS)], locked=running
+            )
         )
     if timed:
         pos = 4 + len(cpu.WINDOWS)
@@ -374,8 +383,11 @@ def image_map(
     locking=False,
     queues=False,
     cpuid=False,
+    running=False,
 ):
-    lock_stage = identity if cpuid else timers if queues else locks
+    lock_stage = (
+        runstage if running else identity if cpuid else timers if queues else locks
+    )
     checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
     data = (*DATA, *platform.DATA) if pe_case else DATA
     if stream:
@@ -435,7 +447,7 @@ def image_map(
         .splitlines()
     )
     if queues:
-        unused = timer_unavailable(unused, cpuid=cpuid)
+        unused = timer_unavailable(unused, cpuid=cpuid, running=running)
     sy = {}
     nm = subprocess.check_output(["llvm-nm", "-n", image], text=True)
     for row in nm.splitlines():
@@ -458,9 +470,12 @@ def image_map(
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    cpuid = case in identity.CASES
+    running = case in runstage.CASES
+    cpuid = running or case in identity.CASES
     queues = cpuid or case in timers.CASES
-    lock_stage = identity if cpuid else timers if queues else locks
+    lock_stage = (
+        runstage if running else identity if cpuid else timers if queues else locks
+    )
     locking = queues or case in locks.CASES
     later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
@@ -501,6 +516,11 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
         and info["providers"]["_arm_init"] == "arm_init.o",
         "wrong arm_init fixture",
     )
+    if running:
+        require(
+            RUNNING_PROVIDERS.items() <= info["providers"].items(),
+            "missing running timer provider",
+        )
     exe, fw = vm_tools(efi, "tcg")
     with tempfile.TemporaryDirectory(prefix="t970-init-") as tmp:
         esp = Path(tmp) / "esp"
@@ -524,6 +544,7 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             locking,
             queues,
             cpuid,
+            running,
         )
         table = (
             lock_stage.layout(esp / image)
@@ -605,7 +626,9 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             [("esp", "fat:" + str(esp))],
         )
         if cpuid:
-            cmd[cmd.index("-cpu") + 1] = identity.model(case)[0]
+            cmd[cmd.index("-cpu") + 1] = identity.model(
+                runstage.parent(case) if running else case
+            )[0]
         if stream:
             cmd[cmd.index("-cpu") + 1] += (
                 f",cntfrq={clock.RATES.get(case, wfe.TIMEBASE)}"
@@ -625,7 +648,13 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
                 table,
             )
 
-        result = observe(cmd, watch, seconds, inspect_stop=check)
+        result = observe(
+            cmd,
+            watch,
+            seconds,
+            inspect_stop=check,
+            repeated=runstage.REPEATED if running else (),
+        )
     return {
         **result,
         "build": info,

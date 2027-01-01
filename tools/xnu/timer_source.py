@@ -31,7 +31,7 @@ def replace_once(data, old, new):
     return data.replace(old, new)
 
 
-def unavailable(previous, *, cpuid=False):
+def unavailable(previous, *, cpuid=False, running=False):
     # The two print routines have no console sink in the isolated guest.
     supplied = {
         "_printf",
@@ -54,6 +54,38 @@ def unavailable(previous, *, cpuid=False):
                 "_running_timer_clear",
                 "_sched_clutch_dispatch",
             )
+        )
+    if running:
+        if not cpuid:
+            raise ValueError("running timers require the CPU stage")
+        supplied.update(
+            (
+                "_ml_set_interrupts_enabled",
+                "_lck_spin_lock_grp",
+                "_lck_ticket_lock",
+                "_sched_processor_change_mode_locked",
+                "_kdebug_enable",
+                "_sched_preemption_disable_debug_mode",
+            )
+        )
+        previous = sorted(
+            [
+                *previous,
+                "__preemption_disable_snap_start",
+                "_ast_taken_kernel",
+                "_dtrace_probe",
+                "_get_preemption_level",
+                "_hw_lock_lock_contended",
+                "_hw_lock_spin_policy",
+                "_kern_timeout_start",
+                "_lck_ticket_contended",
+                "_ml_handle_interrupts_disabled_duration",
+                "_ml_handle_stackshot_interrupt_disabled_duration",
+                "_sched_debug_pmc_jump_key",
+                "_sched_debug_preemption_disable_jump_key",
+                "_sched_hygiene_nonspec_tb",
+                "_stackshot_active",
+            ]
         )
     if not supplied.issubset(previous):
         raise ValueError("unexpected lock boundary list")

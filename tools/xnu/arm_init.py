@@ -11,6 +11,7 @@ from pathlib import Path
 
 import cpuid_source
 import lock_source
+import running_source
 import timer_source
 from bootstrap import ROOT, sha
 from bsd import arm64e
@@ -166,7 +167,9 @@ def build(
     timers=False,
     cpuid=False,
     ccidx=False,
+    running=False,
 ):
+    ccidx = ccidx or running
     cpuid = cpuid or ccidx
     timers = timers or cpuid
     locks = timers or locks
@@ -336,6 +339,19 @@ def build(
         ):
             raise ValueError("unexpected processor registration")
         objects.append(identity / "sched_prim.o")
+    if running:
+        source = work / "xnu-running/osfmk"
+        stage_root = work / "ios-obj-running" / TARGET / "osfmk/DEVELOPMENT"
+        for name, expected in running_source.excerpts(work / "xnu-entry/osfmk").items():
+            if (source / name).read_bytes() != expected:
+                raise ValueError(f"unexpected running source {name}")
+            replacement = stage_root / Path(name).with_suffix(".o").name
+            if any(o.name == replacement.name for o in objects):
+                objects = [
+                    replacement if o.name == replacement.name else o for o in objects
+                ]
+            else:
+                objects.append(replacement)
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -364,7 +380,7 @@ def build(
         )
     unused = listing.read_text().splitlines()
     if timers:
-        unused = timer_source.unavailable(unused, cpuid=cpuid)
+        unused = timer_source.unavailable(unused, cpuid=cpuid, running=running)
         listing = folder / "unused.list"
         listing.write_text("".join(k + "\n" for k in unused))
     if (
@@ -387,6 +403,7 @@ def build(
             folder,
             *(["-DLAB_WFE"] if wfe else []),
             *(["-DLAB_BOOTCPU"] if bootcpu else []),
+            *(["-DLAB_RUNNING"] if running else []),
             *(["-DLAB_CPUID"] if cpuid else []),
             *(["-DLAB_TIMERS"] if timers else []),
             *(["-DLAB_LOCKS"] if locks else []),
@@ -621,6 +638,8 @@ def build(
             "_sched_clutch_dispatch",
         ):
             required[name] = "sched_prim.o"
+    if running:
+        required.update(running_source.PROVIDERS)
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
@@ -647,7 +666,9 @@ def build(
         info["mode"] = "startup" if startup else "clock"
     if timeouts:
         info["mode"] = (
-            id_stage
+            "running"
+            if running
+            else id_stage
             if cpuid
             else "timers"
             if timers
@@ -668,6 +689,7 @@ if __name__ == "__main__":
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
     modes.add_argument("--bootcpu", choices=["reference", "tablet"])
+    modes.add_argument("--running", action="store_true")
     modes.add_argument("--ccidx", action="store_true")
     modes.add_argument("--cpuid", action="store_true")
     modes.add_argument("--timers", action="store_true")
@@ -692,6 +714,8 @@ if __name__ == "__main__":
         output = work / "clock"
     if args.startup and not args.output:
         output = work / "startup"
+    if args.running and not args.output:
+        output = work / "running"
     if args.ccidx and not args.output:
         output = work / "ccidx"
     if args.cpuid and not args.output:
@@ -723,6 +747,7 @@ if __name__ == "__main__":
             args.timers,
             args.cpuid,
             args.ccidx,
+            args.running,
         )
         folder.rename(output)
     print("Created", output)

@@ -4,7 +4,7 @@ set -euo pipefail
 base=$PWD
 export GIT_CEILING_DIRECTORIES="$base"
 suffix=${LAB_SUFFIX:-}
-action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state, entry, kernel, network, runtime, bootcpu, startup, timeouts, locks, timers, cpuid, ccidx or tablet}
+action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state, entry, kernel, network, runtime, bootcpu, startup, timeouts, locks, timers, cpuid, ccidx, running or tablet}
 sdk="$base/sdk"
 clt="$base/local/CommandLineTools/usr"
 xc="$base/local/XcodeDefault.xctoolchain/usr"
@@ -44,7 +44,7 @@ if [[ $action == prepare ]]; then
   exit 0
 fi
 case "$action" in
-  headers|libs|build|machine|combined|components|thread-state|entry|kernel|network|runtime|bootcpu|startup|timeouts|locks|timers|cpuid|ccidx|tablet) ;;
+  headers|libs|build|machine|combined|components|thread-state|entry|kernel|network|runtime|bootcpu|startup|timeouts|locks|timers|cpuid|ccidx|running|tablet) ;;
   *) exit 2 ;;
 esac
 export XNU_TOOLCHAIN_BIN="$clt/bin $xc/bin"
@@ -73,7 +73,7 @@ if [[ $suffix == "-custom" ]]; then
     LD_KERNEL_LIBS="$sdk/usr/local/lib/kernel/libcc_kext.a")
 fi
 # Only the context switch assembler needs the architectural DIT register.
-if [[ $action == entry || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx || $action == kernel ]]; then
+if [[ $action == entry || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx || $action == running || $action == kernel ]]; then
   common+=("cswitch.o_SFLAGS_ADD=-march=armv8.3-a+dit")
 fi
 source_dir=xnu
@@ -94,7 +94,7 @@ if [[ $action != build ]]; then
       grep -qxF 'do_build_all:: do_all' "$conf"
       sed -i "s/^do_build_all:: do_all$/do_build_all:: $2/" "$conf"
     }
-    if [[ $action == components || $action == thread-state || $action == entry || $action == network || $action == runtime || $action == tablet || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx ]]; then
+    if [[ $action == components || $action == thread-state || $action == entry || $action == network || $action == runtime || $action == tablet || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx || $action == running ]]; then
       # Stop at the requested objects. No kernel or global compilation database.
       sed -i '/^do_build_all:: do_build_kernel$/d; /^do_build_all:: do_build_compile_commands_json$/d' "$tmp/makedefs/MakeInc.kernel"
     fi
@@ -104,16 +104,20 @@ if [[ $action != build ]]; then
     elif [[ $action == network ]]; then
       sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = bsd/' "$tmp/Makefile"
       targets bsd 'necp_client.o kern_exec.o'
-    elif [[ $action == thread-state || $action == entry || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx || $action == kernel ]]; then
+    elif [[ $action == thread-state || $action == entry || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx || $action == running || $action == kernel ]]; then
       # Board capability declarations only. No key setup code or guest execution.
       (cd "$tmp" && git apply -C2 --include=pexpert/pexpert/arm64/BCM2837.h \
         "$base/core/patches/xnu-12377/native-pac-keys.patch")
       grep -q '^#define HAS_NATIVE_PAC ' "$tmp/pexpert/pexpert/arm64/BCM2837.h"
-      if [[ $action == entry || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx || $action == kernel ]]; then
+      if [[ $action == entry || $action == bootcpu || $action == startup || $action == timeouts || $action == locks || $action == timers || $action == cpuid || $action == ccidx || $action == running || $action == kernel ]]; then
         for patch in public-pmap-sart public-pmap-without-monitor; do
           (cd "$tmp" && git apply "$base/core/patches/xnu-12377/$patch.patch")
         done
-        if [[ $action == cpuid || $action == ccidx ]]; then
+        if [[ $action == running ]]; then
+          sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
+          python3 "$(dirname "$0")/running_source.py" "$tmp/osfmk"
+          targets osfmk 'timer_call.o machine_routines_common.o locks_arm.o locks.o lock_ticket.o preemption_disable.o'
+        elif [[ $action == cpuid || $action == ccidx ]]; then
           sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
           python3 "$(dirname "$0")/cpuid_source.py" "$tmp/osfmk" "$action"
           targets osfmk 'cpuid.o machine_cpuid.o sched_prim.o'
@@ -230,6 +234,30 @@ if [[ $action == kernel ]]; then
     exit 2
   fi
   common+=("UNIFDEF=$(realpath "$tool")")
+  # Same two link profiles as UniXNU arm64e-threaded-starts.patch.
+  # Linux already uses the local classic linker, no macOS xcrun lookup.
+  case "${XNU_KERNEL_CHAINED_FIXUPS:-0}" in
+    0) common+=("LDFLAGS_KERNEL_ONLY_SUBARCH_arm64e=-Wl,-threaded_starts_section") ;;
+    1) ;;  # Retain the original chained-fixups flags for a KC input.
+    *) echo "XNU_KERNEL_CHAINED_FIXUPS must be 0 or 1" >&2; exit 2 ;;
+  esac
+  # Apply only to this disposable non-Apple kernel build. Keep KDK
+  # force-loading if the board archive is present. Support resumed builds.
+  (
+    cd "$source_dir"
+    while read -r digest name; do
+      patch="$base/core/patches/xnu-12377/$name.patch"
+      echo "$digest  $patch" | sha256sum --check --status
+      if ! git apply --reverse --check "$patch" 2>/dev/null; then
+        git apply --check "$patch"
+        git apply "$patch"
+      fi
+    done <<'PATCHES'
+f344edb0abb74082aa382ac902e0dec1045b3d501981a0e0aa8776f77fd82786 optional-kernel-support-archive
+b0c1dcf6f2763318bb28a5c15bf2bc990bc8aadb6a2a819bdde6bdffec3f55a5 non-apple-cache-monitor
+ab0bf398fff722610ecdd8a50db912fb8355d5a7f2775c6a5a715a6e366e2555 public-missing-definitions
+PATCHES
+  )
   python3 "$(dirname "$0")/macos_target.py" "$source_dir" "$profile/patches/xnu-12377/macos-target-kernel.patch"
   # Upstream Clang accepts the existing vector operand spelling. Apple's
   # version macro is absent on Linux. Select that branch only in this header.

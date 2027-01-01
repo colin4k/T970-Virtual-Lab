@@ -9,10 +9,14 @@
 .globl _lab_cpuid
 .zerofill __DATA,__bss,_lab_cpuid,80,3
 
+#ifdef LAB_RUNNING
+#include "../running/boundary.inc"
+#else
 // Stop at the first running timer clear, before scheduler lock acquisition.
 // Sample the virtual registers independently of XNU's parsed globals.
 .globl _running_timer_clear
 _running_timer_clear:
+#endif
     adrp x8, _lab_cpuid@PAGE
     add x8, x8, _lab_cpuid@PAGEOFF
     mrs x9, MIDR_EL1

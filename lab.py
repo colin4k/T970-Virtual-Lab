@@ -22,6 +22,7 @@ from macos_audit import audit
 from model import plan, replay
 from native import run_native
 from platform_check import CASES as PLATFORM_CASES
+from running_check import CASES as RUNNING_CASES
 from serial_trace import analyze
 from startup_check import CASES as STARTUP_CASES
 from timeout_check import CASES as TIMEOUT_CASES
@@ -97,6 +98,7 @@ def parser():
             CPUID_CASES,
             "compare XNU cache discovery with virtual CPU registers",
         ),
+        ("running", RUNNING_CASES, "check XNU running timers and scheduler locks"),
         ("timers", TIMER_CASES, "verify XNU long-term and boot CPU timer queues"),
         ("locks", LOCK_CASES, "verify XNU lock initialization and bootstrap return"),
         ("startup", STARTUP_CASES, "verify XNU startup sorting and tunable precedence"),
@@ -125,6 +127,7 @@ def parser():
                 "locks",
                 "timers",
                 "cpuid",
+                "running",
             )
             else "parent of arm-init and arm-init-trap"
             if name == "arm-init"
@@ -147,7 +150,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.17.0",
+        "version": "0.18.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -209,6 +212,7 @@ def execute(args):
         "locks",
         "timers",
         "cpuid",
+        "running",
     ):
         cases = {
             "handoff": CASES,
@@ -225,6 +229,7 @@ def execute(args):
             "locks": LOCK_CASES,
             "timers": TIMER_CASES,
             "cpuid": CPUID_CASES,
+            "running": RUNNING_CASES,
         }[args.command]
         out[args.command] = []
         for case in cases if args.case == "all" else (args.case,):
@@ -240,6 +245,7 @@ def execute(args):
                 "locks": run_arm,
                 "timers": run_arm,
                 "cpuid": run_arm,
+                "running": run_arm,
             }.get(args.command, run_case)
             r = runner(case, cfg, args.efi, args.seconds, args.bundle)
             out[args.command].append(r)
@@ -253,6 +259,15 @@ def execute(args):
             if r.get("accounting_wrap_observed"):
                 print(
                     "  Control reproduced unsigned wrap for the excluded-memory sample."
+                )
+            if "running" in r:
+                print(
+                    "  Running timers cleared",
+                    len(r["running"]["timers"]),
+                    "preemption count",
+                    r["running"]["preemption_count"],
+                    "processor online",
+                    r["cpuid"]["processor_online"],
                 )
             if "cpuid" in r:
                 state = r["cpuid"]
@@ -404,7 +419,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.17.0 |",
+            "T970 Virtual Lab 0.18.0 |",
             result["layout"],
             "|",
             result["entries"],

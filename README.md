@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.18 · 完整 ARM64e XNU 内核已链接，在 QEMU 中进入 InitIOKit
+
+云端直接构建了 1,091 个 ARM64e 目标文件。独立内核在两次无显示器冷启动中都经过内存映射初始化、内核引导线程和 InitIOKit。随后在 `crypto_random_kmem_ctx_size+0xc` 读取地址 `0x150` 时异常。尚未进入 IOKit 驱动匹配或 BSD 初始化。当前没有 macOS 用户空间或可供真机刷写的系统。
+
+[实验与 Linux 复现](docs/linked-0.18.md) · [完整内核构建](reports/build-kernel-0.18.json) · [首次记录](reports/linked-0.18/scaled.json) · [重复记录](reports/linked-0.18/repeat.json) · [计时器和锁](reports/running.json) · [回归测试](reports/tests-0.18.txt)
+
 ## v0.17 · XNU 完成 cpu_init，进入 processor_init
 
 QEMU 的 Cortex-A710 和 Neoverse-N2 均复现了缓存容量误读。实验镜像适配 CCIDX 后，XNU 读出的一级数据、一级指令和二级缓存分别为 64 KiB、64 KiB 和 512 KiB，与虚拟寄存器一致。四次冷启动均停在首次调用 running_timer_clear 的入口。启动 CPU 已标记为运行中，调度器尚未将它设为在线。完整内核还未链接，未启动 macOS。
