@@ -1,10 +1,19 @@
 # T970 Virtual Lab
 
-在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。第一版用 QEMU 启动自编的 ARM64 EFI 探针，读取虚拟磁盘上的 BOOT 与 DTBO 头。工具不访问 USB，不生成刷写命令。
+在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
-**当前启动进度到 UEFI 应用。** 尚未运行 DarwinBoot、XNU、iPadOS 或 macOS。上游两套配置针对 iPadOS 17.7.11（21H461）。QEMU 使用通用 virt 主板，真机使用 SM8250，两者的引导文件不能直接互换。
+**v0.2 已在 QEMU 中运行 UniXNU 和 DarwinBoot。** UEFI 退出后，ARM64 Mach-O 测试程序验证了 640 MiB 启动窗口和启动参数。尚未运行真正的 XNU 内核、iPadOS 或 macOS。通用 virt 主板不能代替 SM8250 真机。
 
-[云端测试报告](docs/cloud-test.md) · [实现与限制](docs/design.md) · [依赖版本](sources.json)
+[0.2 实验与复现指南](docs/handoff-0.2.md) · [启动证据](reports/handoff.json) · [macOS 配置差异](reports/macos-inputs.json) · [0.1 固件测试](docs/cloud-test.md) · [固件设计](docs/design.md)
+
+## 运行 DarwinBoot 实验
+
+Linux 构建依赖和 Mac 复测方式见 [复现指南](docs/handoff-0.2.md)。此实验只使用开源组件和合成测试载荷。故障用例要求加载器拒绝损坏的设备树并返回菜单。
+
+```bash
+bash tools/build-handoff.sh
+python3 -B lab.py handoff --case all
+```
 
 ## 先跑一次离线回放
 

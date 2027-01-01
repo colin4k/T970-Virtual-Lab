@@ -1,0 +1,95 @@
+{
+  "version": "0.2.0",
+  "command": "audit-macos",
+  "layout": "DVK5",
+  "entries": 87,
+  "source_csc_pit_sha256": "44bfb1f00be490ea8f8a7587ca521b1905480e0e1637778d9bcea4862aa8b962",
+  "boards": {
+    "qemu": {
+      "board": "qemu",
+      "soc": "QEMU virt",
+      "defconfig": "qemu_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 192,
+      "loader": "driver",
+      "dram_span_mib": 6144,
+      "owned_mib": 4096,
+      "cpu_regs": "0,1,2,3",
+      "board_sha256": "57eced97bd444ba1313d800a6512ff74b7dc0be883939c08bfa3035ea43381b6"
+    },
+    "tablet": {
+      "board": "gts7xlwifi",
+      "soc": "SM8250",
+      "defconfig": "gts7xlwifi_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 512,
+      "loader": "firmware",
+      "dram_span_mib": 8192,
+      "owned_mib": 640,
+      "cpu_regs": null,
+      "board_sha256": "ea1516f5bb82040b9b534c025b48475e988f2c6f5c130a56e6c4b64566450193"
+    },
+    "matches_pins": true,
+    "same_source_build": true,
+    "interchangeable": false
+  },
+  "named_esp": false,
+  "physical_writes": false,
+  "flash_authorized": false,
+  "errors": [
+    "gts7xlwifi: no_macos_override",
+    "gts7xlwifi: missing_macos_defconfig",
+    "gts7xlwifi: missing_macos_fragment",
+    "gts7xlwifi: ipsw_product_mismatch",
+    "gts7xlwifi: ipsw_version_mismatch",
+    "gts7xlwifi: ipsw_build_mismatch",
+    "qemu: no_macos_override",
+    "qemu: missing_macos_defconfig",
+    "qemu: missing_macos_fragment",
+    "qemu: ipsw_product_mismatch",
+    "qemu: ipsw_version_mismatch",
+    "qemu: ipsw_build_mismatch",
+    "qemu: kernelcache_pin_mismatch"
+  ],
+  "macos": {
+    "scope": "static OS + board + OS override keys only; no compilation or device inference",
+    "profile_sha256": "6b1c6b053d768fb5a7d992f713fe115195f7d6cc4eb6bb922802fe423bfbbe80",
+    "profile": "macos-27.3-26C5035r",
+    "xnu": "12377.121.6",
+    "arch": "arm64e",
+    "required_build": "26C5035r",
+    "targets": [
+      {
+        "board": "gts7xlwifi",
+        "effective_build": "21H461",
+        "mapped_config": null,
+        "issues": [
+          "no_macos_override",
+          "missing_macos_defconfig",
+          "missing_macos_fragment",
+          "ipsw_product_mismatch",
+          "ipsw_version_mismatch",
+          "ipsw_build_mismatch"
+        ],
+        "hardware_verified": false
+      },
+      {
+        "board": "qemu",
+        "effective_build": "21H461",
+        "mapped_config": null,
+        "issues": [
+          "no_macos_override",
+          "missing_macos_defconfig",
+          "missing_macos_fragment",
+          "ipsw_product_mismatch",
+          "ipsw_version_mismatch",
+          "ipsw_build_mismatch",
+          "kernelcache_pin_mismatch"
+        ],
+        "hardware_verified": false
+      }
+    ]
+  }
+}

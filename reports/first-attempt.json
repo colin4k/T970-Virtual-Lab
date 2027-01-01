@@ -1,0 +1,152 @@
+{
+  "version": "0.2.0",
+  "command": "trace",
+  "layout": "DVK5",
+  "entries": 87,
+  "source_csc_pit_sha256": "44bfb1f00be490ea8f8a7587ca521b1905480e0e1637778d9bcea4862aa8b962",
+  "boards": {
+    "qemu": {
+      "board": "qemu",
+      "soc": "QEMU virt",
+      "defconfig": "qemu_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 192,
+      "loader": "driver",
+      "dram_span_mib": 6144,
+      "owned_mib": 4096,
+      "cpu_regs": "0,1,2,3",
+      "board_sha256": "57eced97bd444ba1313d800a6512ff74b7dc0be883939c08bfa3035ea43381b6"
+    },
+    "tablet": {
+      "board": "gts7xlwifi",
+      "soc": "SM8250",
+      "defconfig": "gts7xlwifi_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 512,
+      "loader": "firmware",
+      "dram_span_mib": 8192,
+      "owned_mib": 640,
+      "cpu_regs": null,
+      "board_sha256": "ea1516f5bb82040b9b534c025b48475e988f2c6f5c130a56e6c4b64566450193"
+    },
+    "matches_pins": true,
+    "same_source_build": true,
+    "interchangeable": false
+  },
+  "named_esp": false,
+  "physical_writes": false,
+  "flash_authorized": false,
+  "errors": [],
+  "trace": {
+    "sessions": [
+      {
+        "events": [
+          {
+            "line": 4,
+            "event": "unixnu"
+          },
+          {
+            "line": 7,
+            "event": "darwinboot"
+          },
+          {
+            "line": 14,
+            "event": "refused"
+          },
+          {
+            "line": 15,
+            "event": "refused"
+          },
+          {
+            "line": 16,
+            "event": "refused"
+          },
+          {
+            "line": 17,
+            "event": "refused"
+          },
+          {
+            "line": 18,
+            "event": "refused"
+          },
+          {
+            "line": 20,
+            "event": "refused"
+          },
+          {
+            "line": 21,
+            "event": "refused"
+          },
+          {
+            "line": 22,
+            "event": "refused"
+          },
+          {
+            "line": 23,
+            "event": "refused"
+          },
+          {
+            "line": 24,
+            "event": "refused"
+          },
+          {
+            "line": 25,
+            "event": "refused"
+          },
+          {
+            "line": 26,
+            "event": "refused"
+          },
+          {
+            "line": 27,
+            "event": "refused"
+          },
+          {
+            "line": 28,
+            "event": "refused"
+          },
+          {
+            "line": 29,
+            "event": "refused"
+          },
+          {
+            "line": 30,
+            "event": "refused"
+          },
+          {
+            "line": 31,
+            "event": "refused"
+          },
+          {
+            "line": 32,
+            "event": "refused"
+          },
+          {
+            "line": 33,
+            "event": "validation_failure"
+          },
+          {
+            "line": 38,
+            "event": "boot_attempt"
+          },
+          {
+            "line": 43,
+            "event": "exit_requested"
+          },
+          {
+            "line": 57,
+            "event": "synthetic_failure"
+          }
+        ],
+        "state": "fault",
+        "first_fault": {
+          "line": 33,
+          "event": "validation_failure"
+        }
+      }
+    ],
+    "macos_verified": false
+  }
+}

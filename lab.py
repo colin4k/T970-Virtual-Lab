@@ -9,8 +9,11 @@ import tarfile
 from pathlib import Path
 
 from boards import boards, smoke, validate_payload
+from handoff import CASES, run_case
 from inventory import compare_pit, profile, require, scan
+from macos_audit import audit
 from model import plan, replay
+from serial_trace import analyze
 
 
 def parser():
@@ -57,6 +60,23 @@ def parser():
         )
         sp.add_argument("--efi", type=Path, help="EDK II AArch64 firmware")
         sp.add_argument("--accel", choices=["tcg", "hvf"], default="tcg")
+    boot = sub.add_parser("handoff", help="run the synthetic DarwinBoot guest")
+    boot.add_argument("--case", choices=(*CASES, "all"), default="tablet-window")
+    boot.add_argument(
+        "--bundle",
+        type=Path,
+        help="trusted local build folder with esp/ and manifest.json",
+    )
+    boot.add_argument("--seconds", type=int, default=60)
+    boot.add_argument("--efi", type=Path)
+    trace = sub.add_parser(
+        "trace", help="classify an existing serial log, no raw text in report"
+    )
+    trace.add_argument("log", type=Path)
+    mac = sub.add_parser(
+        "audit-macos", help="check pinned macOS profile against both board repositories"
+    )
+    mac.add_argument("--core", required=True, type=Path)
     return p
 
 
@@ -64,7 +84,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.1.0",
+        "version": "0.2.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -81,8 +101,40 @@ def execute(args):
             "expected a small PIT file",
         )
         out["captured_pit"] = compare_pit(args.pit.read_bytes(), layout)
+    if args.command == "audit-macos":
+        require(
+            args.tablet_repo and args.qemu_repo,
+            "pass --tablet-repo and --qemu-repo before audit-macos",
+        )
+        out["macos"] = audit(args.core, args.tablet_repo, args.qemu_repo)
+        for target in out["macos"]["targets"]:
+            for issue in target["issues"]:
+                msg = target["board"] + ": " + issue
+                out["errors"].append(msg)
+                print("BLOCKED", msg)
+    if args.command == "trace":
+        require(
+            args.log.is_file() and args.log.stat().st_size <= 16 << 20,
+            "expected small log",
+        )
+        out["trace"] = analyze(args.log.read_bytes())
+        for session in out["trace"]["sessions"]:
+            print(session["state"], session["first_fault"] or "")
     if args.command == "esp":
         out["payload"] = validate_payload(args.directory, args.target, cfg)
+    if args.command == "handoff":
+        out["handoff"] = []
+        for case in CASES if args.case == "all" else (args.case,):
+            r = run_case(case, cfg, args.efi, args.seconds, args.bundle)
+            out["handoff"].append(r)
+            print(
+                case,
+                "PASS" if r["passed"] else "FAIL",
+                r["stop"],
+                *r["errors"],
+                flush=True,
+            )
+            out["errors"].extend(r["errors"])
     heads = None
     if args.command in ("replay", "scan"):
         if args.command == "scan":
@@ -135,7 +187,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.1.0 |",
+            "T970 Virtual Lab 0.2.0 |",
             result["layout"],
             "|",
             result["entries"],

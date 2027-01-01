@@ -1,0 +1,17 @@
+version = 1
+[boot]
+timeout = 1
+default = "synthetic"
+[kits]
+autoload = false
+
+[[driver]]
+path = "Payloads/DarwinBoot.efi"
+
+[[entry]]
+id = "synthetic"
+title = "T970 lab synthetic ABI check"
+type = "xnu"
+path = "Payloads/kernel.macho"
+args = "darwinboot.fixture=1"
+initrd = "Payloads/ramdisk.bin"

@@ -1,0 +1,30 @@
+test_early_stop (test_handoff.Handoff.test_early_stop) ... ok
+test_fail_closed (test_handoff.Handoff.test_fail_closed) ... ok
+test_fault_must_return (test_handoff.Handoff.test_fault_must_return) ... ok
+test_guest (test_handoff.Handoff.test_guest) ... ok
+test_missing_bundle (test_handoff.Handoff.test_missing_bundle) ... ok
+test_positive (test_handoff.Handoff.test_positive) ... ok
+test_timeout (test_handoff.Handoff.test_timeout) ... ok
+test_trace (test_handoff.Handoff.test_trace) ... ok
+test_validation_must_pass (test_handoff.Handoff.test_validation_must_pass) ... ok
+test_conflict (test_handoff.MacAudit.test_conflict) ... ok
+test_all (test_lab.Lab.test_all) ... ok
+test_collision (test_lab.Lab.test_collision) ... ok
+test_cross (test_lab.Lab.test_cross) ... ok
+test_disk (test_lab.Lab.test_disk) ... ok
+test_esp (test_lab.Lab.test_esp) ... ok
+test_esp_qemu (test_lab.Lab.test_esp_qemu) ... ok
+test_header_bounds (test_lab.Lab.test_header_bounds) ... ok
+test_profiles (test_lab.Lab.test_profiles) ... ok
+test_sparse (test_lab.Lab.test_sparse) ... ok
+test_sparse_invalid (test_lab.Lab.test_sparse_invalid) ... ok
+test_stop (test_lab.Lab.test_stop) ... ok
+test_vm (test_lab.Lab.test_vm) ... ok
+test_md5 (test_lab.Odin.test_md5) ... ok
+test_members (test_lab.Odin.test_members) ... ok
+test_pit (test_lab.Odin.test_pit) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 36.417s
+
+OK

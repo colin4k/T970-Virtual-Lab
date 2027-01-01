@@ -128,7 +128,7 @@ def validate_payload(path, target, config):
     }
 
 
-def smoke(layout, config, heads=None, corrupt=False, efi=None, accel="tcg"):
+def vm_tools(efi, accel):
     exe = shutil.which("qemu-system-aarch64")
     require(exe, "install qemu-system-aarch64")
     require(
@@ -145,6 +145,51 @@ def smoke(layout, config, heads=None, corrupt=False, efi=None, accel="tcg"):
         fw.is_file() and "," not in str(fw),
         "specify EDK II AArch64 firmware with --efi",
     )
+    require("," not in str(fw.resolve()), "invalid firmware path")
+    return exe, fw
+
+
+def vm_command(exe, fw, accel, memory, cpus, drives):
+    require(all("," not in path for _, path in drives), "invalid QEMU drive path")
+    cmd = [
+        exe,
+        "-M",
+        "virt,virtualization=off,secure=off,gic-version=3",
+        "-cpu",
+        "cortex-a710" if accel == "tcg" else "host",
+        "-accel",
+        accel,
+        "-m",
+        str(memory),
+        "-smp",
+        str(cpus),
+        "-nodefaults",
+        "-nic",
+        "none",
+        "-display",
+        "none",
+        "-serial",
+        "stdio",
+        "-monitor",
+        "none",
+        "-no-reboot",
+    ]
+    if fw.stat().st_size == 64 << 20:
+        cmd += ["-drive", f"if=pflash,format=raw,readonly=on,file={fw.resolve()}"]
+    else:
+        cmd += ["-bios", str(fw.resolve())]
+    for key, file in drives:
+        cmd += [
+            "-drive",
+            f"if=none,id={key},format=raw,readonly=on,file={file}",
+            "-device",
+            "virtio-blk-pci,drive=" + key,
+        ]
+    return cmd
+
+
+def smoke(layout, config, heads=None, corrupt=False, efi=None, accel="tcg"):
+    exe, fw = vm_tools(efi, accel)
     q = config["qemu"]
     probe = HERE / "guest/BOOTAA64.EFI"
     check_pe(probe)
@@ -156,40 +201,14 @@ def smoke(layout, config, heads=None, corrupt=False, efi=None, accel="tcg"):
         shutil.copyfile(probe, boot / probe.name)
         disk = Path(tmp) / "lab.raw"
         projection(disk, layout["rows"], heads, corrupt)
-        cmd = [
+        cmd = vm_command(
             exe,
-            "-M",
-            "virt,virtualization=off,secure=off,gic-version=3",
-            "-cpu",
-            "cortex-a710" if accel == "tcg" else "host",
-            "-accel",
+            fw,
             accel,
-            "-m",
-            str(q["dram_span_mib"]),
-            "-smp",
-            str(len(q["cpu_regs"].split(","))),
-            "-nodefaults",
-            "-nic",
-            "none",
-            "-display",
-            "none",
-            "-serial",
-            "stdio",
-            "-monitor",
-            "none",
-            "-no-reboot",
-        ]
-        if fw.stat().st_size == 64 << 20:
-            cmd += ["-drive", f"if=pflash,format=raw,readonly=on,file={fw.resolve()}"]
-        else:
-            cmd += ["-bios", str(fw.resolve())]
-        for key, file in [("esp", "fat:" + str(esp)), ("lab", str(disk))]:
-            cmd += [
-                "-drive",
-                f"if=none,id={key},format=raw,readonly=on,file={file}",
-                "-device",
-                "virtio-blk-pci,drive=" + key,
-            ]
+            q["dram_span_mib"],
+            len(q["cpu_regs"].split(",")),
+            [("esp", "fat:" + str(esp)), ("lab", str(disk))],
+        )
         result = subprocess.run(
             cmd,
             check=False,
