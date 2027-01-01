@@ -2474,6 +2474,43 @@ class TrustcacheStopClassification(unittest.TestCase):
         self.assertEqual(tc.classify_stop(run)["stop_class"], "unclassified")
 
 
+CANDIDATE_GROUPS = ("rebuild", "shift", "reserve")
+OBSERVATION_ITEMS = ("E2", "E3", "E4", "E5")
+OBSERVATION_SUBFIELDS = {
+    "E2": ("storage_symbol", "S", "mutableRT", "sizeof", "abi_ref"),
+    "E3": (
+        "pc_rel",
+        "opcode",
+        "base",
+        "index",
+        "displacement",
+        "A",
+        "w",
+        "value",
+        "seq",
+    ),
+    "E4": (
+        "lock_symbol",
+        "L",
+        "lock_size",
+        "init_seq",
+        "init_slice",
+        "read_seq",
+        "read_slice",
+    ),
+    "E5": ("flow", "fault_pc_rel", "fault_base", "FAR", "ESR", "fault_operand"),
+}
+FLOW_STEP_KEYS = ("seq", "pc_rel", "src", "dst", "transform", "before", "after")
+OPERAND_KEYS = ("base_reg", "index", "displacement", "width", "load")
+# A reserve run never reaches the old fault and reads before the lock, so
+# those E4/E5 subfields have no data; every other subfield is mandatory.
+CONDITIONAL_SUBFIELDS = {
+    ("reserve", "E4", "init_slice"),
+    ("reserve", "E5", "fault_base"),
+    ("reserve", "E5", "fault_operand"),
+}
+
+
 class TrustcacheCompare(unittest.TestCase):
     def _prepare(self, td):
         root = Path(td)
@@ -2717,6 +2754,290 @@ class TrustcacheCompare(unittest.TestCase):
                     self.assertEqual(
                         result["layout_verdict"], "not-isolated", (target, mutation)
                     )
+
+    def _candidate_records(self, td):
+        root, _paths, manifests, origin, parity = self._prepare(td)
+        return self._write_records(root, manifests, origin, parity)
+
+    def _mutated_compare(self, rec_paths, target, mutate):
+        path = rec_paths[target]
+        original = path.read_bytes()
+        try:
+            data = json.loads(original)
+            mutate(data)
+            path.write_bytes((json.dumps(data, indent=2) + "\n").encode())
+            return tl.compare(
+                rec_paths["origin"],
+                rec_paths["parity"],
+                rec_paths["baseline"],
+                rec_paths["observed"],
+                rec_paths["rebuild"],
+                rec_paths["shift"],
+                rec_paths["reserve"],
+            )
+        finally:
+            path.write_bytes(original)
+
+    def test_observation_e2_to_e5_items_are_required(self):
+        for target in CANDIDATE_GROUPS:
+            with tempfile.TemporaryDirectory() as td:
+                rec_paths = self._candidate_records(td)
+                for item in OBSERVATION_ITEMS:
+                    for variant in ("empty", "null", "drop"):
+                        for index in (0, 1):
+                            label = (target, item, variant, index)
+
+                            def mutate(data, item=item, variant=variant, index=index):
+                                obs = data["runs"][index]["observation"]
+                                if variant == "empty":
+                                    obs[item] = {}
+                                elif variant == "null":
+                                    obs[item] = None
+                                else:
+                                    obs.pop(item)
+
+                            result = self._mutated_compare(rec_paths, target, mutate)
+                            self.assertEqual(result["exit_code"], 5, label)
+                            self.assertEqual(
+                                result["layout_verdict"], "not-isolated", label
+                            )
+                            self.assertTrue(
+                                any(
+                                    f"{target} observation {item}" in problem
+                                    for problem in result["control_problems"]
+                                ),
+                                (label, result["control_problems"]),
+                            )
+
+    def test_single_incomplete_run_blocks_layout_verdict(self):
+        for target in CANDIDATE_GROUPS:
+            with tempfile.TemporaryDirectory() as td:
+                rec_paths = self._candidate_records(td)
+                for item in OBSERVATION_ITEMS:
+                    label = (target, item)
+
+                    def mutate(data, item=item):
+                        data["runs"][0]["observation"][item] = {}
+
+                    result = self._mutated_compare(rec_paths, target, mutate)
+                    self.assertEqual(result["exit_code"], 5, label)
+                    self.assertEqual(result["layout_verdict"], "not-isolated", label)
+                    runs = result["groups"][target]["runs"]
+                    self.assertEqual(len(runs), 2, label)
+                    self.assertIsNotNone(runs[1]["read_landing"], label)
+
+    def test_observation_subfields_are_required(self):
+        for target in CANDIDATE_GROUPS:
+            with tempfile.TemporaryDirectory() as td:
+                rec_paths = self._candidate_records(td)
+                for item in OBSERVATION_ITEMS:
+                    for key in OBSERVATION_SUBFIELDS[item]:
+                        if (target, item, key) in CONDITIONAL_SUBFIELDS:
+                            continue
+                        label = (target, item, key)
+
+                        def mutate(data, item=item, key=key):
+                            data["runs"][0]["observation"][item].pop(key)
+
+                        result = self._mutated_compare(rec_paths, target, mutate)
+                        self.assertEqual(result["exit_code"], 5, label)
+                        self.assertEqual(
+                            result["layout_verdict"], "not-isolated", label
+                        )
+                        self.assertTrue(
+                            any(
+                                key in problem for problem in result["control_problems"]
+                            ),
+                            (label, result["control_problems"]),
+                        )
+
+    def test_observation_field_types_and_complete_slices(self):
+        cases = [
+            ("E2", "storage_symbol", "_other_storage"),
+            ("E2", "S", "0x1000"),
+            ("E2", "mutableRT", -1),
+            ("E2", "sizeof", True),
+            ("E2", "sizeof", 0),
+            ("E2", "abi_ref", ""),
+            ("E3", "pc_rel", "5"),
+            ("E3", "opcode", 1 << 33),
+            ("E3", "base", None),
+            ("E3", "index", False),
+            ("E3", "displacement", -1),
+            ("E3", "A", None),
+            ("E3", "w", 3),
+            ("E3", "value", 1 << 64),
+            ("E3", "seq", "5"),
+            ("E4", "lock_symbol", "_other_lock"),
+            ("E4", "L", -8),
+            ("E4", "lock_size", 0),
+            ("E4", "init_seq", "2"),
+            ("E4", "init_slice", None),
+            ("E4", "read_seq", True),
+            ("E4", "read_slice", "0" * 8),
+            ("E4", "read_slice", "AB" * 8),
+            ("E4", "read_slice", "zz" * 8),
+            ("E4", "read_slice", ""),
+            ("E5", "flow", []),
+            ("E5", "flow", ["step"]),
+            ("E5", "flow", "steps"),
+            ("E5", "fault_pc_rel", -1),
+            ("E5", "fault_base", None),
+            ("E5", "FAR", None),
+            ("E5", "ESR", "not-hex"),
+            ("E5", "ESR", "0x960000005"),
+            ("E5", "fault_operand", None),
+            ("E5", "fault_operand", {"base_reg": "X19"}),
+        ]
+        for target in ("rebuild", "shift"):
+            with tempfile.TemporaryDirectory() as td:
+                rec_paths = self._candidate_records(td)
+                for item, key, value in cases:
+                    label = (target, item, key, value)
+
+                    def mutate(data, item=item, key=key, value=value):
+                        data["runs"][0]["observation"][item][key] = value
+
+                    result = self._mutated_compare(rec_paths, target, mutate)
+                    self.assertEqual(result["exit_code"], 5, label)
+                    self.assertEqual(result["layout_verdict"], "not-isolated", label)
+                flow_cases = [(key, None) for key in FLOW_STEP_KEYS]
+                flow_cases += [
+                    ("seq", True),
+                    ("pc_rel", -1),
+                    ("src", ""),
+                    ("dst", None),
+                    ("transform", ""),
+                    ("before", "value"),
+                    ("after", None),
+                ]
+                for key, value in flow_cases:
+                    label = (target, "flow", key, value)
+
+                    def mutate(data, key=key, value=value):
+                        data["runs"][0]["observation"]["E5"]["flow"][0][key] = value
+
+                    result = self._mutated_compare(rec_paths, target, mutate)
+                    self.assertEqual(result["exit_code"], 5, label)
+                for key in FLOW_STEP_KEYS:
+                    label = (target, "flow-drop", key)
+
+                    def mutate(data, key=key):
+                        data["runs"][0]["observation"]["E5"]["flow"][-1].pop(key)
+
+                    result = self._mutated_compare(rec_paths, target, mutate)
+                    self.assertEqual(result["exit_code"], 5, label)
+                operand_cases = [
+                    ("base_reg", None),
+                    ("base_reg", ""),
+                    ("index", "0"),
+                    ("displacement", None),
+                    ("displacement", -9),
+                    ("width", 3),
+                    ("width", True),
+                    ("load", False),
+                    ("load", None),
+                ]
+                for key, value in operand_cases:
+                    label = (target, "operand", key, value)
+
+                    def mutate(data, key=key, value=value):
+                        data["runs"][0]["observation"]["E5"]["fault_operand"][key] = (
+                            value
+                        )
+
+                    result = self._mutated_compare(rec_paths, target, mutate)
+                    self.assertEqual(result["exit_code"], 5, label)
+                for key in OPERAND_KEYS:
+                    label = (target, "operand-drop", key)
+
+                    def mutate(data, key=key):
+                        data["runs"][0]["observation"]["E5"]["fault_operand"].pop(key)
+
+                    result = self._mutated_compare(rec_paths, target, mutate)
+                    self.assertEqual(result["exit_code"], 5, label)
+
+    def test_complete_observations_pass_field_contract(self):
+        with tempfile.TemporaryDirectory() as td:
+            rec_paths = self._candidate_records(td)
+            result = tl.compare(
+                rec_paths["origin"],
+                rec_paths["parity"],
+                rec_paths["baseline"],
+                rec_paths["observed"],
+                rec_paths["rebuild"],
+                rec_paths["shift"],
+                rec_paths["reserve"],
+            )
+            self.assertEqual(result["exit_code"], 0, result)
+            self.assertEqual(result["layout_verdict"], "isolated-layout-effect")
+            for name, label in (
+                ("observed", "baseline-observed"),
+                ("rebuild", "rebuild"),
+                ("shift", "shift"),
+                ("reserve", "reserve"),
+            ):
+                record = json.loads(rec_paths[name].read_text())
+                for run in record["runs"]:
+                    self.assertEqual(
+                        tl.observation_field_problems(
+                            label, run["observation"], tl._is_old_fault(run)
+                        ),
+                        [],
+                        (label, run["run_id"]),
+                    )
+
+    def test_non_old_fault_reserve_reduced_contract(self):
+        def reserve_shape(data):
+            for run in data["runs"]:
+                obs = run["observation"]
+                obs["E4"].pop("init_slice")
+                obs["E5"].update(flow=[], fault_base=None, fault_operand=None)
+
+        with tempfile.TemporaryDirectory() as td:
+            rec_paths = self._candidate_records(td)
+            result = self._mutated_compare(rec_paths, "reserve", reserve_shape)
+            self.assertEqual(result["exit_code"], 0, result)
+            self.assertEqual(result["layout_verdict"], "isolated-layout-effect")
+            still_required = [("E2", key) for key in OBSERVATION_SUBFIELDS["E2"]] + [
+                ("E3", key) for key in OBSERVATION_SUBFIELDS["E3"]
+            ]
+            still_required += [
+                ("E4", key)
+                for key in OBSERVATION_SUBFIELDS["E4"]
+                if key != "init_slice"
+            ]
+            still_required += [
+                ("E5", key)
+                for key in OBSERVATION_SUBFIELDS["E5"]
+                if key not in ("fault_base", "fault_operand")
+            ]
+            for item, key in still_required:
+                label = ("reserve-shape", item, key)
+
+                def mutate(data, item=item, key=key):
+                    reserve_shape(data)
+                    data["runs"][0]["observation"][item].pop(key)
+
+                result = self._mutated_compare(rec_paths, "reserve", mutate)
+                self.assertEqual(result["exit_code"], 5, label)
+                self.assertEqual(result["layout_verdict"], "not-isolated", label)
+            for item, key, value in (
+                ("E4", "init_slice", "0000"),
+                ("E4", "init_slice", 0),
+                ("E5", "fault_base", "0x1111111111111111"),
+                ("E5", "fault_operand", {"base_reg": "X19"}),
+                ("E5", "flow", [{"seq": 5}]),
+            ):
+                label = ("reserve-shape-value", item, key, value)
+
+                def mutate(data, item=item, key=key, value=value):
+                    reserve_shape(data)
+                    data["runs"][0]["observation"][item][key] = value
+
+                result = self._mutated_compare(rec_paths, "reserve", mutate)
+                self.assertEqual(result["exit_code"], 5, label)
+                self.assertEqual(result["layout_verdict"], "not-isolated", label)
 
     def test_conflict_and_preservation(self):
         with tempfile.TemporaryDirectory() as td:
@@ -4085,6 +4406,14 @@ class TrustcacheCommitBinding(unittest.TestCase):
             "g" * 40,
             "",
             " " + "a" * 40,
+            "a" * 40 + " ",
+            "a" * 40 + "\n",
+            "a" * 40 + "\r\n",
+            "a" * 40 + "\n\n",
+            "\n" + "a" * 40,
+            "a" * 20 + "\n" + "a" * 20,
+            "a" * 20 + " " + "a" * 20,
+            "a" * 39 + "\t",
         ):
             with (
                 self.subTest(value=bad),
@@ -4281,7 +4610,7 @@ class TrustcacheArtifacts(unittest.TestCase):
         commit = status["experiment_commit"]
         self.assertRegex(commit, r"^[0-9a-f]{40}$")
         self.assertEqual(status["base_sha"], BASE_SHA)
-        self.assertEqual(status["implementation_revision"], 5)
+        self.assertEqual(status["implementation_revision"], 6)
         self.assertIn(commit, doc)
         self.assertIn(BASE_SHA, doc)
         for name in (

@@ -231,8 +231,8 @@ def environment_record():
 
 def experiment_sha():
     """Return the experiment commit when it has been recorded by the caller."""
-    value = os.environ.get("T970_EXPERIMENT_SHA", "")
-    return value if HEX40.match(value or "") else None
+    value = os.environ.get("T970_EXPERIMENT_SHA") or ""
+    return value if HEX40.fullmatch(value) else None
 
 
 def safe_name(name):
@@ -3644,6 +3644,197 @@ def _load_record(path, label):
     return data
 
 
+OBSERVATION_FLOW_KEYS = (
+    "seq",
+    "pc_rel",
+    "src",
+    "dst",
+    "transform",
+    "before",
+    "after",
+)
+OBSERVATION_OPERAND_KEYS = ("base_reg", "index", "displacement", "width", "load")
+HEX_SLICE = re.compile(r"(?:[0-9a-f]{2})+")
+ESR_HEX = re.compile(r"0x[0-9a-f]{1,8}")
+
+
+def _uint(value):
+    """True only for a non-negative JSON integer (booleans excluded)."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _text(value):
+    return isinstance(value, str) and bool(value)
+
+
+def _slice_problem(name, value, width):
+    """Require a complete lowercase hex byte slice covering the read width."""
+    if not isinstance(value, str) or HEX_SLICE.fullmatch(value) is None:
+        return name + " missing or incomplete"
+    if width is not None and len(value) != 2 * width:
+        return name + " does not cover the full read width"
+    return None
+
+
+def _esr_problem(value):
+    if _uint(value) or (
+        isinstance(value, str) and ESR_HEX.fullmatch(value) is not None
+    ):
+        return None
+    return "ESR missing or malformed"
+
+
+def _operand_problems(label, operand):
+    problems = []
+    for key in OBSERVATION_OPERAND_KEYS:
+        if key not in operand:
+            problems.append(f"{label} observation E5 fault_operand {key} missing")
+    if "base_reg" in operand and not _text(operand.get("base_reg")):
+        problems.append(f"{label} observation E5 fault_operand base_reg invalid")
+    if "displacement" in operand and not _uint(operand.get("displacement")):
+        problems.append(f"{label} observation E5 fault_operand displacement invalid")
+    if "index" in operand:
+        index_value = operand.get("index")
+        if index_value is not None and not _uint(index_value):
+            problems.append(f"{label} observation E5 fault_operand index invalid")
+    if "width" in operand:
+        operand_width = operand.get("width")
+        if not _uint(operand_width) or operand_width not in (1, 2, 4, 8):
+            problems.append(f"{label} observation E5 fault_operand width invalid")
+    if "load" in operand and operand.get("load") is not True:
+        problems.append(f"{label} observation E5 fault_operand load missing")
+    return problems
+
+
+def observation_field_problems(label, obs, old_fault):
+    """Validate E2-E5 subfields, types and slice completeness (spec r2).
+
+    ``old_fault`` is true when the run reproduced the baseline fault, which is
+    the only case where the E5 value flow, fault base and fault operand exist
+    and where an E4 read inside the lock must carry an initialisation slice.
+    """
+    problems = []
+    e2 = obs.get("E2")
+    if not isinstance(e2, dict):
+        problems.append(f"{label} observation E2 missing")
+    else:
+        if e2.get("storage_symbol") != STORAGE_SYMBOL:
+            problems.append(f"{label} observation E2 storage_symbol invalid")
+        if not _uint(e2.get("S")):
+            problems.append(f"{label} observation E2 S missing")
+        if not _uint(e2.get("mutableRT")):
+            problems.append(f"{label} observation E2 mutableRT missing")
+        if not _uint(e2.get("sizeof")) or e2["sizeof"] <= 0:
+            problems.append(f"{label} observation E2 sizeof missing")
+        if not _text(e2.get("abi_ref")):
+            problems.append(f"{label} observation E2 abi_ref missing")
+    e3 = obs.get("E3")
+    width = None
+    if not isinstance(e3, dict):
+        problems.append(f"{label} observation E3 missing")
+    else:
+        for key in ("pc_rel", "base", "index", "displacement", "A", "seq"):
+            if not _uint(e3.get(key)):
+                problems.append(f"{label} observation E3 {key} missing")
+        opcode = e3.get("opcode")
+        if not _uint(opcode) or opcode >= 1 << 32:
+            problems.append(f"{label} observation E3 opcode missing")
+        w = e3.get("w")
+        if _uint(w) and w in (1, 2, 4, 8):
+            width = w
+        else:
+            problems.append(f"{label} observation E3 w invalid")
+        value = e3.get("value")
+        if not _uint(value) or (width is not None and value >= 1 << (8 * width)):
+            problems.append(f"{label} observation E3 value missing")
+    a_addr = e3.get("A") if isinstance(e3, dict) else None
+    e4 = obs.get("E4")
+    if not isinstance(e4, dict):
+        problems.append(f"{label} observation E4 missing")
+    else:
+        if e4.get("lock_symbol") != LOCK_SYMBOL:
+            problems.append(f"{label} observation E4 lock_symbol invalid")
+        lock = e4.get("L")
+        lock_size = e4.get("lock_size")
+        if not _uint(lock):
+            problems.append(f"{label} observation E4 L missing")
+        if not _uint(lock_size) or lock_size <= 0:
+            problems.append(f"{label} observation E4 lock_size missing")
+        for key in ("init_seq", "read_seq"):
+            if not _uint(e4.get(key)):
+                problems.append(f"{label} observation E4 {key} missing")
+        on_lock = (
+            _uint(lock)
+            and _uint(lock_size)
+            and lock_size > 0
+            and _uint(a_addr)
+            and width is not None
+            and lock <= a_addr
+            and a_addr + width <= lock + lock_size
+        )
+        read_problem = _slice_problem(
+            f"{label} observation E4 read_slice", e4.get("read_slice"), width
+        )
+        if read_problem:
+            problems.append(read_problem)
+        init_slice = e4.get("init_slice")
+        if on_lock or init_slice is not None:
+            init_problem = _slice_problem(
+                f"{label} observation E4 init_slice", init_slice, width
+            )
+            if init_problem:
+                problems.append(init_problem)
+    e5 = obs.get("E5")
+    if not isinstance(e5, dict):
+        problems.append(f"{label} observation E5 missing")
+    else:
+        for key in ("fault_pc_rel", "FAR"):
+            if not _uint(e5.get(key)):
+                problems.append(f"{label} observation E5 {key} missing")
+        esr_problem = _esr_problem(e5.get("ESR"))
+        if esr_problem:
+            problems.append(f"{label} observation E5 {esr_problem}")
+        flow = e5.get("flow")
+        if not isinstance(flow, list):
+            problems.append(f"{label} observation E5 flow missing")
+        else:
+            if old_fault and not flow:
+                problems.append(f"{label} observation E5 flow missing")
+            for index, step in enumerate(flow):
+                if not isinstance(step, dict):
+                    problems.append(f"{label} observation E5 flow[{index}] malformed")
+                    continue
+                for key in OBSERVATION_FLOW_KEYS:
+                    if key not in step:
+                        problems.append(
+                            f"{label} observation E5 flow[{index}] {key} missing"
+                        )
+                for key in ("seq", "pc_rel", "before", "after"):
+                    if key in step and not _uint(step.get(key)):
+                        problems.append(
+                            f"{label} observation E5 flow[{index}] {key} invalid"
+                        )
+                for key in ("src", "dst", "transform"):
+                    if key in step and not _text(step.get(key)):
+                        problems.append(
+                            f"{label} observation E5 flow[{index}] {key} invalid"
+                        )
+        fault_base = e5.get("fault_base")
+        if old_fault:
+            if not _uint(fault_base):
+                problems.append(f"{label} observation E5 fault_base missing")
+        elif fault_base is not None and not _uint(fault_base):
+            problems.append(f"{label} observation E5 fault_base invalid")
+        operand = e5.get("fault_operand")
+        if isinstance(operand, dict):
+            problems.extend(_operand_problems(label, operand))
+        elif old_fault:
+            problems.append(f"{label} observation E5 fault_operand missing")
+        elif operand is not None:
+            problems.append(f"{label} observation E5 fault_operand invalid")
+    return problems
+
+
 def compare(
     origin,
     parity_path,
@@ -3803,9 +3994,7 @@ def compare(
             if not isinstance(obs, dict):
                 problems.append(f"{label} observation missing")
                 return problems
-            for key in ("E2", "E3", "E4", "E5"):
-                if not isinstance(obs.get(key), dict):
-                    problems.append(f"{label} observation {key} missing")
+            problems.extend(observation_field_problems(label, obs, _is_old_fault(run)))
             if obs.get("read_only") is not True:
                 problems.append(f"{label} observation is not read-only")
             writes = obs.get("guest_writes")
