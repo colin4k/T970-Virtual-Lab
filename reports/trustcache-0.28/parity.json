@@ -1,7 +1,7 @@
 {
   "schema_version": "3.0",
-  "base_sha": "5c069dcf77159d7b775656fed915ebc4a7c355dc",
-  "experiment_sha": null,
+  "base_sha": "007c49e81b7f7cf3a4e8864739e276b188237f90",
+  "experiment_sha": "007c49e81b7f7cf3a4e8864739e276b188237f90",
   "stage": "parity",
   "status": "ready",
   "exit_code": 0,
@@ -13,10 +13,10 @@
   },
   "inputs": {
     "bundles": {
-      "baseline": "42deb71d4435f121ef33f5855b71c0e0adad8288cc66ee32a956e8c07b87f7e2",
-      "rebuild": "3c1b0d8abb27c9764a549d218fe958098eafffb6234c9273978b15d599cdbe2a",
-      "shift": "b7ace9940422edb0539a9caddb6f4c1dd33d6bf57ed95f87b939a0eee664d476",
-      "reserve": "536c02bdd0cefaf66a94589ffd6ba0245740cecde396cb8dc5a6754121c32b74"
+      "baseline": "d363b14a021291055ce730ec9b17df38d705cb153c25c329c9a5a260314e986d",
+      "rebuild": "acd1e05dc13dc8149e6aaa5c6f6e70b670c4c7500bc0fdaee6f817879c80383c",
+      "shift": "1852683d6672a611b1949faaa96435b92a4a0ca336a8aac697be5998ecf98dc3",
+      "reserve": "32e32c8116ff4669f2ac7d90dab6b742bfb37e9dd9af2f36b189060f15a53a5b"
     },
     "patches": {
       "shift": "trustcache-shift.patch",
@@ -26,10 +26,10 @@
   "unverified": [],
   "ready": true,
   "bundle_digests": {
-    "baseline": "42deb71d4435f121ef33f5855b71c0e0adad8288cc66ee32a956e8c07b87f7e2",
-    "rebuild": "3c1b0d8abb27c9764a549d218fe958098eafffb6234c9273978b15d599cdbe2a",
-    "shift": "b7ace9940422edb0539a9caddb6f4c1dd33d6bf57ed95f87b939a0eee664d476",
-    "reserve": "536c02bdd0cefaf66a94589ffd6ba0245740cecde396cb8dc5a6754121c32b74"
+    "baseline": "d363b14a021291055ce730ec9b17df38d705cb153c25c329c9a5a260314e986d",
+    "rebuild": "acd1e05dc13dc8149e6aaa5c6f6e70b670c4c7500bc0fdaee6f817879c80383c",
+    "shift": "1852683d6672a611b1949faaa96435b92a4a0ca336a8aac697be5998ecf98dc3",
+    "reserve": "32e32c8116ff4669f2ac7d90dab6b742bfb37e9dd9af2f36b189060f15a53a5b"
   },
   "patches": {
     "shift": {
@@ -49,7 +49,7 @@
         56
       ],
       "text_size": 4304,
-      "object_sha256": "e2a26fc89008c22014eb5e546203007df9a80467838bcdf0e0070454c9b64ebe"
+      "object_sha256": "ab47b389cbf99d6cb31d41e316cb4a863a2bf913cc2c23c8a53fe811b6d7093c"
     },
     "reserve": {
       "name": "trustcache-reserve.patch",
@@ -68,67 +68,127 @@
         64
       ],
       "text_size": 4304,
-      "object_sha256": "ddfc04b392b3a606fa8d3ef79372d5cf6daf36d4b56c55763f9db6bc21b54f8a"
+      "object_sha256": "36f1c3b09f091bcd4c7a2085a173c7f810143c20d4e783a8ad4c66ff7153fd25"
     }
   },
   "C1": {
     "id": "C1",
     "status": "pass",
     "reason": null,
-    "expected": "OSKext compiled once and reused; only kern_trustcache link entry may differ",
-    "actual": "all groups reuse B0 objects",
+    "run_refs": [],
     "evidence_refs": [
-      "C1"
-    ]
+      "baseline.oskext",
+      "baseline.link",
+      "baseline.kern_trustcache",
+      "baseline.tree_digest_before",
+      "baseline.tree_digest_after",
+      "rebuild.oskext",
+      "rebuild.link",
+      "rebuild.kern_trustcache",
+      "rebuild.tree_digest_before",
+      "rebuild.tree_digest_after",
+      "shift.oskext",
+      "shift.link",
+      "shift.kern_trustcache",
+      "shift.tree_digest_before",
+      "shift.tree_digest_after",
+      "reserve.oskext",
+      "reserve.link",
+      "reserve.kern_trustcache",
+      "reserve.tree_digest_before",
+      "reserve.tree_digest_after"
+    ],
+    "expected": "OSKext compiled once and reused; only kern_trustcache link entry may differ",
+    "actual": "all groups reuse B0 objects"
   },
   "C2": {
     "id": "C2",
     "status": "pass",
     "reason": null,
-    "expected": "rebuild loaded segments equal B0 byte for byte, including zero fill",
-    "actual": "identical segment digests",
+    "run_refs": [],
     "evidence_refs": [
-      "C2"
-    ]
+      "baseline.loaded_segments",
+      "rebuild.loaded_segments",
+      "rebuild.first_diff"
+    ],
+    "expected": "rebuild loaded segments equal B0 byte for byte, including zero fill",
+    "actual": "identical segment digests"
   },
   "C3": {
     "id": "C3",
     "status": "pass",
     "reason": null,
-    "expected": "paired patches keep symbol, external linkage, section, alignment, lines and 64 bytes",
-    "actual": "patch attributes match",
+    "run_refs": [],
     "evidence_refs": [
-      "C3"
-    ]
+      "shift.patches[0]",
+      "reserve.patches[0]",
+      "tools/xnu/trustcache-shift.patch",
+      "tools/xnu/trustcache-reserve.patch",
+      "baseline.kern_trustcache.object_symbol",
+      "shift.kern_trustcache.object_symbol",
+      "reserve.kern_trustcache.object_symbol"
+    ],
+    "expected": "paired patches keep symbol, external linkage, section, alignment, lines and 64 bytes",
+    "actual": "patch attributes match"
   },
   "C4": {
     "id": "C4",
     "status": "pass",
     "reason": null,
-    "expected": "symbol and segment boundaries pinned; only listed mutableRT pointer diffs",
-    "actual": "symbol drift explained by 56 bytes and alignment",
+    "run_refs": [],
     "evidence_refs": [
-      "C4"
-    ]
+      "baseline.symbols",
+      "rebuild.symbols",
+      "shift.symbols",
+      "reserve.symbols",
+      "baseline.segments",
+      "shift.segments",
+      "reserve.segments",
+      "shift.collection_differences",
+      "reserve.collection_differences",
+      "baseline.files[collection]",
+      "shift.files[collection]",
+      "reserve.files[collection]",
+      "shift.symbol_alignments",
+      "reserve.symbol_alignments",
+      "baseline.layout.object_start_rel"
+    ],
+    "expected": "symbol and segment boundaries pinned; only listed mutableRT pointer diffs",
+    "actual": "symbol drift explained by 56 bytes and alignment"
   },
   "C5": {
     "id": "C5",
     "status": "pass",
     "reason": null,
-    "expected": "lock follows 64-byte object, zero region covers reserve access end",
-    "actual": "layout verified; reserve coverage within 64",
+    "run_refs": [],
     "evidence_refs": [
-      "C5"
-    ]
+      "shift.layout",
+      "reserve.layout",
+      "shift.layout.zero_regions",
+      "reserve.layout.zero_regions",
+      "reserve.layout.max_access_end",
+      "shift.patches[0].zero_range",
+      "reserve.patches[0].zero_range",
+      "shift.kern_trustcache.object_symbol",
+      "reserve.kern_trustcache.object_symbol"
+    ],
+    "expected": "lock follows 64-byte object, zero region covers reserve access end",
+    "actual": "layout verified; reserve coverage within 64"
   },
   "C6": {
     "id": "C6",
     "status": "pass",
     "reason": null,
-    "expected": "QEMU, firmware, loader, args, cache and canonical ADT match across groups",
-    "actual": "environment identical; observation switch separate",
+    "run_refs": [],
     "evidence_refs": [
-      "C6"
-    ]
+      "baseline.environment",
+      "rebuild.environment",
+      "shift.environment",
+      "reserve.environment",
+      "environment.template",
+      "environment.observation_switch"
+    ],
+    "expected": "QEMU, firmware, loader, args, cache and canonical ADT match across groups",
+    "actual": "environment identical; observation switch separate"
   }
 }
