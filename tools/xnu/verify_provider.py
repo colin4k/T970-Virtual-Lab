@@ -162,13 +162,27 @@ def replace_one(lines, old, new):
     return [str(new) if line == str(old) else line for line in lines]
 
 
-def relink(directory, filelist, output, env, extra=(), *, chained=False):
+def relink(directory, filelist, output, env, extra=(), *, chained=False, member=False):
     cmd = shlex.split((directory / ".LDFLAGS").read_text().rstrip("\0\n"))
     lib = cmd.pop()
     check(
         lib.endswith("/libcc_kext.a") and "-Wl,-threaded_starts_section" in cmd,
         "need standalone v0.18 inputs",
     )
+    if member:
+        old = "-Wl,-image_base,0xfffffff007004000"
+        check(chained and cmd.count(old) == 1, "unexpected fileset base")
+        cmd[cmd.index(old)] = "-Wl,-image_base,0xfffffff007008000"
+        # KC __DATA_CONST must cover __LASTDATA_CONST without mapping executable bytes.
+        (i,) = [i for i, arg in enumerate(cmd) if arg.startswith("-Wl,-segment_order,")]
+        order = cmd[i].split(":")
+        check(
+            order.count("__LASTDATA_CONST") == 1 and order.count("__DATA_CONST") == 1,
+            "unknown segment order",
+        )
+        order.remove("__LASTDATA_CONST")
+        order.insert(order.index("__DATA_CONST") + 1, "__LASTDATA_CONST")
+        cmd[i] = ":".join(order)
     if chained:
         # XNU MakeInc.def LDFLAGS_KERNEL_ONLY_SUBARCH_arm64e for KC inputs.
         i = cmd.index("-Wl,-threaded_starts_section")

@@ -10,12 +10,8 @@ from provider_trace import callback_path
 from tools.xnu.verify_provider import ARGS
 
 
-def compare(folder):
-    def load(name):
-        return json.loads((folder / (name + ".json")).read_text())
-
-    static = load("audit")
-    runs = [load("first"), load("repeat")]
+def check_runs(runs, kernel_sha256):
+    require(len(runs) == 2, "expected two observations")
     require(
         all(r.get("observation_id") for r in runs)
         and runs[0]["observation_id"] != runs[1]["observation_id"],
@@ -35,7 +31,7 @@ def compare(folder):
         require(
             run["case"] == "scaled"
             and run["args"] == ARGS
-            and run["kernel"]["sha256"] == static["local_sha256"],
+            and run["kernel"]["sha256"] == kernel_sha256,
             "different kernel or profile",
         )
         events = run["path"]
@@ -72,6 +68,15 @@ def compare(folder):
             ),
             "incomplete extension startup sequence",
         )
+
+
+def compare(folder):
+    def load(name):
+        return json.loads((folder / (name + ".json")).read_text())
+
+    static = load("audit")
+    runs = [load("first"), load("repeat")]
+    check_runs(runs, static["local_sha256"])
     pairs = static["bindings"]
     require(
         pairs["kernel_targets"] == pairs["name_matches"] + len(pairs["unmatched"]),

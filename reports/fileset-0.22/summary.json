@@ -1,0 +1,33 @@
+{
+  "standalone_stop": "_static_if_init+0x40",
+  "collection_sha256": "794f7fefb248cb74f743f8ed0417b1c2c91b49ad8d92c71c0187f11d5a4d7cb4",
+  "probe_sha256": "0e9a9ab0bf270149e8ce91d303659d7a17d05b3700eae1952d2bbba34a218ee5",
+  "collection_runs": 4,
+  "empty_init_calls": [
+    0,
+    0
+  ],
+  "codeless_init_results": [
+    1,
+    1
+  ],
+  "collection_fixups": 116549,
+  "authenticated_fixups": 43049,
+  "passed_static_if": true,
+  "prelink_reader_entered": true,
+  "post_entries_per_run": [
+    19,
+    19,
+    19,
+    19
+  ],
+  "processor_init_calls": [
+    8,
+    8,
+    8,
+    8
+  ],
+  "collection_stop": "image4-unavailable",
+  "external_extensions_loaded": false,
+  "boot_complete_verified": false
+}

@@ -13,6 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import prelink_trace
 import provider_trace
 import running_check
 from boards import boards, validate_payload, vm_command, vm_tools
@@ -243,13 +244,25 @@ def analyze(boot, trace, watch, sy, image):
         require(len(regs) == 32, "incomplete CPU frame")
         rows.append((watch[pc], regs, m.start()))
     names = [name for name, _, _ in rows]
-    require(names[:6] == list(POINTS[:6]), "failed cold entry sequence")
+    is_fileset = len(image) >= 16 and struct.unpack_from("<I", image, 12)[0] == 12
+    if is_fileset:
+        require(
+            names[:7]
+            == [*POINTS[:5], "_PE_set_kc_header", "_OSRuntimeSignStructorsInFileset"],
+            "unexpected fileset entry " + str(names[:9]),
+        )
+        require(
+            rows[5][1]["X01"] == VA and rows[5][1]["X02"] == 0,
+            "unexpected primary header or slide",
+        )
+    else:
+        require(names[:6] == list(POINTS[:6]), "failed cold entry sequence")
     require(
         rows[0][1]["X00"] == rows[1][1]["X00"] == args
         and rows[3][1]["X00"] == sy["_bootstrap_pagetables"] - VA + PA
         and rows[4][1]["X00"] == args - PA + VA
         and rows[4][1]["SP"] == sy["_intstack_top"]
-        and rows[5][1]["X00"] == VA,
+        and rows[6 if is_fileset else 5][1]["X00"] == VA,
         "invalid physical/virtual handoff",
     )
     first_stop = next(
@@ -342,6 +355,7 @@ def analyze(boot, trace, watch, sy, image):
             else {}
         ),
         "path": path,
+        **({"prelink": prelink_trace.summarize(progress, watch)} if is_fileset else {}),
         "stop": stop,
         "boot_timer_indices": ids,
         "processor_init_calls": path.count("_processor_init"),
@@ -382,19 +396,60 @@ def extend_loader(sy, watch):
 
 
 def experiment(
-    work, case, kernel=None, seconds=150, *, provider=False, extensions=False
+    work,
+    case,
+    kernel=None,
+    seconds=150,
+    *,
+    provider=False,
+    extensions=False,
+    fileset=None,
+    chained_control=False,
+    codeless=False,
 ):
+    require(
+        not codeless or (fileset is not None and extensions),
+        "codeless requires a traced fileset",
+    )
     provider = provider or extensions
     require(case in CASES and 10 <= seconds <= 300, "invalid linked kernel profile")
     image = kernel or work / "ios-obj-kernel" / TARGET / IMAGE
     require(
         not provider or case == "scaled", "use scaled profile for provider verification"
     )
+    if fileset is not None or chained_control:
+        require(
+            case == "scaled"
+            and kernel is not None
+            and not (fileset is not None and chained_control),
+            "use a scaled member or a standalone comparison",
+        )
     extra = provider_trace.REQUIRED if provider else ()
     sy, info = identify(
-        image, case, extra + ((*EXTENSIONS, "_vng_policy_conf") if extensions else ())
+        image,
+        "chained" if fileset is not None or chained_control else case,
+        extra + ((*EXTENSIONS, "_vng_policy_conf") if extensions else ()),
     )
     watch = watchpoints(sy)
+    if fileset is not None:
+        from lab_fileset import assemble
+
+        member_info = info
+        source = image.read_bytes()
+        require(digest(source) == member_info["sha256"], "member changed")
+        binary, layout = assemble(fileset, source, codeless=codeless)
+        info = {
+            **member_info,
+            "link_format": "fileset",
+            "sha256": layout["sha256"],
+            "bytes": len(binary),
+            "member_sha256": member_info["sha256"],
+        }
+        for symbol in ("_PE_set_kc_header", "_OSRuntimeSignStructorsInFileset"):
+            require(
+                symbol in sy and sy[symbol] not in watch, "missing fileset checkpoint"
+            )
+            watch[sy[symbol]] = symbol
     base = work / "running"
     config = boards()
     exe, fw = vm_tools(None, "tcg")
@@ -411,9 +466,14 @@ def experiment(
         manifest = json.loads((base / "manifest.json").read_text())
         require(hashes(esp) == manifest, "modified loader fixture")
         dst = esp / "EFI/UniXNU/Payloads/kernel.macho"
-        shutil.copyfile(image, dst)
+        if fileset is None:
+            shutil.copyfile(image, dst)
+        else:
+            dst.write_bytes(binary)
         binary = dst.read_bytes()
         require(digest(binary) == info["sha256"], "kernel changed")
+        if fileset is not None:
+            prelink_trace.extend(binary, sy, watch)
         if provider:
             provider_trace.extend(binary, sy, watch)
         if extensions:
@@ -470,6 +530,17 @@ if __name__ == "__main__":
     p.add_argument("--work", type=Path, default=HERE / "out/xnu")
     p.add_argument("--case", choices=CASES, default="headless")
     p.add_argument("--kernel", type=Path)
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--fileset-prelink",
+        type=Path,
+        help="verified reader directory for a one-member fileset",
+    )
+    mode.add_argument(
+        "--chained-control",
+        action="store_true",
+        help="use scaled boot inputs on a standalone chained link",
+    )
     p.add_argument(
         "--provider",
         action="store_true",
@@ -480,10 +551,20 @@ if __name__ == "__main__":
         action="store_true",
         help="also trace the startup extension loader and security callbacks (implies --provider)",
     )
+    p.add_argument(
+        "--codeless",
+        action="store_true",
+        help="add a lab metadata record with no executable",
+    )
     p.add_argument("--seconds", type=int, default=150)
     p.add_argument("--json", type=Path, required=True)
     a = p.parse_args()
     require(not a.json.exists(), "use a new result path")
+    reader = None
+    if a.fileset_prelink is not None:
+        from extension_audit import readers
+
+        reader = readers(a.fileset_prelink)
     report = experiment(
         a.work,
         a.case,
@@ -491,6 +572,9 @@ if __name__ == "__main__":
         a.seconds,
         provider=a.provider,
         extensions=a.extensions,
+        fileset=reader,
+        chained_control=a.chained_control,
+        codeless=a.codeless,
     )
     with a.json.open("x") as f:
         json.dump(report, f, indent=2)

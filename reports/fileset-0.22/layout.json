@@ -1,0 +1,13 @@
+{
+  "entries": [
+    "com.apple.kernel"
+  ],
+  "fixups": 116549,
+  "authenticated": 43049,
+  "code_identical": true,
+  "fixups_equal": true,
+  "external_extensions": 0,
+  "lab_metadata_records": 0,
+  "sha256": "794f7fefb248cb74f743f8ed0417b1c2c91b49ad8d92c71c0187f11d5a4d7cb4",
+  "member_sha256": "df4f24d9a79cce2b175c200db64ca487fd908551de431e88fe6acdb58b86caab"
+}

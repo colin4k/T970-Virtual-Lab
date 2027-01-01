@@ -12,7 +12,7 @@ else:
     import verify_provider as build
 
 
-def link(work, root, report, out):
+def link(work, root, report, out, *, member=False):
     meta = json.loads(report.read_text())
     base = work / "ios-obj-kernel" / build.TARGET
     trial = root / "trial"
@@ -39,8 +39,17 @@ def link(work, root, report, out):
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     env = build.environment(work)
     for chained in [False, True]:
-        dst = out / ("chained.macho" if chained else "internal.macho")
-        build.relink(base, filelist, dst, env, [archive], chained=chained)
+        name = "member.macho" if member else "chained.macho"
+        dst = out / (name if chained else "internal.macho")
+        build.relink(
+            base,
+            filelist,
+            dst,
+            env,
+            [archive],
+            chained=chained,
+            member=member and chained,
+        )
         subprocess.run(
             [
                 sys.executable,
@@ -63,7 +72,8 @@ def link(work, root, report, out):
     check(build.sha(original) == meta["kernel_sha256"], "control changed")
     return {
         "control_sha256": meta["kernel_sha256"],
-        "chained_sha256": build.sha(out / "chained.macho"),
+        "chained_sha256": build.sha(out / name),
+        **({"member_offset": 16384} if member else {}),
         "threaded_relink_identical": True,
         "undefined_symbols": 0,
         "chained_boot_verified": False,
@@ -74,8 +84,15 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("work", "root", "build", "out", "json"):
         p.add_argument("--" + key, required=True, type=Path)
+    p.add_argument(
+        "--member",
+        action="store_true",
+        help="reserve a 16 KiB fileset header before the linked kernel",
+    )
     a = p.parse_args()
     build.check(not a.json.exists(), "use a new report path")
-    result = link(a.work.resolve(), a.root.resolve(), a.build, a.out.resolve())
+    result = link(
+        a.work.resolve(), a.root.resolve(), a.build, a.out.resolve(), member=a.member
+    )
     with a.json.open("x") as f:
         f.write(json.dumps(result, indent=2) + "\n")

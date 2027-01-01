@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.22 · XNU 以单内核集合启动，登记无代码扩展
+
+云端 QEMU 的四次集合冷启动都越过了 `_static_if_init`，进入 InitIOKit 并读取预链接字典。加入一条实验记录后，两次初始化都返回成功。尚未加载可执行扩展，仍因缺少 Image4 接口停在信任缓存初始化。
+
+[研究与复现](docs/fileset-0.22.md) · [对照结果](reports/fileset-0.22/summary.json) · [扩展记录跟踪](reports/fileset-0.22/probe.json) · [回归测试](reports/tests-0.22.txt)
+
 ## v0.21 · 找到与本地 XNU 版本一致的三份内核集合
 
 macOS 26.5 的三份样本中，AppleImage4、AMFI 及其依赖引用的 743 个内核目标均能按名称匹配。两种布局参数下，10 个非空内核段的位置和范围保持一致。独立启动 chained 内核仍停在 `_static_if_init+0x40`，异常地址与尚未应用重定位的磁盘值吻合。尚未生成组合内核或启动 macOS。
