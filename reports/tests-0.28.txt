@@ -116,14 +116,43 @@ Exit code: 0
 Result: no whitespace errors, no output
 
 ----------------------------------------------------------------------
-Scope and commit exclusion checks (executed before commit)
+Scope and commit exclusion checks (executed on branch commit f23c4b8)
 Command: git diff --name-only 95790b12c75b636c093bbf3dd78de8401f680500 HEAD
-Expected: only the 13 allowed paths (two new scripts, tests/test_trustcache.py,
-three default-off edits, trustcache_abi.c, two patches, docs/trustcache-0.28.md,
-reports/trustcache-0.28/**, reports/tests-0.28.txt, README.md).
+Host: local Mac (macOS arm64)
+Exit code: 0
+Result (15 files, all within the approved 13 allowed path entries):
+  README.md
+  docs/trustcache-0.28.md
+  image4_boot.py
+  image4_collection.py
+  linked_boot.py
+  reports/tests-0.28.txt
+  reports/trustcache-0.28/check-boot.json
+  reports/trustcache-0.28/check-build.json
+  reports/trustcache-0.28/status.json
+  tests/test_trustcache.py
+  tools/xnu/trustcache-reserve.patch
+  tools/xnu/trustcache-shift.patch
+  tools/xnu/trustcache_abi.c
+  trustcache_boot.py
+  trustcache_layout.py
 
-Command: git check-ignore results/tc28/B0 && git ls-files results/tc28
-Expected: results/tc28/B0 ignored and no results/tc28 file tracked.
+Command: git check-ignore results/tc28/B0
+Host: local Mac (macOS arm64)
+Exit code: 0
+Result: results/tc28/B0 (ignored)
+
+Command: git ls-files results/tc28
+Host: local Mac (macOS arm64)
+Exit code: 0
+Result: no output (0 tracked files under results/tc28)
 
 Command: git diff --cached --check
-Expected: exit 0.
+Host: local Mac (macOS arm64)
+Exit code: 0
+Result: no whitespace errors
+
+Command: git diff --check 95790b12c75b636c093bbf3dd78de8401f680500 HEAD
+Host: local Mac (macOS arm64)
+Exit code: 0
+Result: no whitespace errors in the committed change set
