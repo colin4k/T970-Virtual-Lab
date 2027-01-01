@@ -2581,6 +2581,37 @@ class TrustcacheCompare(unittest.TestCase):
 
 
 class TrustcacheBootGuards(unittest.TestCase):
+    def test_macho_text_size_accepts_both_objdump_layouts(self):
+        apple = (
+            "Mach header\n"
+            "      magic  cputype cpusubtype  caps    filetype ncmds sizeofcmds\n"
+            " 0xfeedfacf 16777228          0  0x00           1     5       1600\n"
+            "Section\n"
+            "  sectname __text\n"
+            "   segname __TEXT\n"
+            "      addr 0x0000000000000000\n"
+            "      size 0x000002986c\n"
+            "    offset 1234\n"
+        )
+        llvm = (
+            "Sections:\n"
+            "Idx Name             Size     VMA              Type\n"
+            "  0 __text           0002986c 0000000000000000 TEXT\n"
+            "  1 __cstring        00000010 0000000000029870 DATA\n"
+        )
+        for text in (apple, llvm):
+            done = SimpleNamespace(returncode=0, stdout=text, stderr="")
+            with mock.patch.object(tc.subprocess, "run", return_value=done):
+                self.assertEqual(tc._macho_text_size("obj"), 0x2986C)
+        failed = SimpleNamespace(returncode=1, stdout="", stderr="boom")
+        with mock.patch.object(tc.subprocess, "run", return_value=failed):
+            with self.assertRaises(tl.InputInvalid):
+                tc._macho_text_size("obj")
+        missing = SimpleNamespace(returncode=0, stdout="Sections:\n", stderr="")
+        with mock.patch.object(tc.subprocess, "run", return_value=missing):
+            with self.assertRaises(tl.InputInvalid):
+                tc._macho_text_size("obj")
+
     def test_build_missing_inputs_exit_3_and_no_bundle(self):
         with tempfile.TemporaryDirectory() as td:
             bundle = Path(td) / "B0"
