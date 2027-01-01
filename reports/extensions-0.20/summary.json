@@ -1,0 +1,14 @@
+{
+  "same_stop": true,
+  "both_stop_missing_image4": true,
+  "booter_path_without_prelink": true,
+  "observed_kext_starts": [
+    0,
+    0
+  ],
+  "only_vnguard_registered": true,
+  "unmatched_targets": 10,
+  "amfi_layout_conflict": true,
+  "stock_component_execution_verified": false,
+  "boot_compatibility_verified": false
+}

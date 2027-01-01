@@ -1,0 +1,295 @@
+{
+  "ipsw_build": "26C5035r",
+  "cache_sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9",
+  "cache_bytes": 124518400,
+  "fileset_entries": 370,
+  "prelink_records": 391,
+  "reader_commit": "0ac4483f0ae82dda136c6fb831e43ddeb7924c30",
+  "apple_xnu": "13432.60.57",
+  "apple_darwin": "27.3.0",
+  "local_sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
+  "local_prelink_info_bytes": 0,
+  "local_profile_xnu": "12377.121.6",
+  "dependency_order": [
+    {
+      "id": "com.apple.kpi.bsd",
+      "version": "27.3.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.iokit",
+      "version": "27.3.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.libkern",
+      "version": "27.3.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.mach",
+      "version": "27.3.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.unsupported",
+      "version": "27.3.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "version": "1.0.1",
+      "executable": true,
+      "security_extension": false,
+      "requires": {
+        "com.apple.kpi.bsd": "8.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "8.0",
+        "com.apple.kpi.mach": "8.0",
+        "com.apple.kpi.unsupported": "8.0"
+      }
+    },
+    {
+      "id": "com.apple.kpi.private",
+      "version": "27.3.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kec.corecrypto",
+      "version": "27.0",
+      "executable": true,
+      "security_extension": false,
+      "requires": {
+        "com.apple.kpi.bsd": "12.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "11.2",
+        "com.apple.kpi.mach": "11.2",
+        "com.apple.kpi.private": "11.2",
+        "com.apple.kpi.unsupported": "11.2"
+      }
+    },
+    {
+      "id": "com.apple.kext.CoreTrust",
+      "version": "1",
+      "executable": true,
+      "security_extension": true,
+      "requires": {
+        "com.apple.kec.corecrypto": "1.0.0",
+        "com.apple.kpi.libkern": "17.5",
+        "com.apple.kpi.private": "8.0.0"
+      }
+    },
+    {
+      "id": "com.apple.kpi.dsep",
+      "version": "27.3.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.security.AppleImage4",
+      "version": "7.0.0",
+      "executable": true,
+      "security_extension": true,
+      "requires": {
+        "com.apple.iokit.IOCryptoAcceleratorFamily": "1.0.0",
+        "com.apple.kec.corecrypto": "1.0.0",
+        "com.apple.kext.CoreTrust": "1.0.0",
+        "com.apple.kpi.bsd": "18.0.0",
+        "com.apple.kpi.dsep": "21.0.0",
+        "com.apple.kpi.iokit": "18.0.0",
+        "com.apple.kpi.libkern": "18.0.0",
+        "com.apple.kpi.mach": "18.0.0",
+        "com.apple.kpi.private": "18.0.0",
+        "com.apple.kpi.unsupported": "18.0.0"
+      }
+    },
+    {
+      "id": "com.apple.iokit.CoreAnalyticsFamily",
+      "version": "1",
+      "executable": true,
+      "security_extension": false,
+      "requires": {
+        "com.apple.kpi.bsd": "15.0.0",
+        "com.apple.kpi.iokit": "15.0.0",
+        "com.apple.kpi.libkern": "15.0.0",
+        "com.apple.kpi.mach": "15.0.0",
+        "com.apple.kpi.private": "15.0.0",
+        "com.apple.kpi.unsupported": "15.0.0"
+      }
+    },
+    {
+      "id": "com.apple.security.Image4",
+      "version": "1.0.0",
+      "executable": true,
+      "security_extension": true,
+      "requires": {
+        "com.apple.iokit.IOCryptoAcceleratorFamily": "1.0.0",
+        "com.apple.kec.corecrypto": "1.0.0",
+        "com.apple.kext.CoreTrust": "1.0.0",
+        "com.apple.kpi.bsd": "15.0.0",
+        "com.apple.kpi.dsep": "21.0.0",
+        "com.apple.kpi.iokit": "15.0",
+        "com.apple.kpi.libkern": "8.0.0",
+        "com.apple.kpi.mach": "8.0.0",
+        "com.apple.kpi.private": "8.0.0",
+        "com.apple.kpi.unsupported": "8.0.0",
+        "com.apple.security.AppleImage4": "3.0.0"
+      }
+    },
+    {
+      "id": "com.apple.driver.AppleMobileFileIntegrity",
+      "version": "1.0.5",
+      "executable": true,
+      "security_extension": true,
+      "requires": {
+        "com.apple.iokit.CoreAnalyticsFamily": "1.0",
+        "com.apple.kec.corecrypto": "1.0.0",
+        "com.apple.kext.CoreTrust": "1.0.0",
+        "com.apple.kpi.bsd": "15.0.0",
+        "com.apple.kpi.dsep": "9.0.0d8",
+        "com.apple.kpi.iokit": "15.0",
+        "com.apple.kpi.libkern": "8.0.0",
+        "com.apple.kpi.mach": "8.0.0",
+        "com.apple.kpi.private": "8.0.0",
+        "com.apple.kpi.unsupported": "8.0.0",
+        "com.apple.security.AppleImage4": "3.0.0",
+        "com.apple.security.Image4": "1.0.0"
+      }
+    }
+  ],
+  "interfaces": {
+    "local_clang": {
+      "image4_version": 20,
+      "amfi_header_version": 7,
+      "trust_cache_version": 4,
+      "entitlements_version": 2,
+      "trust_cache_offset": 280,
+      "entitlements_offset": 408,
+      "amfi_bytes": 528,
+      "adjust_context_offset": 416
+    },
+    "amfi_initializer_matches_profile": true,
+    "image4_version": 20,
+    "image4_version_equal": true,
+    "trust_cache_version": 5,
+    "trust_cache_version_equal": false,
+    "adjust_context_field_is_fixup": false,
+    "entitlements_field_is_fixup": true,
+    "entitlements_version_at_local_offset": null,
+    "compiler_probes": [
+      "kern_trustcache",
+      "ubc_subr"
+    ]
+  },
+  "bindings": {
+    "kernel_targets": 750,
+    "name_matches": 740,
+    "unmatched": [
+      {
+        "symbols": [
+          "_csblob_get_cdhash_with_length"
+        ],
+        "required_by": [
+          "com.apple.driver.AppleMobileFileIntegrity"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_image4_v2_interface_register"
+        ],
+        "required_by": [
+          "com.apple.security.Image4"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_image4_v2_load_diavlo_root_ca"
+        ],
+        "required_by": [
+          "com.apple.security.Image4"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_image4_v2_load_local_policy"
+        ],
+        "required_by": [
+          "com.apple.security.Image4"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_image4_v2_roll_nonce"
+        ],
+        "required_by": [
+          "com.apple.security.Image4"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_image4_v2_set_nonce_digest"
+        ],
+        "required_by": [
+          "com.apple.security.Image4"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_match_compilation_service_cdhash_with_length"
+        ],
+        "required_by": [
+          "com.apple.driver.AppleMobileFileIntegrity"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_query_trust_cache_with_length"
+        ],
+        "required_by": [
+          "com.apple.driver.AppleMobileFileIntegrity"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_set_compilation_service_cdhash_with_length"
+        ],
+        "required_by": [
+          "com.apple.driver.AppleMobileFileIntegrity"
+        ],
+        "reason": "missing"
+      },
+      {
+        "symbols": [
+          "_unrestrict_local_signing_cdhash_with_length"
+        ],
+        "required_by": [
+          "com.apple.driver.AppleMobileFileIntegrity"
+        ],
+        "reason": "missing"
+      }
+    ]
+  },
+  "abi_verified": false,
+  "extensions_loaded": false
+}

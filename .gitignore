@@ -30,3 +30,6 @@ corecrypto-2023*/
 corecrypto-2023*.tgz
 *.macho
 *.macho.*
+kernelcache.decompressed
+kernelcache.release.*
+ipsw/

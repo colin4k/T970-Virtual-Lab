@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.20 · 定位 Image4 加载中断，核对 macOS 组件接口
+
+两次 QEMU 冷启动都进入安全扩展枚举，未启动 Kext，停在 Image4 接口缺失。另从 Apple 的 26C5035r 恢复包提取内核集合，核对了 14 项组件及依赖。750 个内核引用目标中有 10 个无法按名称匹配，AMFI 权限接口的字段布局也与本地 XNU 冲突。当前版本仅做离线核对，未加载这些 Apple 扩展。
+
+[实验与复核步骤](docs/extensions-0.20.md) · [接口和依赖报告](reports/extensions-0.20/audit.json) · [双次冷启动对照](reports/extensions-0.20/summary.json) · [回归测试](reports/tests-0.20.txt)
+
 ## v0.19 · XNU 完成 CoreCrypto 注册，进入信任缓存初始化
 
 两次云端 QEMU 冷启动都观察到 19 项内核自检入口，自检、注册和模块启动均返回 0。虚拟内存初始化已能调用注册的组件，原来的 0x150 异常消失。两次都在 trust_cache_runtime_init 报告 Image4 接口不可用，尚未进入 IOKit 驱动匹配或 BSD 初始化。仓库只提供验证工具和记录，没有可刷入平板的系统。

@@ -322,6 +322,16 @@ def analyze(boot, trace, watch, sy, image):
             if provider_trace.ENTRY in watch.values()
             else {}
         ),
+        **(
+            {
+                "vnguard_registrations": sum(
+                    n == "mac_policy_register" and r["X00"] == sy["_vng_policy_conf"]
+                    for n, r, _ in progress
+                )
+            }
+            if "mac_policy_register" in watch.values()
+            else {}
+        ),
         "path": path,
         "stop": stop,
         "boot_timer_indices": ids,
@@ -335,13 +345,46 @@ def analyze(boot, trace, watch, sy, image):
     }
 
 
-def experiment(work, case, kernel=None, seconds=150, *, provider=False):
+EXTENSIONS = {
+    "__ZN12KLDBootstrap21readStartupExtensionsEv": "readStartupExtensions",
+    "__ZN12KLDBootstrap20readBooterExtensionsEv": "readBooterExtensions",
+    "__ZN12KLDBootstrap23readPrelinkedExtensionsEP14mach_header_647kc_kind": "readPrelinkedExtensions",
+    "__ZN12KLDBootstrap24loadKernelComponentKextsEv": "loadKernelComponentKexts",
+    "__ZN12KLDBootstrap28loadKernelExternalComponentsEv": "loadKernelExternalComponents",
+    "__ZN12KLDBootstrap24readBuiltinPersonalitiesEv": "readBuiltinPersonalities",
+    "_ConfigureIOKit": "ConfigureIOKit",
+    "__ZN12KLDBootstrap22loadSecurityExtensionsEv": "loadSecurityExtensions",
+    "__ZN6OSKext4loadEhhP7OSArray": "OSKext::load",
+    "__ZN6OSKext5startEb": "OSKext::start",
+    "_vnguard_policy_init": "vnguard_policy_init",
+    "_mac_policy_register": "mac_policy_register",
+    "_amfi_core_entitlements_register": "amfi_core_entitlements_register",
+}
+
+
+def extend_loader(sy, watch):
+    require("_vng_policy_conf" in sy, "missing policy identity")
+    for symbol, name in EXTENSIONS.items():
+        require(
+            symbol in sy and sy[symbol] not in watch,
+            "missing or overlapping loader checkpoint",
+        )
+        watch[sy[symbol]] = name
+
+
+def experiment(
+    work, case, kernel=None, seconds=150, *, provider=False, extensions=False
+):
+    provider = provider or extensions
     require(case in CASES and 10 <= seconds <= 300, "invalid linked kernel profile")
     image = kernel or work / "ios-obj-kernel" / TARGET / IMAGE
     require(
         not provider or case == "scaled", "use scaled profile for provider verification"
     )
-    sy, info = identify(image, case, provider_trace.REQUIRED if provider else ())
+    extra = provider_trace.REQUIRED if provider else ()
+    sy, info = identify(
+        image, case, extra + ((*EXTENSIONS, "_vng_policy_conf") if extensions else ())
+    )
     watch = watchpoints(sy)
     base = work / "running"
     config = boards()
@@ -364,6 +407,8 @@ def experiment(work, case, kernel=None, seconds=150, *, provider=False):
         require(digest(binary) == info["sha256"], "kernel changed")
         if provider:
             provider_trace.extend(binary, sy, watch)
+        if extensions:
+            extend_loader(sy, watch)
         raw = (base / "clock.adt").read_bytes()
         require(
             digest(raw)
@@ -392,6 +437,10 @@ def experiment(work, case, kernel=None, seconds=150, *, provider=False):
             "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
         )
         result = analyze(boot, trace, watch, sy, binary)
+        if extensions:
+            result["extension_entries"] = {
+                n: result["path"].count(n) for n in EXTENSIONS.values()
+            }
         if provider:
             # Host-side run label only. Do not hash or expose the ADT seed.
             result["observation_id"] = secrets.token_hex(12)
@@ -417,11 +466,23 @@ if __name__ == "__main__":
         action="store_true",
         help="trace the internal provider and its return codes",
     )
+    p.add_argument(
+        "--extensions",
+        action="store_true",
+        help="also trace the startup extension loader and security callbacks (implies --provider)",
+    )
     p.add_argument("--seconds", type=int, default=150)
     p.add_argument("--json", type=Path, required=True)
     a = p.parse_args()
     require(not a.json.exists(), "use a new result path")
-    report = experiment(a.work, a.case, a.kernel, a.seconds, provider=a.provider)
+    report = experiment(
+        a.work,
+        a.case,
+        a.kernel,
+        a.seconds,
+        provider=a.provider,
+        extensions=a.extensions,
+    )
     with a.json.open("x") as f:
         json.dump(report, f, indent=2)
         f.write("\n")
