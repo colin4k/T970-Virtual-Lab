@@ -1307,12 +1307,11 @@ def observer_events(raw):
     """Return placeholder events for observer samples in sample order."""
     events = []
     for sample in raw.get("samples") or []:
-        kind = "watch" if sample.get("kind") == "watch" else "observation"
         events.append(
             {
-                "kind": kind,
+                "kind": "observation",
                 "symbol": "observer.watch"
-                if kind == "watch"
+                if sample.get("kind") == "watch"
                 else "observer." + str(sample.get("kind")),
                 "offset": sample["pc"] - VA
                 if isinstance(sample.get("pc"), int)

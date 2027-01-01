@@ -3309,6 +3309,20 @@ class TrustcacheBootFlow(unittest.TestCase):
             self.assertEqual(ref["run_ids"], ["baseline-normal-1", "baseline-normal-2"])
             self.assertIsNone(tc.normal_ref(observed, {"bundle_sha256": "cd" * 32}))
 
+    def test_observer_events_are_observation_only(self):
+        raw = {
+            "samples": [
+                {"kind": "breakpoint", "pc": tc.VA + 8},
+                {"kind": "watch", "pc": tc.VA + 0x10},
+                {"kind": "load-static", "pc": tc.VA + 0x18},
+            ]
+        }
+        events = tc.observer_events(raw)
+        self.assertEqual([e["kind"] for e in events], ["observation"] * 3)
+        self.assertEqual(events[1]["symbol"], "observer.watch")
+        self.assertTrue(all(e["observer_only"] is True for e in events))
+        self.assertEqual(events[0]["offset"], 8)
+
     def test_build_run_stops_evidence_at_first_panic(self):
         with tempfile.TemporaryDirectory() as td:
             manifest = make_bundle(td, "baseline")[1]
