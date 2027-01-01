@@ -51,9 +51,13 @@ def clean(data):
     return ANSI.sub("", data.decode("utf-8", "replace")).replace("\r", "")
 
 
-def verdict(log, case):
+KERNEL_MARK = "XNU-OBJECTS: BSD + pexpert"
+
+
+def verdict(log, case, kernel_objects=False):
     pe = case in PARSER_CASES
     require(pe or case in CASES, "unknown scenario")
+    require(not kernel_objects or case in BSD_CASES, "unsupported kernel guest")
     steps = [APP, LOADER]
     if case == "validation":
         steps += [CHECK, VIDEO]
@@ -61,6 +65,8 @@ def verdict(log, case):
     reject = case == "bad-adt"
     if pe:
         steps += ["owned=0x28000000", EXIT]
+        if kernel_objects:
+            steps.append(KERNEL_MARK)
         if case in BSD_CASES:
             steps.append("BSD: memchr + strsep value=" + case[-3:])
         steps += ["PE: ENTER", "PE: ISAR1="]
@@ -78,6 +84,8 @@ def verdict(log, case):
     reasons = []
     if len(found) != len(steps):
         reasons.append("missing or out of order: " + steps[len(found)])
+    if log.count(KERNEL_MARK) != int(kernel_objects):
+        reasons.append("unexpected kernel object marker")
     if FAILED.search(log):
         reasons.append("firmware or fixture failure")
     if log.count(APP) != 1 or log.count(LOADER) != 1 or log.count(ENTRY) != 1:
@@ -253,7 +261,13 @@ def run_case(case, config, efi=None, seconds=60, base=None):
         if case == "a55":
             cmd[cmd.index("-cpu") + 1] = "cortex-a55"
         log, stop = collect(cmd, case, seconds)
-    result = verdict(log, case)
+    kernel_objects = case in BSD_CASES and "pexpert_objects" in info
+    if kernel_objects:
+        require(
+            set(info["pexpert_objects"]) == {"bootargs.o", "device_tree.o"},
+            "missing XNU parser object",
+        )
+    result = verdict(log, case, kernel_objects)
     if stop != "terminal-marker":
         result["passed"] = False
         result["errors"].append(stop)
@@ -263,6 +277,7 @@ def run_case(case, config, efi=None, seconds=60, base=None):
         for x in log.splitlines()
         if x.startswith(
             (
+                "XNU-OBJECTS:",
                 "BSD:",
                 "PE:",
                 "UEFI firmware",

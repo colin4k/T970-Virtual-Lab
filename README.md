@@ -2,7 +2,11 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
-**v0.4 已在 QEMU 运行 XNU 自身 Makefile 编出的两个 BSD 目标文件。** 启动参数正反两组测试通过。ld64 对 ARM64e ABI 发出警告。尚未启动完整内核或 macOS，不具备真机刷写认证能力。
+**v0.4 已在 QEMU 联合运行 XNU Makefile 编出的 4 个 ARM64e 目标文件。** 定制 Clang 24 编译的 BSD 和 pexpert 组件都读出了启动参数，两个场景结果符合预期。ld64 的 ARM64e ABI 警告从 6 条降至 0 条。完整 XNU 内核尚未链接，未启动 macOS，不能判断真机能否接受刷机包。
+
+[Clang 24 实验与复现](docs/clang24.md) · [内核编译](reports/xnu-clang24.json) · [四个目标文件的 QEMU 记录](reports/kernel-objects.json) · [42 项回归测试](reports/tests-clang24.txt)
+
+以下保留标准 Clang 19 的对照实验。
 
 [0.4 Linux 构建与复现](docs/xnu-0.4.md) · [编译记录](reports/xnu-baseline.json) · [QEMU 启动结果](reports/bsd.json) · [测试记录](reports/tests-0.4.txt)
 

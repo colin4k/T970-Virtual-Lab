@@ -8,7 +8,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-from bootstrap import LOCK, OBJECTS, ROOT, inputs, probe, sha, verify
+from bootstrap import LOCK, OBJECTS, QUALIFIER_SHA, ROOT, inputs, probe, sha, verify
 
 BUILTINS = (
     "__builtin_xnu_type_summary",
@@ -20,8 +20,20 @@ BUILTINS = (
 def diagnostics(text):
     hits = {}
     for line in text.splitlines():
+        if "No rule to make target" in line:
+            match = re.search(r"/xnu(?:-machine)?/([A-Za-z0-9_./+-]+)'", line)
+            if match and ".." not in match[1]:
+                hits.setdefault("missing_sources", set()).add(match[1])
         if "error:" not in line:
             continue
+        if (
+            "qualifier must take between 1 and 3 arguments" in line
+            and "__ptrauth" in line
+        ):
+            hits.setdefault("compiler_requirements", set()).add("four_argument_ptrauth")
+        sym = re.search(r"use of undeclared identifier '([A-Za-z0-9_]+)'", line)
+        if sym:
+            hits.setdefault("missing_definitions", set()).add(sym[1])
         if "file not found" in line:
             path = re.search(r"'([A-Za-z0-9_./+-]+\.h)' file not found", line)
             if path and not path[1].startswith(("/", ".")):
@@ -35,7 +47,9 @@ def diagnostics(text):
 
 def object_inventory(folder):
     result = {}
-    for path in sorted(folder.rglob("*.o")):
+    for path in sorted(folder.rglob("*")):
+        if path.suffix not in {".o", ".cpo", ".po", ".So"} or not path.is_file():
+            continue
         with path.open("rb") as f:
             data = f.read(16)
         if len(data) != 16:
@@ -51,7 +65,7 @@ def object_inventory(folder):
     return result
 
 
-def inspect(work, log, baseline):
+def inspect(work, log, baseline, machine=False):
     for name, _, _, digest in inputs():
         verify(work / (name + ".tgz"), digest)
     suffix = "" if baseline else "-custom"
@@ -64,13 +78,24 @@ def inspect(work, log, baseline):
                 if stream.read(4) == b"\x7fELF":
                     traits[obj.name] = sha(obj)
     status = "not_installed"
+    qualifier = "not_checked"
     if clang.is_file():
         try:
-            probe(clang)
+            probe(clang, require_qualifier=False)
             status = "passed"
         except subprocess.CalledProcessError:
             status = "failed"
-    xnu = work / ("ios-obj" + suffix) / "DEVELOPMENT_ARM64_BCM2837"
+    if status == "passed":
+        try:
+            probe(clang)
+            qualifier = "passed"
+        except subprocess.CalledProcessError:
+            qualifier = "failed"
+    xnu = (
+        work
+        / ("ios-obj-machine" if machine else "ios-obj" + suffix)
+        / "DEVELOPMENT_ARM64_BCM2837"
+    )
     inventory = object_inventory(xnu)
     libs = {}
     for lib in ("libcc_kext.a", "libfirehose_kernel.a"):
@@ -88,16 +113,46 @@ def inspect(work, log, baseline):
         "archives_verified": len(list(inputs())),
         "target": "DEVELOPMENT_ARM64_BCM2837",
         "stock_clang_baseline": baseline,
+        "osfmk_only": machine,
         "custom_clang_feature_probe": status,
+        "four_argument_qualifier_probe": qualifier,
+        "custom_compiler_version": subprocess.check_output(
+            [clang, "--version"], text=True
+        ).splitlines()[0]
+        if clang.is_file()
+        else None,
+        "cached_qualifier_patch_sha256": QUALIFIER_SHA
+        if (work / "qualifier.patch").is_file()
+        and sha(work / "qualifier.patch") == QUALIFIER_SHA
+        else None,
         "patched_compiler_objects": traits,
         "sdk_header_files": sum(p.is_file() for p in (work / "sdk").rglob("*.h")),
         "kernel_libraries": libs,
         "kernel_object_count": len(inventory),
+        "objects_by_component": {
+            key: sum(p.startswith(key + "/") for p in inventory)
+            for key in sorted({p.split("/")[0] for p in inventory})
+        },
         "arm64e_object_count": sum(x["subtype"] == 2 for x in inventory.values()),
+        "pexpert_dependencies": {
+            p: o
+            for p, o in inventory.items()
+            if p
+            in ("pexpert/DEVELOPMENT/bootargs.o", "pexpert/DEVELOPMENT/device_tree.o")
+        },
         "bsd_dependencies": {
             p: o
             for p, o in inventory.items()
             if p in ("bsd/DEVELOPMENT/memchr.o", "bsd/DEVELOPMENT/strsep.o")
+        },
+        "machine_checks": {
+            p: o
+            for p, o in inventory.items()
+            if p
+            in (
+                "osfmk/DEVELOPMENT/sleh.o",
+                "osfmk/DEVELOPMENT/machine_routines_common.o",
+            )
         },
         "diagnostics": diagnostics(log.read_text(errors="replace")),
         "kernel_link_output_present": (
@@ -110,7 +165,11 @@ def inspect(work, log, baseline):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--work", type=Path, default=ROOT / "out/xnu")
-    p.add_argument("--baseline", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--baseline", action="store_true")
+    mode.add_argument("--machine", action="store_true")
     p.add_argument("--log", type=Path, required=True)
     args = p.parse_args()
-    print(json.dumps(inspect(args.work, args.log, args.baseline), indent=2))
+    print(
+        json.dumps(inspect(args.work, args.log, args.baseline, args.machine), indent=2)
+    )

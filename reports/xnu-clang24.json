@@ -1,0 +1,72 @@
+{
+  "inputs_lock_sha256": "617927353a16755cb97f257b8516203b82d3fa8b2873a7e53ba748fb912aea8a",
+  "archives_verified": 12,
+  "target": "DEVELOPMENT_ARM64_BCM2837",
+  "stock_clang_baseline": false,
+  "osfmk_only": false,
+  "custom_clang_feature_probe": "passed",
+  "four_argument_qualifier_probe": "passed",
+  "custom_compiler_version": "clang version 24.0.0git",
+  "cached_qualifier_patch_sha256": "a87561bc1b3ab9dd693a4e6a74bdf69677520b9e9da86fa327a8a46e1d837286",
+  "patched_compiler_objects": {
+    "XnuTypeSignature.cpp.o": "28a009f7f72a7fd4a7ee194132aac0f092b1f816feb554a2c922ccc556e573f3",
+    "ParseExprCXX.cpp.o": "81f0d453d534ffc30b71649f371935f64dc790c6348f2359a3ab82141ffc55d8",
+    "SemaDeclAttr.cpp.o": "eb72cc1fe669f404c43eb39f9e8f97b9596238988da5eff8da7279e173dea3f7",
+    "SemaTypeTraits.cpp.o": "23b9c5a755f63354b843d52af153f8c95119e41719d0cf83af0c63b30e92b3c3"
+  },
+  "sdk_header_files": 3280,
+  "kernel_libraries": {
+    "libcc_kext.a": {
+      "sha256": "774bd8d4a9c61be1d46127dfa2a80900cd77e051e6df5914f3ceb4fcb6df0ae7",
+      "arch": "arm64e"
+    },
+    "libfirehose_kernel.a": {
+      "sha256": "7c069366ba9894a8ff83153d053360c43397b64349fd6f41bec491a41f9ea96b",
+      "arch": "arm64e"
+    }
+  },
+  "kernel_object_count": 117,
+  "objects_by_component": {
+    "bsd": 30,
+    "iokit": 15,
+    "libkern": 35,
+    "libsa": 1,
+    "pexpert": 13,
+    "security": 23
+  },
+  "arm64e_object_count": 117,
+  "pexpert_dependencies": {
+    "pexpert/DEVELOPMENT/bootargs.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "35049f724c020d3734dcca1ba46677b2c36bd1a84237bd5d006afcf3cd1941b7"
+    },
+    "pexpert/DEVELOPMENT/device_tree.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "562f835eca2846a02885600277cc962aff92c22322298f336a7e100d2f3b6c0c"
+    }
+  },
+  "bsd_dependencies": {
+    "bsd/DEVELOPMENT/memchr.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "a6a992d9d673c110d8e6d4604e9dc5fb56227d3aae17b5889c0556f51dd471ca"
+    },
+    "bsd/DEVELOPMENT/strsep.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "4fe8aced81d81c8ef7658a054cbe6b7ab975777ea142addf07b8698bfc3ce97a"
+    }
+  },
+  "diagnostics": {
+    "missing_sources": [
+      "osfmk/arm64/amcc_rorgn_ppl.c"
+    ],
+    "missing_definitions": [
+      "CPMU_PMC_COUNT"
+    ]
+  },
+  "kernel_link_output_present": false,
+  "kernel_boot_verified": false
+}

@@ -1,0 +1,31 @@
+{
+  "inputs_lock_sha256": "617927353a16755cb97f257b8516203b82d3fa8b2873a7e53ba748fb912aea8a",
+  "archives_verified": 12,
+  "target": "DEVELOPMENT_ARM64_BCM2837",
+  "stock_clang_baseline": false,
+  "custom_clang_feature_probe": "passed",
+  "four_argument_qualifier_probe": "failed",
+  "custom_compiler_version": "clang version 24.0.0git",
+  "cached_qualifier_patch_sha256": "a87561bc1b3ab9dd693a4e6a74bdf69677520b9e9da86fa327a8a46e1d837286",
+  "patched_compiler_objects": {
+    "XnuTypeSignature.cpp.o": "28a009f7f72a7fd4a7ee194132aac0f092b1f816feb554a2c922ccc556e573f3",
+    "ParseExprCXX.cpp.o": "81f0d453d534ffc30b71649f371935f64dc790c6348f2359a3ab82141ffc55d8",
+    "SemaDeclAttr.cpp.o": "eb72cc1fe669f404c43eb39f9e8f97b9596238988da5eff8da7279e173dea3f7",
+    "SemaTypeTraits.cpp.o": "23b9c5a755f63354b843d52af153f8c95119e41719d0cf83af0c63b30e92b3c3"
+  },
+  "sdk_header_files": 3280,
+  "kernel_libraries": {},
+  "kernel_object_count": 20,
+  "objects_by_component": {
+    "iokit": 20
+  },
+  "arm64e_object_count": 20,
+  "bsd_dependencies": {},
+  "diagnostics": {
+    "compiler_requirements": [
+      "four_argument_ptrauth"
+    ]
+  },
+  "kernel_link_output_present": false,
+  "kernel_boot_verified": false
+}

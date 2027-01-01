@@ -4,7 +4,7 @@ set -euo pipefail
 base=$PWD
 export GIT_CEILING_DIRECTORIES="$base"
 suffix=${LAB_SUFFIX:-}
-action=${1:?expected prepare, headers, libs or build}
+action=${1:?expected prepare, headers, libs, build or machine}
 sdk="$base/sdk"
 clt="$base/local/CommandLineTools/usr"
 xc="$base/local/XcodeDefault.xctoolchain/usr"
@@ -43,7 +43,7 @@ if [[ $action == prepare ]]; then
   done
   exit 0
 fi
-[[ $action == headers || $action == libs || $action == build ]] || exit 2
+[[ $action == headers || $action == libs || $action == build || $action == machine ]] || exit 2
 export XNU_TOOLCHAIN_BIN="$clt/bin $xc/bin"
 export CROSS_CLANG="${CROSS_CLANG:-$base/local/llvm/bin/clang}"
 [[ -x $CROSS_CLANG ]] || { echo "missing cross compiler" >&2; exit 2; }
@@ -65,7 +65,32 @@ if [[ $action == headers ]]; then
   exec make -C xnu installhdrs SDKROOT=macosx "${common[@]}" OBJROOT="$base/obj$suffix" \
     SYMROOT="$base/sym$suffix" DSTROOT="$sdk"
 fi
-exec make -C xnu build SDKROOT=iphoneos "${common[@]}" \
+if [[ $suffix == "-custom" ]]; then
+  common+=(CFLAGS_EXTRA="-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding"
+    LD_KERNEL_LIBS="$sdk/usr/local/lib/kernel/libcc_kext.a")
+fi
+source_dir=xnu
+if [[ $action == machine ]]; then
+  source_dir=xnu-machine
+  suffix=-machine
+  if [[ ! -d $source_dir ]]; then
+    tmp=$(mktemp -d "$base/experiment.XXXXXX")
+    cp -R xnu/. "$tmp/"
+    for patch in no-apple-cpu-counters source-machine-layer apple-only-core-type apple-only-cpu-tunables; do
+      (cd "$tmp" && git apply --check "$base/core/patches/xnu-12377/$patch.patch" && \
+        git apply "$base/core/patches/xnu-12377/$patch.patch")
+    done
+    # Isolate the first failing component. Still export headers from all components.
+    grep -qxF 'COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)' "$tmp/Makefile"
+    sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
+    # Ask the generated OSFMK makefile for both previous regressions first.
+    conf="$tmp/osfmk/conf/Makefile"
+    grep -qxF $'\t\tbuild_all' "$conf"
+    sed -i 's/^\t\tbuild_all$/\t\tsleh.o machine_routines_common.o build_all/' "$conf"
+    mv "$tmp" "$source_dir"
+  fi
+fi
+exec make -C "$source_dir" build SDKROOT=iphoneos "${common[@]}" \
   ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e LARGE_MEMORY_DEFINE=-UARM_LARGE_MEMORY \
   ARM64_LINK_ADDR=0xfffffff007004000 ARM64_PLKSEG_ADDR=0xfffffff004004000 \
   DEPLOYMENT_TARGET_FLAGS="-miphoneos-version-min=27.0 -DXNU_TARGET_OS_OSX" \

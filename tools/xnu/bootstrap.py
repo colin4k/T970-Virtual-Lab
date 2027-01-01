@@ -14,6 +14,11 @@ from types import SimpleNamespace
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LOCK = HERE / "inputs.lock"
+QUALIFIER_URL = (
+    "https://raw.githubusercontent.com/AnnibaleK90-RunIOS/UniXNU-annibale/"
+    "425c68930035a45b4ee455e0911afb224fc49115/patches/toolchain/clang-ptrauth-auth-null.patch"
+)
+QUALIFIER_SHA = "a87561bc1b3ab9dd693a4e6a74bdf69677520b9e9da86fa327a8a46e1d837286"
 TRAITS = (
     ("AST", "XnuTypeSignature"),
     ("Parse", "ParseExprCXX"),
@@ -25,7 +30,17 @@ OBJECTS = [
     for part, name in TRAITS
 ]
 DEST = {"llvm": "llvm-src", "libdispatch": "swift-corelibs-libdispatch"}
-STAGES = ("fetch", "host", "traits", "compiler", "prepare", "headers", "libs", "build")
+STAGES = (
+    "fetch",
+    "host",
+    "traits",
+    "compiler",
+    "prepare",
+    "headers",
+    "libs",
+    "build",
+    "machine",
+)
 
 
 def run(*cmd, **kwargs):
@@ -47,7 +62,30 @@ def inputs():
         yield row.split()
 
 
+def qualifier_patch():
+    patch = Path("qualifier.patch")
+    if not patch.is_file():
+        with tempfile.TemporaryDirectory(dir=".") as tmp:
+            raw = Path(tmp) / patch.name
+            run(
+                "curl",
+                "-fsSL",
+                "--retry",
+                "2",
+                "--max-time",
+                "90",
+                QUALIFIER_URL,
+                "-o",
+                raw,
+            )
+            verify(raw, QUALIFIER_SHA)
+            raw.replace(patch)
+    verify(patch, QUALIFIER_SHA)
+    return patch
+
+
 def fetch():
+    qualifier_patch()
     for name, repo, ref, digest in inputs():
         path = Path(name + ".tgz")
         cache = ROOT / "vendor/cache" / (ref + ".tgz")
@@ -114,6 +152,7 @@ def patch_once(folder, patch):
 
 def compiler(jobs, full):
     patch_once("llvm-src", "core/scripts/linux/llvm-xnu-builtin-type.patch")
+    patch_once("llvm-src", qualifier_patch())
     if not Path("build/build.ninja").exists():
         run(
             "cmake",
@@ -151,13 +190,18 @@ def compiler(jobs, full):
         probe(Path("local/llvm/bin/clang"))
 
 
-def probe(cc):
+def probe(cc, *, require_qualifier=True):
     # Check all three traits with a real arm64e object, not just preprocessor macros.
     source = b"""
 struct item { unsigned long value; void *ptr; };
 const char *sig = __builtin_xnu_type_signature(struct item);
 unsigned long summary = __builtin_xnu_type_summary(struct item);
 _Static_assert(__builtin_xnu_types_compatible(struct item, struct item), "incompatible");
+"""
+    if require_qualifier:
+        source += b"""
+struct auth_item { void * __ptrauth(2,1,0,"authenticates-null-values") ptr; };
+void *read_item(struct auth_item *p) { return p->ptr; }
 """
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "traits.o"

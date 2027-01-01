@@ -1,0 +1,250 @@
+{
+  "version": "0.4.0",
+  "command": "bsd",
+  "layout": "DVK5",
+  "entries": 87,
+  "source_csc_pit_sha256": "44bfb1f00be490ea8f8a7587ca521b1905480e0e1637778d9bcea4862aa8b962",
+  "boards": {
+    "qemu": {
+      "board": "qemu",
+      "soc": "QEMU virt",
+      "defconfig": "qemu_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 192,
+      "loader": "driver",
+      "dram_span_mib": 6144,
+      "owned_mib": 4096,
+      "cpu_regs": "0,1,2,3",
+      "board_sha256": "57eced97bd444ba1313d800a6512ff74b7dc0be883939c08bfa3035ea43381b6"
+    },
+    "tablet": {
+      "board": "gts7xlwifi",
+      "soc": "SM8250",
+      "defconfig": "gts7xlwifi_defconfig",
+      "version": "17.7.11",
+      "build": "21H461",
+      "esp_mib": 512,
+      "loader": "firmware",
+      "dram_span_mib": 8192,
+      "owned_mib": 640,
+      "cpu_regs": null,
+      "board_sha256": "ea1516f5bb82040b9b534c025b48475e988f2c6f5c130a56e6c4b64566450193"
+    },
+    "matches_pins": true,
+    "same_source_build": true,
+    "interchangeable": false
+  },
+  "named_esp": false,
+  "physical_writes": false,
+  "flash_authorized": false,
+  "errors": [],
+  "bsd": [
+    {
+      "passed": true,
+      "observed": [
+        "UNIXNU: UniXNU ",
+        "DARWINBOOT: loader v2 installed EL1",
+        "UNIXNU: boot: entry 'synthetic'",
+        "owned=0x28000000",
+        "DARWINBOOT: inputs validated; exiting boot services",
+        "BSD: memchr + strsep value=970",
+        "PE: ENTER",
+        "PE: ISAR1=",
+        "PE: PE_parse_boot_argn t970lab=970",
+        "PE: SecureDTGetProperty window=640MiB",
+        "PE: RAMDisk=16384",
+        "PE: XNU_PEXPERT_PASS"
+      ],
+      "errors": [],
+      "fixture_entered": false,
+      "xnu_booted": false,
+      "boot_cpu_features": {
+        "scope": "qemu_boot_cpu",
+        "fields": {
+          "APA": 0,
+          "API": 5,
+          "GPA": 0,
+          "GPI": 1,
+          "APA3": 0,
+          "GPA3": 0
+        },
+        "address_reported": true,
+        "generic_reported": true
+      },
+      "parser_pass_marker": true,
+      "case": "bsd-970",
+      "build": {
+        "bsd_objects": {
+          "memchr.o": "a6a992d9d673c110d8e6d4604e9dc5fb56227d3aae17b5889c0556f51dd471ca",
+          "strsep.o": "4fe8aced81d81c8ef7658a054cbe6b7ab975777ea142addf07b8698bfc3ce97a"
+        },
+        "guest_arch": "arm64e",
+        "full_kernel": false,
+        "abi_verified": false,
+        "compiler": "clang version 24.0.0git",
+        "linker": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
+        "object_caps": {
+          "memchr.o": 128,
+          "strsep.o": 128,
+          "entry.o": 128,
+          "bootargs.o": 128,
+          "device_tree.o": 128,
+          "bsd.o": 128
+        },
+        "abi_warnings": 0,
+        "image_caps": 128,
+        "image_sha256": "bf07f6328b9f17216cd2551dfad9deb36f016d5291e0d1ea60162b2da151e293",
+        "linked_symbols": [
+          "_PE_parse_boot_argn",
+          "_SecureDTGetProperty",
+          "_kernel_test",
+          "_lab_start",
+          "_memchr",
+          "_strsep"
+        ]
+      },
+      "cpu": "cortex-a710",
+      "stop": "terminal-marker",
+      "memory_mib": 6144,
+      "cpus": 4,
+      "adt_bytes": 312,
+      "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "firmware_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+      "inputs": {
+        "EFI/BOOT/BOOTAA64.EFI": "af70901dc9121e70e6df5da6afff42191d2e0f79a61ee7d59661185a58d4d22e",
+        "EFI/UniXNU/Payloads/DarwinBoot.efi": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "EFI/UniXNU/Payloads/DarwinBootValidation.efi": "b943a7fe08b4148d01a32021000a4d8971fb94ae86dc86180bbd35d81d1ad3d7",
+        "EFI/UniXNU/Payloads/kernel.macho": "bf07f6328b9f17216cd2551dfad9deb36f016d5291e0d1ea60162b2da151e293",
+        "EFI/UniXNU/Payloads/kernel.macho.adt": "7bf6ab1a8610b4cab5edf4d5a4b0802ca99fe078edebd5ab3cbe5407c8debc23",
+        "EFI/UniXNU/Payloads/ramdisk.bin": "fd83d30b769f213fe2af3205cdee0ba6298e3b4da3fcdb567fe90342d38e601b",
+        "EFI/UniXNU/unixnu.toml": "28550e3f5ca4cb6f6085e3c98fadefc14374700f5cdeacccd3de6771822ab188"
+      },
+      "serial_excerpt": [
+        "UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)",
+        "UNIXNU: UniXNU 0.1.0 starting as application, firmware Debian distribution of EDK II rev 0x10000",
+        "UNIXNU: config: loaded \\EFI\\UniXNU\\unixnu.toml",
+        "UNIXNU: config: 1 entries, 1 drivers, 0 dt patches, 0 acpi tables, 0 slices, 0 kits loaded, 0 skipped",
+        "DARWINBOOT: loader v2 installed EL1",
+        "UNIXNU: driver \\EFI\\UniXNU\\Payloads\\DarwinBoot.efi (config): started",
+        "UNIXNU: ui: text console 80x50",
+        "UNIXNU: boot: entry 'synthetic' (T970 lab synthetic ABI check)",
+        "UNIXNU: xnu: handing off 0 staged kext(s) to loader",
+        "DARWINBOOT: ARM64 va=0xFFFFFFF007004000 pa=0x49004000 args=0x49014000 entry=0x49006B08 owned=0x28000000",
+        "DARWINBOOT: video base=0x0 display=0 row=0 width=0 height=0 depth=0",
+        "DARWINBOOT: command line: t970lab=970",
+        "DARWINBOOT: inputs validated; exiting boot services",
+        "entry    pa 0x49006B08",
+        "CurrentEL 1  SCTLR_EL1 0x30D0198D  TCR_EL1 0x280803518",
+        "BSD: memchr + strsep value=970",
+        "PE: ENTER",
+        "PE: ISAR1=0010111110211502 ISAR2=0000000000000000 MMFR0=0000022200101122",
+        "PE: PE_parse_boot_argn t970lab=970",
+        "PE: SecureDTGetProperty window=640MiB",
+        "PE: RAMDisk=16384",
+        "PE: XNU_PEXPERT_PASS"
+      ],
+      "serial_tail_on_failure": ""
+    },
+    {
+      "passed": true,
+      "observed": [
+        "UNIXNU: UniXNU ",
+        "DARWINBOOT: loader v2 installed EL1",
+        "UNIXNU: boot: entry 'synthetic'",
+        "owned=0x28000000",
+        "DARWINBOOT: inputs validated; exiting boot services",
+        "BSD: memchr + strsep value=971",
+        "PE: ENTER",
+        "PE: ISAR1=",
+        "PE: REJECT_ARGUMENT t970lab=971"
+      ],
+      "errors": [],
+      "fixture_entered": false,
+      "xnu_booted": false,
+      "boot_cpu_features": {
+        "scope": "qemu_boot_cpu",
+        "fields": {
+          "APA": 0,
+          "API": 5,
+          "GPA": 0,
+          "GPI": 1,
+          "APA3": 0,
+          "GPA3": 0
+        },
+        "address_reported": true,
+        "generic_reported": true
+      },
+      "parser_pass_marker": false,
+      "case": "bsd-971",
+      "build": {
+        "bsd_objects": {
+          "memchr.o": "a6a992d9d673c110d8e6d4604e9dc5fb56227d3aae17b5889c0556f51dd471ca",
+          "strsep.o": "4fe8aced81d81c8ef7658a054cbe6b7ab975777ea142addf07b8698bfc3ce97a"
+        },
+        "guest_arch": "arm64e",
+        "full_kernel": false,
+        "abi_verified": false,
+        "compiler": "clang version 24.0.0git",
+        "linker": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
+        "object_caps": {
+          "memchr.o": 128,
+          "strsep.o": 128,
+          "entry.o": 128,
+          "bootargs.o": 128,
+          "device_tree.o": 128,
+          "bsd.o": 128
+        },
+        "abi_warnings": 0,
+        "image_caps": 128,
+        "image_sha256": "bf07f6328b9f17216cd2551dfad9deb36f016d5291e0d1ea60162b2da151e293",
+        "linked_symbols": [
+          "_PE_parse_boot_argn",
+          "_SecureDTGetProperty",
+          "_kernel_test",
+          "_lab_start",
+          "_memchr",
+          "_strsep"
+        ]
+      },
+      "cpu": "cortex-a710",
+      "stop": "terminal-marker",
+      "memory_mib": 6144,
+      "cpus": 4,
+      "adt_bytes": 312,
+      "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "firmware_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+      "inputs": {
+        "EFI/BOOT/BOOTAA64.EFI": "af70901dc9121e70e6df5da6afff42191d2e0f79a61ee7d59661185a58d4d22e",
+        "EFI/UniXNU/Payloads/DarwinBoot.efi": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "EFI/UniXNU/Payloads/DarwinBootValidation.efi": "b943a7fe08b4148d01a32021000a4d8971fb94ae86dc86180bbd35d81d1ad3d7",
+        "EFI/UniXNU/Payloads/kernel.macho": "bf07f6328b9f17216cd2551dfad9deb36f016d5291e0d1ea60162b2da151e293",
+        "EFI/UniXNU/Payloads/kernel.macho.adt": "7bf6ab1a8610b4cab5edf4d5a4b0802ca99fe078edebd5ab3cbe5407c8debc23",
+        "EFI/UniXNU/Payloads/ramdisk.bin": "fd83d30b769f213fe2af3205cdee0ba6298e3b4da3fcdb567fe90342d38e601b",
+        "EFI/UniXNU/unixnu.toml": "4ef668e5b5fc6364f5c74411c214dcefee7501f722ae5e8630335f90c13a7d4f"
+      },
+      "serial_excerpt": [
+        "UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)",
+        "UNIXNU: UniXNU 0.1.0 starting as application, firmware Debian distribution of EDK II rev 0x10000",
+        "UNIXNU: config: loaded \\EFI\\UniXNU\\unixnu.toml",
+        "UNIXNU: config: 1 entries, 1 drivers, 0 dt patches, 0 acpi tables, 0 slices, 0 kits loaded, 0 skipped",
+        "DARWINBOOT: loader v2 installed EL1",
+        "UNIXNU: driver \\EFI\\UniXNU\\Payloads\\DarwinBoot.efi (config): started",
+        "UNIXNU: ui: text console 80x50",
+        "UNIXNU: boot: entry 'synthetic' (T970 lab synthetic ABI check)",
+        "UNIXNU: xnu: handing off 0 staged kext(s) to loader",
+        "DARWINBOOT: ARM64 va=0xFFFFFFF007004000 pa=0x49004000 args=0x49014000 entry=0x49006B08 owned=0x28000000",
+        "DARWINBOOT: video base=0x0 display=0 row=0 width=0 height=0 depth=0",
+        "DARWINBOOT: command line: t970lab=971",
+        "DARWINBOOT: inputs validated; exiting boot services",
+        "entry    pa 0x49006B08",
+        "CurrentEL 1  SCTLR_EL1 0x30D0198D  TCR_EL1 0x280803518",
+        "BSD: memchr + strsep value=971",
+        "PE: ENTER",
+        "PE: ISAR1=0010111110211502 ISAR2=0000000000000000 MMFR0=0000022200101122",
+        "PE: REJECT_ARGUMENT t970lab=971"
+      ],
+      "serial_tail_on_failure": ""
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # 0.4 · Linux 构建 XNU 与 ARM64e 组件实验
 
+本文保留标准 Clang 19 基线。使用定制编译器和四个内核目标文件的实验见 [Clang 24 复现指南](clang24.md)。
+
 ## 确认了什么
 
 实验用上游 macOS 27.3 配置选用的 XNU 12377.121.6。实际调用 XNU 自己的 Makefile 完成 installhdrs，再调用 build。标准 Debian Clang 19.1.7 在编译阶段停止。这次工作目录中共留下 15 个有效 ARM64e 内核目标文件，数量会随并行调度和编译顺序改变。
@@ -24,7 +26,7 @@
 ## 工具链与边界
 
 - [输入锁](../tools/xnu/inputs.lock) 固定 12 个源码包和 SHA-256。LLVM 对应 58c46bae，安装过程只使用工作目录。上游 [Linux 构建脚本](https://github.com/UniXNU/UniXNU/blob/259c9acd044f58fecffc9ff9d530de89bfdf34a5/scripts/linux/setup-toolchain.py) 提供 cctools、MIG、IIG 及宿主工具编译函数。实验未调用系统安装入口。
-- [内核脚本](../tools/xnu/kernel.sh) 仅应用两个机器配置补丁和公开的 CoreEntitlements V2 不透明类型声明，补齐上游指定的 TrustCache 头文件，调整 Linux 主机工具路径。Linux SETUP 程序的检查只接受 ELF，不生成 Apple 签名。未套用整个系统移植补丁系列。
+- [内核脚本](../tools/xnu/kernel.sh) 的基线构建仅应用两个机器配置补丁和公开的 CoreEntitlements V2 不透明类型声明，补齐上游指定的 TrustCache 头文件，调整 Linux 主机工具路径。Linux SETUP 程序的检查只接受 ELF，不生成 Apple 签名。未套用整个系统移植补丁系列。
 - 完成临时 SDK、MIG 生成、IIG 生成、libcc_kext.a 与 libfirehose_kernel.a 构建。标准 Clang 的错误涉及 __builtin_xnu_type_summary、__builtin_xnu_type_signature 和 __builtin_xnu_types_compatible。缺失的 CoreEntitlements/V2/API.h 已在复测中解决。
 - [LLVM 补丁](https://github.com/UniXNU/UniXNU/blob/259c9acd044f58fecffc9ff9d530de89bfdf34a5/scripts/linux/llvm-xnu-builtin-type.patch) 修改的四个 C++ 翻译单元均已生成宿主 ELF 对象。基线报告中的 not_installed 表示采集当时尚无可执行的定制 Clang。完整编译器必须通过三项内建函数的实际编译检查，内核链接与启动需分别验证。
 

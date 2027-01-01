@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a read-only guest from two real XNU objects and the lab parser harness."""
+"""Build a read-only guest from two or four XNU objects and the lab harness."""
 
 import argparse
 import json
@@ -24,7 +24,7 @@ def arm64e(path, kind):
     return sub >> 24
 
 
-def bundle(work, folder):
+def bundle(work, folder, custom=False, kernel_objects=False):
     marker = (ROOT / "out/pe-current").read_text().strip()
     if not re.fullmatch(r"pexpert\.[A-Za-z0-9]+", marker):
         raise ValueError("build tools/build-pexpert.sh first")
@@ -44,7 +44,12 @@ def bundle(work, folder):
     if manifest() != json.loads((pe / "manifest.json").read_text()):
         raise ValueError("parser bundle changed")
     source = ROOT / "guest/pexpert"
-    bsd = work / "ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT"
+    cc = work / "local/llvm/bin/clang" if custom else "clang"
+    bsd = (
+        work
+        / ("ios-obj-custom" if custom else "ios-obj")
+        / "DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT"
+    )
     ld = work / "local/CommandLineTools/usr/bin/ld"
     objects = [bsd / "memchr.o", bsd / "strsep.o"]
     info = {
@@ -52,19 +57,28 @@ def bundle(work, folder):
         "guest_arch": "arm64e",
         "full_kernel": False,
         "abi_verified": False,
-        "compiler": subprocess.check_output(
-            ["clang", "--version"], text=True
-        ).splitlines()[0],
+        "compiler": subprocess.check_output([cc, "--version"], text=True).splitlines()[
+            0
+        ],
         "linker": subprocess.check_output(
             [ld, "-v"], stderr=subprocess.STDOUT, text=True
         ).splitlines()[0],
     }
-    arch = ["clang", "-target", "arm64e-apple-ios27.0"]
+    arch = [cc, "-target", "arm64e-apple-ios27.0"]
     entry = folder / "entry.o"
     run(*arch, "-DLAB_BSD", "-c", source / "entry.S", "-o", entry)
     objects.append(entry)
     src = pe / "xnu/pexpert"
-    for file in (src / "gen/bootargs.c", src / "gen/device_tree.c", source / "bsd.c"):
+    if kernel_objects:
+        pexpert = bsd.parents[1] / "pexpert/DEVELOPMENT"
+        parser_objects = [pexpert / "bootargs.o", pexpert / "device_tree.o"]
+        objects.extend(parser_objects)
+        info["pexpert_objects"] = {o.name: sha(o) for o in parser_objects}
+        arch.append("-DLAB_KERNEL_OBJECTS")
+        files = [source / "bsd.c"]
+    else:
+        files = [src / "gen/bootargs.c", src / "gen/device_tree.c", source / "bsd.c"]
+    for file in files:
         obj = folder / (file.stem + ".o")
         run(
             *arch,
@@ -152,14 +166,28 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--work", type=Path, default=ROOT / "out/xnu")
     p.add_argument("--output", type=Path)
+    p.add_argument(
+        "--custom",
+        action="store_true",
+        help="use the patched compiler and the matching XNU object tree",
+    )
+    p.add_argument(
+        "--kernel-objects",
+        action="store_true",
+        help="use all four XNU Makefile objects from the custom build",
+    )
     args = p.parse_args()
+    if args.kernel_objects:
+        args.custom = True
     work = args.work.resolve()
-    output = args.output or work / "bsd"
+    output = args.output or work / ("bsd-custom" if args.custom else "bsd")
+    if args.kernel_objects and args.output is None:
+        output = work / "kernel-objects"
     if output.exists():
         p.error("use a fresh output directory")
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         folder = Path(tmp) / "bundle"
         folder.mkdir()
-        bundle(work, folder)
+        bundle(work, folder, args.custom, args.kernel_objects)
         folder.rename(output)
     print("Created", output)
