@@ -151,11 +151,11 @@ Exit code: 0
 Result: no whitespace errors, no output
 
 ----------------------------------------------------------------------
-Scope and commit exclusion checks (expected on the new branch commit)
+Scope and commit exclusion checks (executed on the new branch commit)
 Command: git diff --name-only 95790b12c75b636c093bbf3dd78de8401f680500 HEAD
 Host: MACHOST (macOS arm64)
 Exit code: 0
-Result (12 files changed in this round, all inside the 13 allowed path entries):
+Result (15 files total since baseline, all inside the 13 allowed path entries):
   README.md
   docs/trustcache-0.28.md
   image4_boot.py
@@ -166,10 +166,22 @@ Result (12 files changed in this round, all inside the 13 allowed path entries):
   reports/trustcache-0.28/check-build.json
   reports/trustcache-0.28/status.json
   tests/test_trustcache.py
+  tools/xnu/trustcache-reserve.patch
+  tools/xnu/trustcache-shift.patch
+  tools/xnu/trustcache_abi.c
   trustcache_boot.py
   trustcache_layout.py
-Unchanged allowed files from earlier rounds: tools/xnu/trustcache_abi.c,
-tools/xnu/trustcache-shift.patch, tools/xnu/trustcache-reserve.patch.
+Of these 15, the three tools/xnu files are unchanged from the earlier round;
+the 12 files modified in this round are listed in the comparison below.
+
+Command: git diff --name-only d22e87c7546bed35300ce2c1748301d2bf58c72c HEAD
+Host: MACHOST (macOS arm64)
+Exit code: 0
+Result (12 files changed in this round, all inside the allowed paths):
+  README.md, docs/trustcache-0.28.md, image4_boot.py, image4_collection.py,
+  linked_boot.py, reports/tests-0.28.txt, reports/trustcache-0.28/check-boot.json,
+  reports/trustcache-0.28/check-build.json, reports/trustcache-0.28/status.json,
+  tests/test_trustcache.py, trustcache_boot.py, trustcache_layout.py
 
 Command: git check-ignore results/tc28/B0
 Exit code: 0
