@@ -104,6 +104,7 @@ def bundle(work, folder):
             "-e",
             "_lab_start",
             "-static",
+            "-S",
             "-kernel",
             "-seg1addr",
             "0xfffffff007004000",

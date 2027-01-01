@@ -37,6 +37,6 @@ test_source_lock (test_xnu.KernelObjects.test_source_lock) ... ok
 test_wrong_parser (test_xnu.KernelObjects.test_wrong_parser) ... ok
 
 ----------------------------------------------------------------------
-Ran 37 tests in 92.974s
+Ran 37 tests in 83.881s
 
 OK

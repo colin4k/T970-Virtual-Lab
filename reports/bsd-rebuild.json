@@ -1,0 +1,32 @@
+{
+  "same_host": true,
+  "fresh_kernel_workdir": true,
+  "shared_efi_base": true,
+  "byte_identical_guest": true,
+  "runs": [
+    {
+      "image_sha256": "6b6324158a552b0829b131be0851922aa0e63f53c22df8b25a2ac4674c641c48",
+      "bsd_object_sha256": {
+        "memchr.o": "39e9d83b0fa1e7c663ec68bceef7b13cec8cf14c9492a8f55270443d25f56307",
+        "strsep.o": "56f1e82194b49f31d36800bfdc3d2a913cbd0608e1b2915c8d06647f0ea41af5"
+      },
+      "cases": [
+        "bsd-970",
+        "bsd-971"
+      ],
+      "abi_warnings": 6
+    },
+    {
+      "image_sha256": "6b6324158a552b0829b131be0851922aa0e63f53c22df8b25a2ac4674c641c48",
+      "bsd_object_sha256": {
+        "memchr.o": "1490a2e493300c869cde5d448c6ef02616703cfd25d5992d8afbff17413067b8",
+        "strsep.o": "c2a38672278a32cb818192c744b9f77d5ef1d4c15e11dccac53dca0089d34cd8"
+      },
+      "cases": [
+        "bsd-970",
+        "bsd-971"
+      ],
+      "abi_warnings": 6
+    }
+  ]
+}

@@ -15,6 +15,12 @@
 
 **不能据此判断完整 ARM64e ABI 兼容。** 六个输入文件的 Mach-O CPU subtype 均为 2，caps 均为 0。ld64 对六个文件均发出 incompatible arm64e ABI 警告。实验保留这些元数据与警告计数。只执行了独立测试路径，没有验证其他 CPU、完整内核、Apple 驱动或用户空间。BCM2837 是 UniXNU 选用的构建配置名。QEMU virt 未模拟 SM8250 的 UFS、GPU 或三星安全启动。
 
+## 同一主机的独立重建
+
+用两个不同的工作目录、相同的源码归档和基础 EFI 目录进行重建。第二次从空目录重新编译宿主工具、SDK 和 XNU 对象。并行构建停止前留下了 14 个 ARM64e 文件，包含同样的两个 BSD 对象。
+
+原始对象含调试信息，路径不同会改变哈希。ld64 加入 -S 后省略调试符号，保留用于核对的函数名。两次生成的 kernel.macho 逐字节一致，且各自的 970 与 971 测试都通过。对照 [独立重建记录](../reports/bsd-rebuild.json) 可见输入对象、输出镜像和 ABI 警告。该结果仅限同一主机、相同工具版本和共享 EFI 基础的实验。
+
 ## 工具链与边界
 
 - [输入锁](../tools/xnu/inputs.lock) 固定 12 个源码包和 SHA-256。LLVM 对应 58c46bae，安装过程只使用工作目录。上游 [Linux 构建脚本](https://github.com/UniXNU/UniXNU/blob/259c9acd044f58fecffc9ff9d530de89bfdf34a5/scripts/linux/setup-toolchain.py) 提供 cctools、MIG、IIG 及宿主工具编译函数。实验未调用系统安装入口。
