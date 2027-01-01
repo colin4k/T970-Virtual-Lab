@@ -24,6 +24,18 @@ _lab_failed:
 // XNU has returned from rtclock_early_init. Preserve the caller stack.
 .globl _kernel_debug_string_early
 _kernel_debug_string_early:
+#ifdef LAB_STARTUP
+    adrp x9, _lab_registered@PAGE
+    ldr w10, [x9, _lab_registered@PAGEOFF]
+    cbnz w10, 1f
+    mov w10, #1
+    str w10, [x9, _lab_registered@PAGEOFF]
+    b _lab_register
+1:  ret
+.zerofill __DATA,__bss,_lab_registered,4,2
+.globl _machine_timeout_init
+_machine_timeout_init:
+#endif
     bl _lab_measure
 #else
 // Boundary after machine_set_current_thread and cpu_bootstrap.
@@ -93,7 +105,9 @@ _lab_park:
 .zerofill __DATA,__bss,_gVirtBase,8,3
 .zerofill __DATA,__bss,_SleepToken,64,3
 .zerofill __DATA,__bss,_vm_kernel_slide,8,3
+#ifndef LAB_STARTUP
 .zerofill __DATA,__bss,_startup_phase,8,3
+#endif
 .globl _bootstrap_pagetables, _cpu_ttep, _gVirtBase, _SleepToken, _vm_kernel_slide, _startup_phase
 
 

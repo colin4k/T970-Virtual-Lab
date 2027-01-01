@@ -22,7 +22,7 @@ SUBSYSTEM = {
 RECORD = struct.Struct("<IIQQ")
 
 
-def records(image):
+def section(image):
     if len(image) < 32 or struct.unpack_from("<3I", image) != (
         0xFEEDFACF,
         0x100000C,
@@ -47,7 +47,9 @@ def records(image):
             ):
                 raise ValueError("bad segment")
             for p in range(pos + 72, pos + length, 80):
-                name, seg, _, count, start = struct.unpack_from("<16s16sQQI", image, p)
+                name, seg, addr, count, start = struct.unpack_from(
+                    "<16s16sQQI", image, p
+                )
                 if name != b"__init_entry_set":
                     continue
                 if (
@@ -59,16 +61,15 @@ def records(image):
                     or start + count > len(image)
                 ):
                     raise ValueError("invalid startup table")
-                result = [
-                    (sub, rank)
-                    for sub, rank, _, _ in RECORD.iter_unpack(
-                        image[start : start + count]
-                    )
-                ]
+                result = (addr, image[start : start + count])
         pos += length
     if pos != size + 32:
         raise ValueError("bad load command size")
-    return result or []
+    return result or (0, b"")
+
+
+def records(image):
+    return [(sub, rank) for sub, rank, _, _ in RECORD.iter_unpack(section(image)[1])]
 
 
 def callbacks(text, count):

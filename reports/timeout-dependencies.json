@@ -1,0 +1,39 @@
+{
+  "init_sysent": {
+    "in_kernel_build": true,
+    "c_sha256": "1196093934e6f7840cd4926b0dac29d73e94316112e8332f955eb0c6ca713457",
+    "o_sha256": "65e059a931185ec415872d79fe933f8251e75fb9d0959c0fb3a53349d1b33311"
+  },
+  "next_stage_static_only": {
+    "machine.o": {
+      "sha256": "e0a89b45a40b148ff6526ae57f7bf4f82bef37d88839255b53b0d62500e2e9f6",
+      "branch26_relocations": {
+        "_machine_timeout_init": {
+          "_machine_timeout_init_with_suffix": 1
+        },
+        "_machine_timeout_init_with_suffix": {
+          "_PE_parse_boot_argn": 3,
+          "_SecureDTGetProperty": 6,
+          "_SecureDTLookupEntry": 2,
+          "___stack_chk_fail": 1,
+          "_bzero": 4,
+          "_nanoseconds_to_absolutetime": 1,
+          "_panic": 6,
+          "_strlcat": 8,
+          "_strlcpy": 4,
+          "_strlen": 7
+        }
+      }
+    },
+    "machine_routines.o": {
+      "sha256": "b3dac8ed26ab59deefc01adc221fd8e25022de667f8dac3e1239c39bb41763e2",
+      "branch26_relocations": {
+        "_ml_init_lock_timeout": {
+          "_PE_parse_boot_argn": 4,
+          "_absolutetime_to_nanoseconds": 1,
+          "_nanoseconds_to_absolutetime": 4
+        }
+      }
+    }
+  }
+}

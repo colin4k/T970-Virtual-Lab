@@ -49,6 +49,7 @@ STAGES = (
     "runtime",
     "tablet",
     "bootcpu",
+    "startup",
 )
 
 

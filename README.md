@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.13 · XNU 启动表排序与参数覆盖
+
+在实验注册代码配合下，XNU 进入 kernel_startup_bootstrap，对 51 条记录排序并完成 17 条 TUNABLES 记录。在同一镜像的四次 QEMU 冷启动中，启动参数按预期覆盖了设备树中的值。当前停在第一条超时初始化记录，尚未从 kernel_startup_bootstrap 返回。没有启动完整 XNU 或 macOS。
+
+[实验与 Linux 复现](docs/startup-0.13.md) · [初次异常](reports/startup-control.json) · [四组实测](reports/startup.json) · [内核续编](reports/build-kernel-0.13.json) · [回归测试](reports/tests-0.13.txt)
+
 ## v0.12 · XNU 早期时钟初始化已返回
 
 同一个 ARM64e 实验镜像在 QEMU 的 19.2、24、62.5 MHz 三组时基下完成了 24 组双向换算。下一步需要接入启动表中的 8 个回调函数。当前尚未启动调度器、完整 XNU 或 macOS，不能据此判断刷机包能否在真机上启动。

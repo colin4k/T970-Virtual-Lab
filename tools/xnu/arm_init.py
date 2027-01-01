@@ -155,7 +155,9 @@ def build(
     wfe=False,
     bootcpu=None,
     clock=False,
+    startup=False,
 ):
+    clock = clock or startup
     if clock:
         bootcpu = "tablet"
     wfe = wfe or bool(bootcpu)
@@ -225,6 +227,21 @@ def build(
             check=True,
         )
         objects.extend([entry / "rtclock.o", support])
+    if startup:
+        routines = Path("osfmk/arm64/machine_routines.c")
+        registration = (SOURCE.parent / "startup/register.inc").read_bytes()
+        if (work / "xnu-startup" / routines).read_bytes() != (
+            work / "xnu-bootcpu" / routines
+        ).read_bytes() + registration:
+            raise ValueError("unexpected startup fixture source")
+        root = work / "ios-obj-startup" / TARGET
+        objects = [
+            root / "osfmk/DEVELOPMENT/machine_routines.o"
+            if o.name == "machine_routines.o"
+            else o
+            for o in objects
+        ]
+        objects.extend([entry / "startup.o", root / "bsd/DEVELOPMENT/qsort.o"])
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -247,6 +264,8 @@ def build(
         listing = SOURCE.parent / "bootcpu/unused.list"
     if clock:
         listing = SOURCE.parent / "clock/unused.list"
+    if startup:
+        listing = SOURCE.parent / "startup/unused.list"
     unused = listing.read_text().splitlines()
     if (
         not unused
@@ -268,6 +287,7 @@ def build(
             folder,
             *(["-DLAB_WFE"] if wfe else []),
             *(["-DLAB_BOOTCPU"] if bootcpu else []),
+            *(["-DLAB_STARTUP"] if startup else []),
             *(["-DLAB_CLOCK"] if clock else []),
             *(["-DLAB_PLATFORM"] if platform else []),
             *(["-DLAB_TRAP_CONTROL"] if control else []),
@@ -396,6 +416,23 @@ def build(
                 "_nanoseconds_to_absolutetime": "rtclock.o",
             }
         )
+    if startup:
+        required.update(
+            {
+                k: "startup.o"
+                for k in (
+                    "_kernel_startup_bootstrap",
+                    "_kernel_startup_initialize_upto",
+                    "_kernel_startup_tunable_init",
+                    "_kernel_startup_tunable_dt_init",
+                    "_startup_phase",
+                    "_serverperfmode",
+                )
+            }
+        )
+        required["_qsort"] = "qsort.o"
+        required["_lab_register"] = "machine_routines.o"
+        required["_machine_timeout_init"] = "observe.o"
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
@@ -419,7 +456,7 @@ def build(
     if bootcpu:
         info["mode"] = "bootcpu-" + bootcpu
     if clock:
-        info["mode"] = "clock"
+        info["mode"] = "startup" if startup else "clock"
     for key, value in (("build-info", info), ("manifest", manifest())):
         (folder / (key + ".json")).write_text(json.dumps(value, indent=2) + "\n")
 
@@ -432,6 +469,7 @@ if __name__ == "__main__":
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
     modes.add_argument("--bootcpu", choices=["reference", "tablet"])
+    modes.add_argument("--startup", action="store_true")
     modes.add_argument("--clock", action="store_true")
     modes.add_argument("--wfe", action="store_true")
     p.add_argument("--lib-stage", choices=("kernel", "runtime"), default="kernel")
@@ -448,6 +486,8 @@ if __name__ == "__main__":
         output = work / ("bootcpu-" + args.bootcpu)
     if args.clock and not args.output:
         output = work / "clock"
+    if args.startup and not args.output:
+        output = work / "startup"
     if output.exists():
         p.error("use a fresh output directory")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -463,6 +503,7 @@ if __name__ == "__main__":
             args.wfe,
             args.bootcpu,
             args.clock,
+            args.startup,
         )
         folder.rename(output)
     print("Created", output)

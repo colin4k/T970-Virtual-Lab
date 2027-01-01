@@ -15,6 +15,7 @@ from pathlib import Path
 import bootcpu_check as cpu
 import clock_check as clock
 import platform_check as platform
+import startup_check as startup
 import wfe_check as wfe
 from boards import validate_payload, vm_command, vm_tools
 from handoff import APP, ENTRY, EXIT, FAILED, hashes
@@ -110,7 +111,21 @@ def memory(channel, regions):
         values = []
         for address, size in regions:
             require(
-                size in (8, 16, 24, 56, 160, 176, 200, 240, 256, 1024, SIZE)
+                size
+                in (
+                    8,
+                    16,
+                    24,
+                    56,
+                    160,
+                    176,
+                    200,
+                    240,
+                    256,
+                    1024,
+                    SIZE,
+                    startup.TABLE_SIZE,
+                )
                 and PA <= address <= PA + WINDOW - size
                 and address % 8 == 0,
                 "outside test window",
@@ -145,10 +160,12 @@ def verify_copy(source, copy, pointer, dest, command):
     }
 
 
-def verify(boot, calls, first, sy, case, segments, read):
+def verify(boot, calls, first, sy, case, segments, read, table=None):
     trap = case == "arm-trap"
     command = "t970lab=" + ("971" if case == "arm-971" else "970")
-    if case in cpu.CASES:
+    if case in startup.CASES:
+        command = startup.command(case)
+    elif case in cpu.CASES:
         command = cpu.command(case)
     elif case in wfe.CASES:
         command = wfe.command(case)
@@ -168,7 +185,8 @@ def verify(boot, calls, first, sy, case, segments, read):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    timed = case in clock.CASES
+    dispatch = case in startup.CASES
+    timed = dispatch or case in clock.CASES
     threads = timed or case in cpu.CASES
     stream = threads or case in wfe.CASES
     pe_case = stream or case in platform.CASES
@@ -179,7 +197,7 @@ def verify(boot, calls, first, sy, case, segments, read):
     if threads:
         extra.extend(cpu.TRACE)
     if timed:
-        extra.extend(clock.TRACE)
+        extra.extend(startup.trace(case) if dispatch else clock.TRACE)
     expected = [
         *COLD,
         *EARLY,
@@ -250,6 +268,7 @@ def verify(boot, calls, first, sy, case, segments, read):
         + (platform.regions(sy) if pe_case else [])
         + (cpu.regions(profile_cpu, sy) if threads else [])
         + (clock.regions(sy) if timed else [])
+        + (startup.regions(sy, table) if dispatch else [])
         + ([(sy["_arm64_eventi"] - VA + PA, 8)] if stream else [])
     )
     data = verify_copy(src, copy, pointer, dest, command)
@@ -275,7 +294,15 @@ def verify(boot, calls, first, sy, case, segments, read):
             cpu.inspect(profile_cpu, sy, first, blocks[4 : 4 + len(cpu.WINDOWS)])
         )
     if timed:
-        result.update(clock.inspect(case, first, blocks[4 + len(cpu.WINDOWS) :]))
+        pos = 4 + len(cpu.WINDOWS)
+        result.update(
+            clock.inspect(
+                "clock-19m2" if dispatch else case, first, blocks[pos : pos + 2]
+            )
+        )
+        if dispatch:
+            result.update(startup.inspect(case, sy, first, blocks[pos + 2 :], table))
+            result["clock"]["startup_executed"] = True
     return {
         "case": case,
         "passed": True,
@@ -298,7 +325,9 @@ def verify(boot, calls, first, sy, case, segments, read):
     }
 
 
-def image_map(image, pe_case=False, stream=False, threads=False, timed=False):
+def image_map(
+    image, pe_case=False, stream=False, threads=False, timed=False, dispatch=False
+):
     checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
     data = (*DATA, *platform.DATA) if pe_case else DATA
     if stream:
@@ -310,6 +339,9 @@ def image_map(image, pe_case=False, stream=False, threads=False, timed=False):
     if timed:
         checks += clock.CHECKS
         data += clock.DATA
+    if dispatch:
+        checks += startup.CHECKS
+        data += startup.DATA
     binary = image.read_bytes()
     require(
         struct.unpack_from("<4I", binary) == (0xFEEDFACF, 0x100000C, 0x80000002, 2),
@@ -330,7 +362,9 @@ def image_map(image, pe_case=False, stream=False, threads=False, timed=False):
             HERE
             / "guest"
             / (
-                "clock"
+                "startup"
+                if dispatch
+                else "clock"
                 if timed
                 else "bootcpu"
                 if threads
@@ -367,7 +401,8 @@ def image_map(image, pe_case=False, stream=False, threads=False, timed=False):
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    timed = case in clock.CASES
+    dispatch = case in startup.CASES
+    timed = dispatch or case in clock.CASES
     threads = timed or case in cpu.CASES
     stream = threads or case in wfe.CASES
     pe_case = stream or case in platform.CASES
@@ -375,7 +410,9 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
     root = base or HERE / "out/xnu"
     trap = case == "arm-trap"
     mode = (
-        "clock"
+        "startup"
+        if dispatch
+        else "clock"
         if timed
         else cpu.folder(case)
         if threads
@@ -406,7 +443,10 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             manifest == hashes(esp) and info["image_sha256"] == manifest[image],
             "fixture changed",
         )
-        sy, watch, segments = image_map(esp / image, pe_case, stream, threads, timed)
+        sy, watch, segments = image_map(
+            esp / image, pe_case, stream, threads, timed, dispatch
+        )
+        table = startup.layout(esp / image) if dispatch else None
         if pe_case:
             require(
                 info["providers"]["_PE_init_platform"] == "pe_init.o",
@@ -436,7 +476,11 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
                         info["providers"][k] == "rtclock.o",
                         "missing native clock routines",
                     )
-                tree = clock.tree(tree, clock.RATES[case])
+                tree = (
+                    startup.tree(tree, case)
+                    if dispatch
+                    else clock.tree(tree, clock.RATES[case])
+                )
             (esp / (image + ".adt")).write_bytes(tree)
             validate_payload(esp, "qemu", config)
         cfg = esp / "EFI/UniXNU/unixnu.toml"
@@ -445,7 +489,12 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
         if stream:
             cfg.write_text(
                 cfg.read_text().replace(
-                    "t970lab=970", cpu.command(case) if threads else wfe.command(case)
+                    "t970lab=970",
+                    startup.command(case)
+                    if dispatch
+                    else cpu.command(case)
+                    if threads
+                    else wfe.command(case),
                 )
             )
         inputs = hashes(esp)
@@ -476,6 +525,7 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
                 case,
                 segments,
                 lambda spans: memory(channel, spans),
+                table,
             )
 
         result = observe(cmd, watch, seconds, inspect_stop=check)

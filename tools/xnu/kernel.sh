@@ -4,7 +4,7 @@ set -euo pipefail
 base=$PWD
 export GIT_CEILING_DIRECTORIES="$base"
 suffix=${LAB_SUFFIX:-}
-action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state, entry, kernel, network, runtime, bootcpu or tablet}
+action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state, entry, kernel, network, runtime, bootcpu, startup or tablet}
 sdk="$base/sdk"
 clt="$base/local/CommandLineTools/usr"
 xc="$base/local/XcodeDefault.xctoolchain/usr"
@@ -44,7 +44,7 @@ if [[ $action == prepare ]]; then
   exit 0
 fi
 case "$action" in
-  headers|libs|build|machine|combined|components|thread-state|entry|kernel|network|runtime|bootcpu|tablet) ;;
+  headers|libs|build|machine|combined|components|thread-state|entry|kernel|network|runtime|bootcpu|startup|tablet) ;;
   *) exit 2 ;;
 esac
 export XNU_TOOLCHAIN_BIN="$clt/bin $xc/bin"
@@ -73,7 +73,7 @@ if [[ $suffix == "-custom" ]]; then
     LD_KERNEL_LIBS="$sdk/usr/local/lib/kernel/libcc_kext.a")
 fi
 # Only the context switch assembler needs the architectural DIT register.
-if [[ $action == entry || $action == bootcpu || $action == kernel ]]; then
+if [[ $action == entry || $action == bootcpu || $action == startup || $action == kernel ]]; then
   common+=("cswitch.o_SFLAGS_ADD=-march=armv8.3-a+dit")
 fi
 source_dir=xnu
@@ -94,7 +94,7 @@ if [[ $action != build ]]; then
       grep -qxF 'do_build_all:: do_all' "$conf"
       sed -i "s/^do_build_all:: do_all$/do_build_all:: $2/" "$conf"
     }
-    if [[ $action == components || $action == thread-state || $action == entry || $action == network || $action == runtime || $action == tablet || $action == bootcpu ]]; then
+    if [[ $action == components || $action == thread-state || $action == entry || $action == network || $action == runtime || $action == tablet || $action == bootcpu || $action == startup ]]; then
       # Stop at the requested objects. No kernel or global compilation database.
       sed -i '/^do_build_all:: do_build_kernel$/d; /^do_build_all:: do_build_compile_commands_json$/d' "$tmp/makedefs/MakeInc.kernel"
     fi
@@ -104,19 +104,26 @@ if [[ $action != build ]]; then
     elif [[ $action == network ]]; then
       sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = bsd/' "$tmp/Makefile"
       targets bsd 'necp_client.o kern_exec.o'
-    elif [[ $action == thread-state || $action == entry || $action == bootcpu || $action == kernel ]]; then
+    elif [[ $action == thread-state || $action == entry || $action == bootcpu || $action == startup || $action == kernel ]]; then
       # Board capability declarations only. No key setup code or guest execution.
       (cd "$tmp" && git apply -C2 --include=pexpert/pexpert/arm64/BCM2837.h \
         "$base/core/patches/xnu-12377/native-pac-keys.patch")
       grep -q '^#define HAS_NATIVE_PAC ' "$tmp/pexpert/pexpert/arm64/BCM2837.h"
-      if [[ $action == entry || $action == bootcpu || $action == kernel ]]; then
+      if [[ $action == entry || $action == bootcpu || $action == startup || $action == kernel ]]; then
         for patch in public-pmap-sart public-pmap-without-monitor; do
           (cd "$tmp" && git apply "$base/core/patches/xnu-12377/$patch.patch")
         done
-        if [[ $action == bootcpu ]]; then
+        if [[ $action == bootcpu || $action == startup ]]; then
           python3 "$(dirname "$0")/topology.py" "$tmp/osfmk/arm64" bootcpu
-          sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
-          targets osfmk 'machine_routines.o thread.o timer.o compact_id.o'
+          if [[ $action == startup ]]; then
+            cat "$(dirname "$0")/../../guest/startup/register.inc" >>"$tmp/osfmk/arm64/machine_routines.c"
+            sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk bsd/' "$tmp/Makefile"
+            targets osfmk 'machine_routines.o'
+            targets bsd 'qsort.o'
+          else
+            sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
+            targets osfmk 'machine_routines.o thread.o timer.o compact_id.o'
+          fi
         else
           # Keep the full build in its own tree. Prioritize the same 52 units.
           if [[ $action == entry ]]; then

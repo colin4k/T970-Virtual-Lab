@@ -1,0 +1,29 @@
+{
+  "control": "initial guest before lab registration",
+  "image_sha256": "9aff5914a51a94f1b95686e51e6b67716b2f86e18fcbfb42dfcec166b2c5856d",
+  "sorted_input_records": 51,
+  "record_size": 24,
+  "null_callback_fields_on_disk": 51,
+  "trace_from_rtclock": [
+    "_rtclock_early_init",
+    "_PE_register_timebase_callback",
+    "_timebase_callback",
+    "_kern_feature_override",
+    "_PE_parse_boot_argn",
+    "_kernel_debug_string_early",
+    "_kernel_startup_bootstrap",
+    "_qsort",
+    "_qsort",
+    "_qsort",
+    "_kernel_startup_initialize_upto",
+    "_kernel_debug_string_early",
+    "_lab_fault",
+    "_lab_failed"
+  ],
+  "fault": {
+    "esr_el1": "0x72000000",
+    "far_el1": "0x0",
+    "elr_el1": "0xfffffff00701a674"
+  },
+  "startup_returned": false
+}
