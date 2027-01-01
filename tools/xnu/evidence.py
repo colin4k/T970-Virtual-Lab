@@ -155,6 +155,33 @@ def inspect(work, log, baseline, machine=False, stage=None, exit_code=None):
         extra["runtime_objects"] = {
             path: obj["sha256"] for path, obj in inventory.items()
         }
+    if stage == "kernel":
+        from macos_target import EXPECTED, PATCH
+
+        current = {name: sha(sources / name) for name in EXPECTED}
+        generated = (
+            xnu / "bsd/bsd.syscalls.master",
+            xnu / "bsd/sys/bsd.syscalls.master",
+            xnu.parent / "EXPORT_HDRS/bsd/sys/sysproto.h",
+        )
+        extra["macos_target"] = {
+            "expected_patch_sha256": PATCH,
+            "generated_bytes": {
+                str(p.relative_to(xnu.parent)): p.stat().st_size
+                if p.is_file()
+                else None
+                for p in generated
+            },
+            "syscall_generation_failed": "syscalls.master: Permission denied" in text,
+            "sources": current,
+            "matches_adapted_sources": current == EXPECTED,
+            "objects": {
+                name: obj
+                for name, obj in inventory.items()
+                if Path(name).name
+                in ("vm_compressor.o", "vm_compressor_backing_store.o", "kern_mman.o")
+            },
+        }
     if stage in ("kernel", "network"):
         extra["header_adapter"] = {
             "patch_sha256": sha(

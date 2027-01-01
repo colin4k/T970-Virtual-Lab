@@ -1,0 +1,182 @@
+{
+  "entry_objects": {
+    "pexpert/DEVELOPMENT/bootargs.o": "f232ac8b8b19743004733116d96984d7144c32c8c26f29caa3084016f475af54",
+    "pexpert/DEVELOPMENT/device_tree.o": "83134ac3e463de48b7508c06b4b294d1a9619ca98b458146499422794e8ab135",
+    "pexpert/DEVELOPMENT/pe_init.o": "ced05ab7f8858dd7e412f4c44be97c4d10cbba5189553b097467e29fd1af32a7",
+    "pexpert/DEVELOPMENT/pe_gen.o": "c82446284a20b78bfa364bb17f5779086d02608dc0b0c5d8bc7cc7d59e997ec7",
+    "pexpert/DEVELOPMENT/kcformat.o": "b51dc887592ec75d8c8361e76f1b44e3757cad7f5b32d9885a8e02ab977fdf53",
+    "pexpert/DEVELOPMENT/pe_bootargs.o": "729019b526995fb727010fa1d3b3fc6753fa0ad874792ffbe5dddc76216df1d6",
+    "pexpert/DEVELOPMENT/pe_consistent_debug.o": "3cdcca8f3bb5f15858d435820987a1d5ff7790bb7b87879d8d76410bc9732936",
+    "pexpert/DEVELOPMENT/pe_fiq.o": "2b57a746687cc2fd346c519de04d648377349b99a464c662d65a50e16cc34a30",
+    "pexpert/DEVELOPMENT/pe_identify_machine.o": "32b4a87af16f543483b56fafb430e3d07796a0b055b3e93174b99e345d1b51de",
+    "pexpert/DEVELOPMENT/pe_kprintf.o": "ff09b3057c93bf4c38aaadabcf86840a90febc58821b8191db36c66947f69337",
+    "pexpert/DEVELOPMENT/pe_serial.o": "c87e4a49cfb3d95eb34b130b9115023ad07713e3d9a02c10814acce80fc52df3",
+    "pexpert/DEVELOPMENT/hwtrace.o": "c307a93a13207e4807a4c496a77a3e5176e11b572831ab86a447e882833d5502",
+    "pexpert/DEVELOPMENT/apt_msg.o": "c9acae8c3c49ec52718017412e006f52ed2e36b6c7b546ea03e428deba09c852",
+    "osfmk/DEVELOPMENT/status.o": "9b153d13ddac2f1a76f0d2a4d0ee8a46fd3ef78ea3cb30d2d4d54c28d86ebe9e",
+    "osfmk/DEVELOPMENT/pmap.o": "87fd71a4267dd6e3508c4fe76a4d26c36ec798c728e01ef56fd503248d4d792d",
+    "osfmk/DEVELOPMENT/arm_init.o": "770d82d06695a814bf2a3fc9fe562433d5abe81aae1acbe4db8150e6249fdbfd",
+    "osfmk/DEVELOPMENT/arm_vm_init.o": "ebb0fad72a4ee37f47b76957ee3ed414796f532c13f8da1cb43cfe119b00988a",
+    "osfmk/DEVELOPMENT/machine_routines_common.o": "4ccefc8cc28de5de08e5313383a73506a6306fa701be6002ef48f798059d6fbc",
+    "osfmk/DEVELOPMENT/machine_routines.o": "befb45934ad926cab126b715b0037913112a8bed0b05e0695d6e3c8eab0591dc",
+    "osfmk/DEVELOPMENT/sleh.o": "6a561297f64e150f08f0a2cd677db95fecdc37981bde96fe693e430b56b7c9d2",
+    "osfmk/DEVELOPMENT/start.o": "ecf0bd7a464179056f6b8d32ee2b7b0764ef25be3af97198e1ba1516ea3f0ebb",
+    "osfmk/DEVELOPMENT/machine_routines_asm.o": "bd0791011963929f27a87b6063e1854e22c1a5ca28005ffe91b23f5906cefe79",
+    "osfmk/DEVELOPMENT/locore.o": "99e2c615b05d0d48a9d854b58a15dbb681ce69e136f7c927f65abe10af447d44",
+    "osfmk/DEVELOPMENT/cswitch.o": "b56a8473264d2ea6411626afd844192dc027838a87021beaa469019a2edffc76",
+    "osfmk/DEVELOPMENT/data.o": "7b1b58c2c0ca3ca6ab10e7cd36b7ff9d4f7007979909d3d36c60a3431e389e84",
+    "osfmk/DEVELOPMENT/cpu.o": "260eed86516439e7ccf917426e09cb4c7fcd962cd48c98bacbb2680941f4c5e2",
+    "osfmk/DEVELOPMENT/cpu_common.o": "a4d20c6b133269437c97ade09f0a3309245e4323d94716a60304d3c1b1017597",
+    "osfmk/DEVELOPMENT/cpuid.o": "7db76539535c9e577d6f6cae9837596c86278bffad121ac08ebb6699e9639dc0",
+    "osfmk/DEVELOPMENT/pmap_data.o": "da1cb882ff24429671fe56170fa21684185460d03a0e3d636d846c1024ccfa21",
+    "osfmk/DEVELOPMENT/pmap_misc.o": "34901980cdaad0961e6ca9c6156d1620b502e7fa13ed9ebe1c090bb1fc2f2cff",
+    "osfmk/DEVELOPMENT/pmap_iommu.o": "35a5a8636a20c9ede4805834241c49b9f1172dc988dd00b6f7774b1c84f7d63b",
+    "osfmk/DEVELOPMENT/machine_routines_apple.o": "f566dd64956ff6ad7d4bf83eef62f5cfe5449405ec7bee3277218c3f884b670e",
+    "osfmk/DEVELOPMENT/arm_timer.o": "6a97895beab8e312d602bdd12a7a1f518fe78ba362b165e808c9bfd24083d526",
+    "osfmk/DEVELOPMENT/rtclock.o": "793078b3e0cd02d4588ef87dfde2bc8dfdc7b362e1af04311a8df9be5ad99143",
+    "osfmk/DEVELOPMENT/startup.o": "6f7f2a8f1117fe6ff40d4c2a727186a1df04644142322e75dc2ff4eed753feed",
+    "osfmk/DEVELOPMENT/pcb.o": "4125470c4343f3e5612151e82d1fc7dd21647552a5b633bd40f182292aa2e4d4",
+    "osfmk/DEVELOPMENT/lowmem_vectors.o": "2222a4d79b27cc5dd672429cde0bea8c719b52684097c6fe5d3bfa850faabe2b",
+    "osfmk/DEVELOPMENT/bcopy.o": "7354b06ec86da7873ff9c13bdd8a82f5ecb4d2a3b65681c87cafe5a0d5b85857",
+    "osfmk/DEVELOPMENT/bzero.o": "7af6c670fee15406d7da279a48f0062e78387c2acb5df0ab8aebee620f8d3cf1",
+    "osfmk/DEVELOPMENT/caches.o": "a9d360c496a64e4dbaa7fb68d618212d0af17a78a085e77568fb4a0e74d7aa6e",
+    "osfmk/DEVELOPMENT/caches_asm.o": "94f30250ba1b2767209b6b6d85b162707ebbd4be0805f3c88f1e496896a30e71",
+    "osfmk/DEVELOPMENT/strnlen.o": "e64a8f6677d32c5ee561138e9a9600e6b3010b6e0ae064c10299b9d226c5a047",
+    "osfmk/DEVELOPMENT/strncmp.o": "60c399fe7b8357d0112b3b2d24f2f696e39ab489d5e68be74154b062c2edc0a8",
+    "osfmk/DEVELOPMENT/static_if.o": "a9beaef4506b291a5b3a0b4c8c593db5a9385179cba4454bbd66b37e51171d42",
+    "osfmk/DEVELOPMENT/static_if_common.o": "f407eba4071b8085e9647cd33f026bd61e194681754954ffbb211bf20f3c27fe",
+    "osfmk/DEVELOPMENT/commpage.o": "5e4e7f6c6a8191b13c80f36766c004414e659c789427a0603d1603ed4f45ca28",
+    "osfmk/DEVELOPMENT/commpage_asm.o": "4233414034e2176eb30bfc30a847d2f0ec14736659035b30b0d3d83fb3ed69ed",
+    "osfmk/DEVELOPMENT/model_dep.o": "9fe9fc2ce84649e9f76862d63a8736eba4c2ad9e6757c87fc3e840ace9452ffd",
+    "osfmk/DEVELOPMENT/processor.o": "c05b07d429394fe15738528603b55a91c8f8be70348146f6571ce82a194b0905",
+    "osfmk/DEVELOPMENT/debug.o": "660a09a6152995d7d54f5e198ff0dab2de509e3c8fa4d63ec28dcbafed3d96a0"
+  },
+  "kernel_noctf_output_present": false,
+  "macos_target": {
+    "expected_patch_sha256": "f182317b88d22160938c605582655a4b396a29064cb8e0eebf806c94881c0f64",
+    "sources": {
+      "osfmk/vm/vm_compressor.c": "fd87f546adc069ac8033183de066992949367bee45686a099dc047c4d4ed29a2",
+      "osfmk/vm/vm_compressor_backing_store.c": "ccfad89a0e0aaf5fd461d35daac54d155d5f59c53831005fb1534a231611dbba",
+      "bsd/kern/syscalls.master": "7e866891439ad5b3464777d2cacc3b82fc2e7f439fb5a8686c3e6f160d5aeab5",
+      "bsd/sys/mman.h": "623ba0c15ea17a4c8458ce9b37f3c1d91e9e288c05cb769669734bdc6c5f67bc"
+    },
+    "matches_adapted_sources": false,
+    "objects": {}
+  },
+  "header_adapter": {
+    "patch_sha256": "132dd15ce3fc31dbe175c2fcf1d9cebcd42559cc1d97391ce2bd11122ffb652b",
+    "sources": {
+      "EXTERNAL_HEADERS/CoreEntitlements/CoreEntitlements.h": "62a7c7be31ce621feafa48e7bbc425d0700c6a97c9b628fffee0cfbee05df9f2",
+      "bsd/net/necp_client.c": "43080d6723acf5e8664e7c301085cd233dd7930d89daf09919e2cec0d61ef4e6",
+      "bsd/kern/kern_exec.c": "f6accc2cd743b87ef39fea330c5ba8abd72db9001e0793a6cc44f184e98053c0"
+    },
+    "objects": {
+      "bsd/DEVELOPMENT/kern_exec.o": {
+        "subtype": 2,
+        "caps": 128,
+        "sha256": "14306f578fa1a7efba80eea375ba0a4d9176898464bb1a0ee64b65531f2f830b"
+      },
+      "bsd/DEVELOPMENT/necp_client.o": {
+        "subtype": 2,
+        "caps": 128,
+        "sha256": "6d5f9fff07902a0712f7ec1b222c48498db4b38085cb1f022962f4abfef7d8fe"
+      }
+    }
+  },
+  "inputs_lock_sha256": "617927353a16755cb97f257b8516203b82d3fa8b2873a7e53ba748fb912aea8a",
+  "archives_verified": 12,
+  "target": "DEVELOPMENT_ARM64_BCM2837",
+  "stock_clang_baseline": false,
+  "osfmk_only": false,
+  "stage": "kernel",
+  "exit_code": 2,
+  "board_headers": {
+    "BCM2837.h": "230f0c8896b36e3ff1d46f513567bbf629f8da03f4a88dd1ccdc14e0827a4701",
+    "board_config.h": "0e1e3e12f44de907a4fe70f5a7f865ebc4fbfbcdfa0731646a8041e47fe3e02f"
+  },
+  "osfmk_sources": {
+    "arm/machine_routines_common.c": "0daa6e6d9e1c6143d129ea45c73cad57aa06ba28fbf722e21c1486e6ca3c986b",
+    "arm64/machine_routines.c": "a1eb04ef6e17b597fbfedc41ff84558dcda18768fdb4f59f0dda242f9267800e",
+    "arm64/status.c": "770eb6df762274e6379e93aed10045f2464f64836df104d405c47a97076484a0"
+  },
+  "compiler_error_count": 10,
+  "custom_clang_feature_probe": "passed",
+  "four_argument_qualifier_probe": "passed",
+  "custom_compiler_version": "clang version 24.0.0git",
+  "cached_qualifier_patch_sha256": "a87561bc1b3ab9dd693a4e6a74bdf69677520b9e9da86fa327a8a46e1d837286",
+  "patched_compiler_objects": {
+    "XnuTypeSignature.cpp.o": "28a009f7f72a7fd4a7ee194132aac0f092b1f816feb554a2c922ccc556e573f3",
+    "ParseExprCXX.cpp.o": "81f0d453d534ffc30b71649f371935f64dc790c6348f2359a3ab82141ffc55d8",
+    "SemaDeclAttr.cpp.o": "eb72cc1fe669f404c43eb39f9e8f97b9596238988da5eff8da7279e173dea3f7",
+    "SemaTypeTraits.cpp.o": "23b9c5a755f63354b843d52af153f8c95119e41719d0cf83af0c63b30e92b3c3"
+  },
+  "sdk_header_files": 3280,
+  "kernel_libraries": {
+    "libcc_kext.a": {
+      "sha256": "774bd8d4a9c61be1d46127dfa2a80900cd77e051e6df5914f3ceb4fcb6df0ae7",
+      "arch": "arm64e"
+    },
+    "libfirehose_kernel.a": {
+      "sha256": "7c069366ba9894a8ff83153d053360c43397b64349fd6f41bec491a41f9ea96b",
+      "arch": "arm64e"
+    }
+  },
+  "kernel_object_count": 722,
+  "objects_by_component": {
+    "bsd": 268,
+    "iokit": 102,
+    "libkern": 76,
+    "libsa": 1,
+    "osfmk": 238,
+    "pexpert": 13,
+    "san": 1,
+    "security": 23
+  },
+  "arm64e_object_count": 722,
+  "pexpert_dependencies": {
+    "pexpert/DEVELOPMENT/bootargs.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "f232ac8b8b19743004733116d96984d7144c32c8c26f29caa3084016f475af54"
+    },
+    "pexpert/DEVELOPMENT/device_tree.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "83134ac3e463de48b7508c06b4b294d1a9619ca98b458146499422794e8ab135"
+    }
+  },
+  "bsd_dependencies": {},
+  "machine_checks": {
+    "osfmk/DEVELOPMENT/machine_routines.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "befb45934ad926cab126b715b0037913112a8bed0b05e0695d6e3c8eab0591dc"
+    },
+    "osfmk/DEVELOPMENT/machine_routines_common.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "4ccefc8cc28de5de08e5313383a73506a6306fa701be6002ef48f798059d6fbc"
+    },
+    "osfmk/DEVELOPMENT/sleh.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "6a561297f64e150f08f0a2cd677db95fecdc37981bde96fe693e430b56b7c9d2"
+    },
+    "osfmk/DEVELOPMENT/status.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "9b153d13ddac2f1a76f0d2a4d0ee8a46fd3ef78ea3cb30d2d4d54c28d86ebe9e"
+    }
+  },
+  "diagnostics": {
+    "missing_definitions": [
+      "MAP_32BIT",
+      "VM_MAX_SWAP_FILE_SWAP_ENABLED_NUM",
+      "VM_MIN_SWAP_FILE_SWAP_ENABLED_NUM",
+      "VM_SWAP_MIN_VOLUME_CAPACITY",
+      "compressor_is_thrashing"
+    ]
+  },
+  "kernel_link_output_present": false,
+  "kernel_boot_verified": false
+}

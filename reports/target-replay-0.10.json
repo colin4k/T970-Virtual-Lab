@@ -1,0 +1,29 @@
+{
+  "mode": "isolated recompile from local Clang -MJ arguments, only -o changed",
+  "stage": "macOS target profile on DEVELOPMENT_ARM64_BCM2837",
+  "kernel_link_attempted": false,
+  "included_in_kernel_count": false,
+  "objects": {
+    "kern_mman.o": {
+      "compiler_exit": 0,
+      "source_sha256": "cf8c0d8923c718bd80ec1cc569d57ea5b45f0d895123c4e1b48a51b5de2cada3",
+      "sha256": "ac7e2a298f7d65fd3d81f62c4af957a20d88b48034cf36d32c85748b522b6b61",
+      "bytes": 137584,
+      "warnings": 221
+    },
+    "vm_compressor.o": {
+      "compiler_exit": 0,
+      "source_sha256": "129dcdd982589f720e3051079368e9e940fe1e0dc7321ac5ed95b1e5a702d01a",
+      "sha256": "06eb6ec9ce84ecab3150f1e3227c47f606b7cf79fddf85f92f2c4f7561a4ff7b",
+      "bytes": 426872,
+      "warnings": 441
+    },
+    "vm_compressor_backing_store.o": {
+      "compiler_exit": 0,
+      "source_sha256": "d21ce5cc8bae7e50dd6dc0c476299ffefffdc770066993b378818709594e8498",
+      "sha256": "2611feadb59824849fbc5d58b4263b481916760c78106d9eca2329aa50c16737",
+      "bytes": 207384,
+      "warnings": 315
+    }
+  }
+}

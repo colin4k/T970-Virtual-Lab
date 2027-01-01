@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.10 · 验证 XNU 事件流和 WFE 返回
+
+启动核执行了原始 XNU 的 WFE 配置和初始化函数，四组参数的事件位和寄存器值均符合预期。慢速组在下一次预期触发前就返回，关闭事件流后也能返回，尚不能证明定时事件唤醒了 CPU。完整 XNU 和 macOS 仍未启动。
+
+[实验与 Linux 复现](docs/wfe-0.10.md) · [四组运行记录](reports/wfe.json) · [内核续编](reports/build-kernel-0.10.json) · [符号扫描](reports/providers-0.10.json) · [回归测试](reports/tests-0.10.txt)
+
 ## v0.9 · XNU 读到设备树中的时钟参数
 
 云端 QEMU 执行了 XNU 原生 `PE_init_platform` 并返回。只改设备树中的 CPU 频率，XNU 读回值从 1.2 GHz 变为 1.6 GHz，总线和时基保持不变。频率为合成测试值。实验停在配置 WFE 之前，完整内核和 macOS 仍未启动。

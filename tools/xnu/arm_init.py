@@ -30,7 +30,7 @@ OSFMK = (
 LIBKERN = ("OSRuntime.cpo", "kernel_mach_header.o", "stack_protector.o")
 
 
-def platform_objects(work, folder, entry, cc):
+def platform_objects(work, folder, entry, cc, wfe):
     pe = entry.parents[1] / "pexpert/DEVELOPMENT"
     objects = [entry / (name + ".o") for name in ("bzero", "strnlen", "strncmp")]
     objects.extend(
@@ -50,6 +50,17 @@ def platform_objects(work, folder, entry, cc):
     (folder / "page_type.inc").write_bytes(
         b"".join(src.read_bytes().splitlines(keepends=True)[2233:2244])
     )
+    if wfe:
+        objects.append(entry / "machine_routines.o")
+        loose = src.with_name("loose_ends.c")
+        if (
+            sha(loose)
+            != "07b99100ecbdc6ea40a1ce32af2a6fb8f086a1d4b40245c9b4c73c112aaafdaf"
+        ):
+            raise ValueError("unexpected flsll source")
+        (folder / "flsll.inc").write_bytes(
+            b"".join(loose.read_bytes().splitlines(keepends=True)[1010:1019])
+        )
     support = folder / "strings.o"
     subprocess.run(
         [
@@ -63,12 +74,16 @@ def platform_objects(work, folder, entry, cc):
             "-fno-builtin",
             "-mgeneral-regs-only",
             "-Os",
+            *(["-DLAB_WFE"] if wfe else []),
             SOURCE.parent / "platform/strings.c",
             "-o",
             support,
         ],
         check=True,
     )
+
+    if wfe:
+        return objects, support
 
     def instructions(obj):
         text = subprocess.check_output(["llvm-objdump", "-d", obj], text=True)
@@ -81,7 +96,8 @@ def platform_objects(work, folder, entry, cc):
     return objects, support
 
 
-def build(work, folder, control=False, lib_stage="kernel", platform=False):
+def build(work, folder, control=False, lib_stage="kernel", platform=False, wfe=False):
+    platform = platform or wfe
     pe = (ROOT / "out/pe-current").read_text().strip()
     if not re.fullmatch(r"pexpert\.[A-Za-z0-9]+", pe):
         raise ValueError("build tools/build-pexpert.sh first")
@@ -116,7 +132,7 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False):
     ]
     cc = work / "local/llvm/bin/clang"
     if platform:
-        more, support = platform_objects(work, folder, entry, cc)
+        more, support = platform_objects(work, folder, entry, cc, wfe)
         objects = objects[: len(OSFMK)] + more + objects[len(OSFMK) :] + [support]
     for obj in objects:
         if arm64e(obj, 1) != 128:
@@ -134,6 +150,8 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False):
         ):
             raise ValueError("runtime lacks the expected segment walk")
     listing = (SOURCE.parent / "platform" if platform else SOURCE) / "unused.list"
+    if wfe:
+        listing = SOURCE.parent / "wfe/unused.list"
     unused = listing.read_text().splitlines()
     if (
         not unused
@@ -153,6 +171,7 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False):
             "arm64e-apple-ios27.0",
             "-I",
             folder,
+            *(["-DLAB_WFE"] if wfe else []),
             *(["-DLAB_PLATFORM"] if platform else []),
             *(["-DLAB_TRAP_CONTROL"] if control else []),
             "-c",
@@ -236,13 +255,26 @@ def build(work, folder, control=False, lib_stage="kernel", platform=False):
                 "_ml_page_protection_type": "strings.o",
             }
         )
+    if wfe:
+        required.update(
+            {
+                "_ml_page_protection_type": "machine_routines.o",
+                "_wfe_timeout_configure": "machine_routines.o",
+                "_wfe_timeout_init": "machine_routines.o",
+                "_arm64_eventi": "machine_routines.o",
+                "_flsll": "strings.o",
+                "_configure_misc_apple_boot_args": "machine_routines_apple.o",
+                "_configure_misc_apple_regs": "machine_routines_apple.o",
+                "_check_for_failure_injection": "observe.o",
+            }
+        )
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
     if any(origins.get(name) != [stop.name] for name in unused):
         raise ValueError("unavailable symbol collides with an actual provider")
     info = {
-        "mode": "platform" if platform else "arm-init",
+        "mode": "wfe" if wfe else "platform" if platform else "arm-init",
         "full_kernel": False,
         "trap_control": control,
         "providers": required,
@@ -267,6 +299,7 @@ if __name__ == "__main__":
     modes = p.add_mutually_exclusive_group()
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
+    modes.add_argument("--wfe", action="store_true")
     p.add_argument("--lib-stage", choices=("kernel", "runtime"), default="kernel")
     args = p.parse_args()
     work = args.work.resolve()
@@ -275,12 +308,14 @@ if __name__ == "__main__":
     )
     if args.platform and not args.output:
         output = work / "platform"
+    if args.wfe and not args.output:
+        output = work / "wfe"
     if output.exists():
         p.error("use a fresh output directory")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent.resolve()) as temp:
         folder = Path(temp) / "fixture"
         folder.mkdir()
-        build(work, folder, args.trap_control, args.lib_stage, args.platform)
+        build(work, folder, args.trap_control, args.lib_stage, args.platform, args.wfe)
         folder.rename(output)
     print("Created", output)

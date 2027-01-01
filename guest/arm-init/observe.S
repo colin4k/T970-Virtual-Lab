@@ -1,5 +1,5 @@
 // Isolated QEMU fixture only. XNU supplies arm_init and cpu_data_init.
-// No wake path, scheduler or complete VM subsystem.
+// No scheduler or complete VM subsystem.
 .text
 .p2align 11
 .globl _ExceptionVectorsBase
@@ -18,9 +18,36 @@ _lab_failed:
     b _lab_park
 
 #ifdef LAB_PLATFORM
+#ifdef LAB_WFE
+// Observe after the original XNU event configuration and /chosen lookups.
+// Only the disposable guest makes this second, EVNTEN-off measurement.
+.globl _check_for_failure_injection
+_check_for_failure_injection:
+    isb
+    mrs x9, CNTKCTL_EL1
+    mrs x10, CNTFRQ_EL0
+    mrs x11, CNTVCT_EL0
+    wfe
+    wfe
+    isb
+    mrs x12, CNTVCT_EL0
+    bic x13, x9, #4
+    msr CNTKCTL_EL1, x13
+    isb
+    mrs x14, CNTKCTL_EL1
+    mrs x16, CNTVCT_EL0
+    wfe
+    wfe
+    isb
+    mrs x15, CNTVCT_EL0
+    msr CNTKCTL_EL1, x9
+    isb
+    mrs x17, CNTKCTL_EL1
+#else
 // XNU arm_init has returned from PE_init_platform and the timer hook.
 .globl _wfe_timeout_configure
 _wfe_timeout_configure:
+#endif
     adrp x1, _BootArgs@PAGE
     ldr x1, [x1, _BootArgs@PAGEOFF]
 #else

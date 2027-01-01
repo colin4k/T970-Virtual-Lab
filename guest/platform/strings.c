@@ -19,5 +19,9 @@ size_t strlcpy(char *dst, const char *src, size_t cap) {
     if (cap) dst[n < cap ? n : cap - 1] = 0;
     return n;
 }
+#ifdef LAB_WFE
+#include "flsll.inc"
+#else
 typedef unsigned ml_page_protection_t;
 #include "page_type.inc"
+#endif

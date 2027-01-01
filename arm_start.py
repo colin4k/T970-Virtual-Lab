@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 import platform_check as platform
+import wfe_check as wfe
 from boards import validate_payload, vm_command, vm_tools
 from handoff import APP, ENTRY, EXIT, FAILED, hashes
 from handoff import LOADER as DRIVER
@@ -145,6 +146,8 @@ def verify_copy(source, copy, pointer, dest, command):
 def verify(boot, calls, first, sy, case, segments, read):
     trap = case == "arm-trap"
     command = "t970lab=" + ("971" if case == "arm-971" else "970")
+    if case in wfe.CASES:
+        command = wfe.command(case)
     require(
         all(
             boot.count(t) == 1
@@ -161,8 +164,12 @@ def verify(boot, calls, first, sy, case, segments, read):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    pe_case = case in platform.CASES
-    extra = platform.trace(case) if pe_case else []
+    stream = case in wfe.CASES
+    pe_case = stream or case in platform.CASES
+    profile = "pe-clock" if stream else case
+    extra = platform.trace(profile) if pe_case else []
+    if stream:
+        extra.extend(wfe.TRACE)
     expected = [
         *COLD,
         *EARLY,
@@ -171,7 +178,7 @@ def verify(boot, calls, first, sy, case, segments, read):
         *extra,
         *tail,
     ]
-    require(calls == expected, "unexpected arm_init path: " + str(calls[:28]))
+    require(calls == expected, "unexpected arm_init path: " + str(calls[-24:]))
     high = args - PA + VA
     dest = sy["_const_boot_args"]
     require(
@@ -229,9 +236,14 @@ def verify(boot, calls, first, sy, case, segments, read):
     src, copy, pointer, *blocks = read(
         [(args, SIZE), (dest - VA + PA, SIZE), (sy["_BootArgs"] - VA + PA, 8)]
         + (platform.regions(sy) if pe_case else [])
+        + ([(sy["_arm64_eventi"] - VA + PA, 8)] if stream else [])
     )
     data = verify_copy(src, copy, pointer, dest, command)
     require(last["X08"] == int(data["adt_va"], 16), "ADT pointer changed")
+    word = blocks.pop() if stream else None
+    result = platform.inspect(profile, first, data, blocks) if pe_case else {}
+    if stream:
+        result.update(wfe.inspect(case, first, word, result["platform"]["timebase_hz"]))
     return {
         "case": case,
         "passed": True,
@@ -250,13 +262,16 @@ def verify(boot, calls, first, sy, case, segments, read):
         "virtual_args": hex(high),
         "cpu_slot": hex(sy["_percpu_slot_cpu_data"]),
         "platform_call": {"vm_initialized": pe["X00"], "args": hex(pe["X01"])},
-        **(platform.inspect(case, first, data, blocks) if pe_case else {}),
+        **result,
     }
 
 
-def image_map(image, pe_case=False):
+def image_map(image, pe_case=False, stream=False):
     checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
     data = (*DATA, *platform.DATA) if pe_case else DATA
+    if stream:
+        checks += wfe.CHECKS
+        data += wfe.DATA
     binary = image.read_bytes()
     require(
         struct.unpack_from("<4I", binary) == (0xFEEDFACF, 0x100000C, 0x80000002, 2),
@@ -273,7 +288,12 @@ def image_map(image, pe_case=False):
         cursor += length
     require(cursor == 32 + size and segments > 0, "missing segments")
     unused = (
-        (HERE / "guest" / ("platform" if pe_case else "arm-init") / "unused.list")
+        (
+            HERE
+            / "guest"
+            / ("wfe" if stream else "platform" if pe_case else "arm-init")
+            / "unused.list"
+        )
         .read_text()
         .splitlines()
     )
@@ -299,15 +319,24 @@ def image_map(image, pe_case=False):
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    pe_case = case in platform.CASES
+    stream = case in wfe.CASES
+    pe_case = stream or case in platform.CASES
     require((case in CASES or pe_case) and 1 <= seconds <= 300, "invalid scenario")
     root = base or HERE / "out/xnu"
     trap = case == "arm-trap"
-    folder = root / ("platform" if pe_case else "arm-init-trap" if trap else "arm-init")
+    folder = root / (
+        "wfe"
+        if stream
+        else "platform"
+        if pe_case
+        else "arm-init-trap"
+        if trap
+        else "arm-init"
+    )
     info = json.loads((folder / "build-info.json").read_text())
     require(
         info["full_kernel"] is False
-        and info["mode"] == ("platform" if pe_case else "arm-init")
+        and info["mode"] == ("wfe" if stream else "platform" if pe_case else "arm-init")
         and info["trap_control"] is trap
         and info["providers"]["_arm_init"] == "arm_init.o",
         "wrong arm_init fixture",
@@ -324,13 +353,23 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             manifest == hashes(esp) and info["image_sha256"] == manifest[image],
             "fixture changed",
         )
-        sy, watch, segments = image_map(esp / image, pe_case)
+        sy, watch, segments = image_map(esp / image, pe_case, stream)
         if pe_case:
             require(
                 info["providers"]["_PE_init_platform"] == "pe_init.o",
                 "missing native PE",
             )
-            name = case.removeprefix("pe-")
+            if stream:
+                for symbol in (
+                    "_wfe_timeout_configure",
+                    "_wfe_timeout_init",
+                    "_arm64_eventi",
+                ):
+                    require(
+                        info["providers"][symbol] == "machine_routines.o",
+                        "missing native event routines",
+                    )
+            name = "clock" if stream else case.removeprefix("pe-")
             tree = (folder / (name + ".adt")).read_bytes()
             require(digest(tree) == info["trees"][name], "fixture ADT changed")
             (esp / (image + ".adt")).write_bytes(tree)
@@ -338,6 +377,8 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
         cfg = esp / "EFI/UniXNU/unixnu.toml"
         if case == "arm-971":
             cfg.write_text(cfg.read_text().replace("t970lab=970", "t970lab=971"))
+        if stream:
+            cfg.write_text(cfg.read_text().replace("t970lab=970", wfe.command(case)))
         inputs = hashes(esp)
         channel = Path(tmp) / "qmp"
         for suffix in (".in", ".out"):
@@ -350,6 +391,8 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             8,
             [("esp", "fat:" + str(esp))],
         )
+        if stream:
+            cmd[cmd.index("-cpu") + 1] += f",cntfrq={wfe.TIMEBASE}"
         cmd += ["-qmp", "pipe:" + str(channel)]
 
         def check(boot, calls, first, output):

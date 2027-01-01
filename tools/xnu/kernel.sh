@@ -181,6 +181,23 @@ if [[ $action == kernel || $action == network ]]; then
     fi
   )
 fi
+if [[ $action == kernel ]]; then
+  # MakeInc.rule accepts exit 126 when xcrun resolves UNIFDEF to an empty
+  # command, leaving a zero-byte syscall list and incomplete generated headers.
+  if ! tool=$(command -v unifdef) || [[ ! -x "$tool" ]]; then
+    echo "kernel requires unifdef in PATH" >&2
+    exit 2
+  fi
+  common+=("UNIFDEF=$(realpath "$tool")")
+  python3 "$(dirname "$0")/macos_target.py" "$source_dir" "$profile/patches/xnu-12377/macos-target-kernel.patch"
+  for table in "$base/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/bsd"/{,sys/}bsd.syscalls.master; do
+    if [[ -f "$table" && ! -s "$table" ]]; then
+      # Trigger make's existing generation rules in the disposable tree.
+      touch "$source_dir/bsd/kern/syscalls.master"
+      break
+    fi
+  done
+fi
 exec make -C "$source_dir" build SDKROOT=iphoneos "${common[@]}" \
   ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e LARGE_MEMORY_DEFINE=-UARM_LARGE_MEMORY \
   ARM64_LINK_ADDR=0xfffffff007004000 ARM64_PLKSEG_ADDR=0xfffffff004004000 \
