@@ -3284,6 +3284,76 @@ class TrustcacheBootFlow(unittest.TestCase):
             self.assertFalse(run2["trace_manifest"]["window_complete"])
             self.assertEqual(run2["timing"]["total_limit_seconds"], 900)
 
+    def test_build_run_stops_evidence_at_first_panic(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            watch = {tc.VA: "__start"}
+            meta = {"extensions": EXTENSIONS, "early_amfi": True}
+            binary = bytearray(0x2100)
+            struct.pack_into("<I", binary, 0x2020, 0x39402668)
+            value = 0x33000000
+            first = (
+                "Taking exception 4 [Data Abort] on CPU 0\n"
+                "...with ESR 0x25/0x96000005\n"
+                f"...with FAR 0x{value + 9:x}\n"
+                "...with SPSR 0x200003c4\n"
+                f"...with ELR 0x{tc.VA + 0x2020:x}\n"
+            )
+            panic_pos = len(first) + 5
+            trace = (
+                first
+                + "x" * 5
+                + "Taking exception 1 [Undefined Instruction] on CPU 0\n"
+                "...with ESR 0x0/0x2000000\n"
+                "...with SPSR 0x604013c4\n"
+                "...with ELR 0xfffffff0090ddea0\n"
+            )
+            rows = [
+                ("__start", {"X00": 0x4B30C488}, 0),
+                ("vector-0", {"X19": value, "X30": 0}, 1),
+                ("_sleh_synchronous", {"X19": 0}, 2),
+                ("_panic", {"X00": 0}, panic_pos),
+                ("vector-0", {"X19": 0}, panic_pos + 10),
+                ("_sleh_synchronous", {"X19": 0}, panic_pos + 20),
+            ]
+            status = {
+                "started": True,
+                "timed_out": False,
+                "trace_limit": False,
+                "elapsed_seconds": 1.0,
+                "total_limit_seconds": 180,
+                "after_entry_limit_seconds": 75,
+            }
+            with mock.patch.object(tc.boot, "read_frames", return_value=(rows, tc.VA)):
+                run = tc._build_run(
+                    "baseline-normal-1",
+                    manifest,
+                    bytes(binary),
+                    watch,
+                    {"__start": tc.VA},
+                    meta,
+                    "serial",
+                    trace,
+                    status,
+                    False,
+                    None,
+                    None,
+                    tc.VA + 0x3010,
+                    Path(td),
+                )
+            self.assertEqual(run["stop_class"], "same-fault")
+            exception = next(e for e in run["events"] if e["kind"] == "exception")
+            self.assertTrue(exception["old_access"])
+            self.assertEqual(exception["fault_base"], value)
+            self.assertEqual(exception["far_minus_base"], 9)
+            sleh = [
+                e
+                for e in run["events"]
+                if e["kind"] == "entry" and e["symbol"] == "_sleh_synchronous"
+            ]
+            self.assertEqual(len(sleh), 1)
+            self.assertEqual(run["events"][-1]["kind"], "panic")
+
     def _real_shape(self, manifest, *, module_value=LOADED_VALUE, bad_caller=False):
         binary = bytearray(0x2100)
         struct.pack_into("<I", binary, 0x2020, ldr_unscaled(19, 9))

@@ -2394,13 +2394,25 @@ def _build_run(
             rows, _args = boot.read_frames(serial, trace, watch, sy)
         except ValueError:
             rows = []
-    row_names = [name for name, _regs, _pos in rows]
+    full_rows = rows
+    row_names = [name for name, _regs, _pos in full_rows]
+    cut = next(
+        (
+            index + 1
+            for index, (name, _regs, _pos) in enumerate(full_rows)
+            if name in ("_panic", "panic_npx")
+        ),
+        len(full_rows),
+    )
+    rows = full_rows[:cut]
     fault = image4_boot.fault_details(trace, rows) if trace else None
     summary = None
     stop_reason = None
     if "_panic" in row_names or "panic_npx" in row_names:
         try:
-            summary = image4_boot.summarize(rows, watch, binary, interface, meta, trace)
+            summary = image4_boot.summarize(
+                full_rows, watch, binary, interface, meta, trace
+            )
             stop_reason = summary["stop"]
         except ValueError:
             stop_reason = "unclassified"
