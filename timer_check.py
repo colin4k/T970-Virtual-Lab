@@ -151,7 +151,7 @@ def coalescing(raw):
     }
 
 
-def inspect(case, sy, first, blocks, table):
+def inspect(case, sy, first, blocks, table, *, processor=False):
     result = locks.inspect(
         profile(case),
         sy,
@@ -162,7 +162,7 @@ def inspect(case, sy, first, blocks, table):
         groups_in_order=GROUPS,
         windows=LOCK_WINDOWS,
         mutexes=MUTEXES,
-        ticket_groups=GROUP_NAMES[:2],
+        ticket_groups=GROUP_NAMES[:2] + (("pset",) if processor else ()),
     )
     timer, cpu = first["_timer_call_init"], first["_cpu_init"]
     require(

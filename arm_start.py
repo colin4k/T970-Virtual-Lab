@@ -14,6 +14,7 @@ from pathlib import Path
 
 import bootcpu_check as cpu
 import clock_check as clock
+import cpuid_check as identity
 import lock_check as locks
 import platform_check as platform
 import startup_check as startup
@@ -173,7 +174,9 @@ def verify_copy(source, copy, pointer, dest, command):
 def verify(boot, calls, first, sy, case, segments, read, table=None):
     trap = case == "arm-trap"
     command = "t970lab=" + ("971" if case == "arm-971" else "970")
-    if case in timers.CASES:
+    if case in identity.CASES:
+        command = identity.command(case)
+    elif case in timers.CASES:
         command = timers.command(case)
     elif case in locks.CASES:
         command = locks.command(case)
@@ -201,8 +204,9 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    queues = case in timers.CASES
-    lock_stage = timers if queues else locks
+    cpuid = case in identity.CASES
+    queues = cpuid or case in timers.CASES
+    lock_stage = identity if cpuid else timers if queues else locks
     locking = queues or case in locks.CASES
     later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
@@ -369,8 +373,9 @@ def image_map(
     later=False,
     locking=False,
     queues=False,
+    cpuid=False,
 ):
-    lock_stage = timers if queues else locks
+    lock_stage = identity if cpuid else timers if queues else locks
     checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
     data = (*DATA, *platform.DATA) if pe_case else DATA
     if stream:
@@ -430,7 +435,7 @@ def image_map(
         .splitlines()
     )
     if queues:
-        unused = timer_unavailable(unused)
+        unused = timer_unavailable(unused, cpuid=cpuid)
     sy = {}
     nm = subprocess.check_output(["llvm-nm", "-n", image], text=True)
     for row in nm.splitlines():
@@ -453,8 +458,9 @@ def image_map(
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    queues = case in timers.CASES
-    lock_stage = timers if queues else locks
+    cpuid = case in identity.CASES
+    queues = cpuid or case in timers.CASES
+    lock_stage = identity if cpuid else timers if queues else locks
     locking = queues or case in locks.CASES
     later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
@@ -466,7 +472,9 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
     root = base or HERE / "out/xnu"
     trap = case == "arm-trap"
     mode = (
-        "timers"
+        case.split("-")[0]
+        if cpuid
+        else "timers"
         if queues
         else "locks"
         if locking
@@ -515,6 +523,7 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             later,
             locking,
             queues,
+            cpuid,
         )
         table = (
             lock_stage.layout(esp / image)
@@ -595,6 +604,8 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             8,
             [("esp", "fat:" + str(esp))],
         )
+        if cpuid:
+            cmd[cmd.index("-cpu") + 1] = identity.model(case)[0]
         if stream:
             cmd[cmd.index("-cpu") + 1] += (
                 f",cntfrq={clock.RATES.get(case, wfe.TIMEBASE)}"

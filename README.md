@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.17 · XNU 完成 cpu_init，进入 processor_init
+
+QEMU 的 Cortex-A710 和 Neoverse-N2 均复现了缓存容量误读。实验镜像适配 CCIDX 后，XNU 读出的一级数据、一级指令和二级缓存分别为 64 KiB、64 KiB 和 512 KiB，与虚拟寄存器一致。四次冷启动均停在首次调用 running_timer_clear 的入口。启动 CPU 已标记为运行中，调度器尚未将它设为在线。完整内核还未链接，未启动 macOS。
+
+[实验与 Linux 复现](docs/cpuid-0.17.md) · [四组读数](reports/cpuid.json) · [15 个函数对比](reports/cpuid-compare.json) · [内核续编](reports/build-kernel-0.17.json) · [回归测试](reports/tests-0.17.txt)
+
 ## v0.16 · XNU 完成计时器初始化，进入 cpu_init
 
 云端 QEMU 的三次冷启动均完成长期计时器和启动 CPU 的本地队列初始化。指定 37 毫秒后，读回阈值 710,400 个计数，余量 71,040 个计数。当前停在 do_cpuid 入口，尚未测试中断和回调。完整内核未链接，尚未启动 macOS。

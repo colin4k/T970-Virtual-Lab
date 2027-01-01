@@ -31,7 +31,7 @@ def replace_once(data, old, new):
     return data.replace(old, new)
 
 
-def unavailable(previous):
+def unavailable(previous, *, cpuid=False):
     # The two print routines have no console sink in the isolated guest.
     supplied = {
         "_printf",
@@ -41,6 +41,20 @@ def unavailable(previous):
         "_timer_call_setup",
         "_do_cpuid",
     }
+    if cpuid:
+        supplied.update(
+            (
+                "_cpuid_info",
+                "_do_mvfpid",
+                "_do_cacheid",
+                "_do_debugid",
+                "_PAGE_SHIFT_CONST",
+                "_sched_available_cores_lock",
+                "_sched_num_psets",
+                "_running_timer_clear",
+                "_sched_clutch_dispatch",
+            )
+        )
     if not supplied.issubset(previous):
         raise ValueError("unexpected lock boundary list")
     return [k for k in previous if k not in supplied]

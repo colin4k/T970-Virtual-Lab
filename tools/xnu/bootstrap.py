@@ -53,6 +53,8 @@ STAGES = (
     "timeouts",
     "locks",
     "timers",
+    "cpuid",
+    "ccidx",
 )
 
 

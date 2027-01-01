@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import cpuid_source
 import lock_source
 import timer_source
 from bootstrap import ROOT, sha
@@ -163,7 +164,11 @@ def build(
     timeouts=False,
     locks=False,
     timers=False,
+    cpuid=False,
+    ccidx=False,
 ):
+    cpuid = cpuid or ccidx
+    timers = timers or cpuid
     locks = timers or locks
     timeouts = timeouts or locks
     startup = startup or timeouts
@@ -313,6 +318,24 @@ def build(
                 root / "osfmk/DEVELOPMENT" / Path(name).with_suffix(".o").name
                 for name in timer_source.SOURCES
             )
+    if cpuid:
+        id_stage = "ccidx" if ccidx else "cpuid"
+        id_root = work / ("xnu-" + id_stage)
+        identity = work / ("ios-obj-" + id_stage) / TARGET / "osfmk/DEVELOPMENT"
+        for name in ("cpuid", "machine_cpuid"):
+            source = Path("osfmk/arm") / (name + ".c")
+            reference = (work / "xnu-entry" / source).read_bytes()
+            if ccidx and name == "machine_cpuid":
+                reference = cpuid_source.adapt(reference)
+            if (id_root / source).read_bytes() != reference:
+                raise ValueError(f"unexpected CPU source {name}")
+            objects.append(identity / (name + ".o"))
+        sched = Path("osfmk/kern/sched_prim.c")
+        if (id_root / sched).read_bytes() != cpuid_source.excerpt(
+            (work / "xnu-entry" / sched).read_bytes()
+        ):
+            raise ValueError("unexpected processor registration")
+        objects.append(identity / "sched_prim.o")
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -341,7 +364,7 @@ def build(
         )
     unused = listing.read_text().splitlines()
     if timers:
-        unused = timer_source.unavailable(unused)
+        unused = timer_source.unavailable(unused, cpuid=cpuid)
         listing = folder / "unused.list"
         listing.write_text("".join(k + "\n" for k in unused))
     if (
@@ -364,6 +387,7 @@ def build(
             folder,
             *(["-DLAB_WFE"] if wfe else []),
             *(["-DLAB_BOOTCPU"] if bootcpu else []),
+            *(["-DLAB_CPUID"] if cpuid else []),
             *(["-DLAB_TIMERS"] if timers else []),
             *(["-DLAB_LOCKS"] if locks else []),
             *(["-DLAB_TIMEOUTS"] if timeouts else []),
@@ -562,6 +586,41 @@ def build(
                 "_kprintf": "observe.o",
             }
         )
+    if cpuid:
+        for name in (
+            "_do_cpuid",
+            "_do_mvfpid",
+            "_do_cacheid",
+            "_do_debugid",
+            "_cpuid_info",
+        ):
+            required[name] = "cpuid.o"
+        for name in (
+            "_machine_read_midr",
+            "_machine_read_clidr",
+            "_machine_write_csselr",
+            "_machine_read_ccsidr",
+            "_machine_do_debugid",
+            "_machine_do_mvfpid",
+        ):
+            required[name] = "machine_cpuid.o"
+        for name in ("_processor_bootstrap", "_processor_init"):
+            required[name] = "processor.o"
+        for name in (
+            "_running_timer_clear",
+            "_lab_cpuid",
+            "_PAGE_SHIFT_CONST",
+            "_vm_cache_geometry_colors",
+            "_sched_available_cores_lock",
+            "_sched_num_psets",
+        ):
+            required[name] = "observe.o"
+        for name in (
+            "_lab_register_dispatch",
+            "_sched_update_pset_load_average",
+            "_sched_clutch_dispatch",
+        ):
+            required[name] = "sched_prim.o"
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
@@ -587,7 +646,15 @@ def build(
     if clock:
         info["mode"] = "startup" if startup else "clock"
     if timeouts:
-        info["mode"] = "timers" if timers else "locks" if locks else "timeouts"
+        info["mode"] = (
+            id_stage
+            if cpuid
+            else "timers"
+            if timers
+            else "locks"
+            if locks
+            else "timeouts"
+        )
         info["timeout_source_sha256"] = sha(src / machine)
     for key, value in (("build-info", info), ("manifest", manifest())):
         (folder / (key + ".json")).write_text(json.dumps(value, indent=2) + "\n")
@@ -601,6 +668,8 @@ if __name__ == "__main__":
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
     modes.add_argument("--bootcpu", choices=["reference", "tablet"])
+    modes.add_argument("--ccidx", action="store_true")
+    modes.add_argument("--cpuid", action="store_true")
     modes.add_argument("--timers", action="store_true")
     modes.add_argument("--locks", action="store_true")
     modes.add_argument("--timeouts", action="store_true")
@@ -623,6 +692,10 @@ if __name__ == "__main__":
         output = work / "clock"
     if args.startup and not args.output:
         output = work / "startup"
+    if args.ccidx and not args.output:
+        output = work / "ccidx"
+    if args.cpuid and not args.output:
+        output = work / "cpuid"
     if args.timers and not args.output:
         output = work / "timers"
     if args.locks and not args.output:
@@ -648,6 +721,8 @@ if __name__ == "__main__":
             args.timeouts,
             args.locks,
             args.timers,
+            args.cpuid,
+            args.ccidx,
         )
         folder.rename(output)
     print("Created", output)

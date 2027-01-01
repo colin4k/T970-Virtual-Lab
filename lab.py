@@ -14,6 +14,7 @@ from boards import boards, smoke, validate_payload
 from bootcpu_check import CASES as CPU_CASES
 from clock_check import CASES as CLOCK_CASES
 from cpu_features import cpuinfo
+from cpuid_check import CASES as CPUID_CASES
 from handoff import BSD_CASES, CASES, PE_CASES, run_case
 from inventory import compare_pit, profile, require, scan
 from lock_check import CASES as LOCK_CASES
@@ -91,6 +92,11 @@ def parser():
             TIMEOUT_CASES,
             "verify XNU timeout conversion and legacy precedence",
         ),
+        (
+            "cpuid",
+            CPUID_CASES,
+            "compare XNU cache discovery with virtual CPU registers",
+        ),
         ("timers", TIMER_CASES, "verify XNU long-term and boot CPU timer queues"),
         ("locks", LOCK_CASES, "verify XNU lock initialization and bootstrap return"),
         ("startup", STARTUP_CASES, "verify XNU startup sorting and tunable precedence"),
@@ -110,7 +116,16 @@ def parser():
             if name == "bootcpu"
             else f"parent of {name}/"
             if name
-            in ("platform", "wfe", "clock", "startup", "timeouts", "locks", "timers")
+            in (
+                "platform",
+                "wfe",
+                "clock",
+                "startup",
+                "timeouts",
+                "locks",
+                "timers",
+                "cpuid",
+            )
             else "parent of arm-init and arm-init-trap"
             if name == "arm-init"
             else "trusted local build folder with esp/ and manifest.json",
@@ -132,7 +147,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.16.0",
+        "version": "0.17.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -193,6 +208,7 @@ def execute(args):
         "timeouts",
         "locks",
         "timers",
+        "cpuid",
     ):
         cases = {
             "handoff": CASES,
@@ -208,6 +224,7 @@ def execute(args):
             "timeouts": TIMEOUT_CASES,
             "locks": LOCK_CASES,
             "timers": TIMER_CASES,
+            "cpuid": CPUID_CASES,
         }[args.command]
         out[args.command] = []
         for case in cases if args.case == "all" else (args.case,):
@@ -222,6 +239,7 @@ def execute(args):
                 "timeouts": run_arm,
                 "locks": run_arm,
                 "timers": run_arm,
+                "cpuid": run_arm,
             }.get(args.command, run_case)
             r = runner(case, cfg, args.efi, args.seconds, args.bundle)
             out[args.command].append(r)
@@ -235,6 +253,17 @@ def execute(args):
             if r.get("accounting_wrap_observed"):
                 print(
                     "  Control reproduced unsigned wrap for the excluded-memory sample."
+                )
+            if "cpuid" in r:
+                state = r["cpuid"]
+                print(
+                    "  CPU",
+                    state["model"],
+                    "L1D/L1I/L2 bytes",
+                    state["xnu_bytes"],
+                    "match"
+                    if state["cache_matches_registers"]
+                    else "expected raw mismatch",
                 )
             if "timers" in r:
                 t = r["timers"]
@@ -375,7 +404,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.16.0 |",
+            "T970 Virtual Lab 0.17.0 |",
             result["layout"],
             "|",
             result["entries"],

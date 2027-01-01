@@ -30,6 +30,11 @@ _kernel_debug_string_early:
     cbnz w10, 1f
     mov w10, #1
     str w10, [x9, _lab_registered@PAGEOFF]
+#ifdef LAB_CPUID
+    stp x29, x30, [sp, #-16]!
+    bl _lab_register_dispatch
+    ldp x29, x30, [sp], #16
+#endif
     b _lab_register
 1:  ret
 .zerofill __DATA,__bss,_lab_registered,4,2
@@ -42,9 +47,13 @@ _printf:
 .globl _kprintf
 _kprintf:
     ret
+#ifdef LAB_CPUID
+#include "../cpuid/boundary.inc"
+#else
 // Stop after the initial boot CPU timer queue, before CPUID probing.
 .globl _do_cpuid
 _do_cpuid:
+#endif
 #elif defined(LAB_LOCKS)
 .globl _timer_call_init
 _timer_call_init:
