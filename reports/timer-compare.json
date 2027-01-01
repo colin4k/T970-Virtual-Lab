@@ -1,0 +1,255 @@
+{
+  "same_instructions_and_branch26_targets": true,
+  "objects": {
+    "lock_group.o": {
+      "kernel_sha256": "f2cf9d82523904a65bcd58806f75d8acdb2f4c0f8cf7b0bd832513e037cd2405",
+      "guest_sha256": "333ca299fe8a3755dfac2f27b66d33574e32337bfc6fbe5d02860479996835f9",
+      "functions": {
+        "_lck_group_init": {
+          "instructions": 34,
+          "code_sha256": "280c2115fd1a184305aa1405d3a17b4cb20cc775a2c0ea8925e8af925a8b319d",
+          "direct_calls": [
+            "_lck_grp_init_flags",
+            "_compact_id_resolve"
+          ]
+        },
+        "_lck_grp_startup_init": {
+          "instructions": 8,
+          "code_sha256": "e5efea81f401dfa98d0ef5ebbaa1cfadc57555e8f2f8d37331ffc726158013dc",
+          "direct_calls": [
+            "_lck_grp_init_flags"
+          ]
+        },
+        "_lck_grp_init_flags": {
+          "instructions": 84,
+          "code_sha256": "e5760e34418672cafc12f703d83e7d4872e35c09107f232fafebd5aefacd7d88",
+          "direct_calls": [
+            "_os_ref_init_count_internal",
+            "_strlcpy",
+            "_compact_id_table_lock",
+            "_compact_id_get_locked",
+            "_compact_id_table_unlock"
+          ]
+        },
+        "_lck_grp_reference": {
+          "instructions": 8,
+          "code_sha256": "9256015e1e765d59ba9978422abbf2ea267bb3ee1a435adfb26e627c6927e97d",
+          "direct_calls": [
+            "_os_ref_retain_internal"
+          ]
+        },
+        "_lck_attr_startup_init": {
+          "instructions": 11,
+          "code_sha256": "9610eada6106bbe3b7a792e06ee1cb709675a5d0adb9f06e6f3fde6ffeaeb7e1",
+          "direct_calls": []
+        }
+      }
+    },
+    "locks.o": {
+      "kernel_sha256": "c96f5333ea308a1349876ba082dfc52e5dbbb57437b36b3547dd38e622aa0350",
+      "guest_sha256": "306db47d6109f6fd59ae531492df747af1585926e5c4aae2e741e7931d9772ea",
+      "functions": {
+        "_lck_mtx_startup_init": {
+          "instructions": 4,
+          "code_sha256": "0cf1b356720851059f510fdb8238f6417992ebfd213703e4eaebaecf94e2d4b0",
+          "direct_calls": [
+            "_lck_mtx_init"
+          ]
+        },
+        "_lck_rw_startup_init": {
+          "instructions": 4,
+          "code_sha256": "0cf1b356720851059f510fdb8238f6417992ebfd213703e4eaebaecf94e2d4b0",
+          "direct_calls": [
+            "_lck_rw_init"
+          ]
+        },
+        "_usimple_lock_startup_init": {
+          "instructions": 4,
+          "code_sha256": "858564b9b16b24c241e10017b1b4fa37159b4cf990b7614730085ce537940492",
+          "direct_calls": [
+            "_arm_usimple_lock_init"
+          ]
+        },
+        "_hw_lock_init": {
+          "instructions": 2,
+          "code_sha256": "66985e94d68bb55c9dd2238b467227dbc2502f5538f829a06da0d91e7e591729",
+          "direct_calls": []
+        }
+      }
+    },
+    "locks_arm.o": {
+      "kernel_sha256": "999c03c997972cbc78f7a62f93684f1c3dfe832ae077f5f718aad4c336d88c0e",
+      "guest_sha256": "63e0499a3482dc5048595225a097b99ba8a9d36720d987f4d9dcbc10cd53c25b",
+      "functions": {
+        "_arm_usimple_lock_init": {
+          "instructions": 3,
+          "code_sha256": "ff05df0c5f93c5e65c4e2fe93e97bb0cfedbcd884be90fa1ee114510a02b04b4",
+          "direct_calls": [
+            "_hw_lock_init"
+          ]
+        }
+      }
+    },
+    "lock_mtx.o": {
+      "kernel_sha256": "b0a224e463d1ee14968efc85cdcde6df795a6248d671f418ab3a1825d7ec1cb3",
+      "guest_sha256": "da1e495a189d06cae79d1815caddcd511cdb3f62047944a947f4df4516d9be6a",
+      "functions": {
+        "_lck_mtx_init": {
+          "instructions": 17,
+          "code_sha256": "80e476ef0b2f5f09935f4dbae915a265a26c1c5fee87b75106c3340a44923d50",
+          "direct_calls": [
+            "_lck_grp_reference"
+          ]
+        }
+      }
+    },
+    "lock_rw_old.o": {
+      "kernel_sha256": "26439bcaa03c9a103df4195a947a3de7395d83a1f5d483686c759725c8a1c503",
+      "guest_sha256": "3a7dced303695af0dbdc9ab3f9f3c89cee346451b3882700e9e6d1717f3db871",
+      "functions": {
+        "_lck_rw_init": {
+          "instructions": 21,
+          "code_sha256": "e0d7e0eeb6abe191bef72d5f426a289963f8721b6aa23c552a891d41eb7c379c",
+          "direct_calls": [
+            "_lck_grp_reference"
+          ]
+        }
+      }
+    },
+    "compact_id.o": {
+      "kernel_sha256": "1c62370c6f021f9c90d7b1dc440ef4b66d5cd7f73c8f82b0fe34acd973526aa8",
+      "guest_sha256": "28afd353d5f2fa6e180605b4db372e10ea0e3d8d84d89e5272515da54acf5d3d",
+      "functions": {
+        "_compact_id_table_init": {
+          "instructions": 5,
+          "code_sha256": "437b9cd595ef3a67e0bfd8599c643c5f4f6e06cd9db207f1cb048e162cc4223a",
+          "direct_calls": [
+            "_lck_mtx_init"
+          ]
+        },
+        "_compact_id_get_locked": {
+          "instructions": 98,
+          "code_sha256": "2bf281522d2a5c237f1269d3d9c783f008ad4e91d01dec09c5e4539081cff209",
+          "direct_calls": [
+            "_compact_id_table_grow",
+            "_panic"
+          ]
+        },
+        "_compact_id_resolve": {
+          "instructions": 7,
+          "code_sha256": "a52722bbb6d68383e33fd98d662c012a00a75e3b00e8228e8194f52cb8482b66",
+          "direct_calls": []
+        }
+      }
+    },
+    "refcnt.o": {
+      "kernel_sha256": "ebf409d88eed8541a9e93fff9a595929ff68f5e583a664586f69a8aa54860b01",
+      "guest_sha256": "d0d43173ad512ff17f10dd0d22937484a6888900f3e1b48d00bd4d3d99eaba0f",
+      "functions": {
+        "_os_ref_init_count_internal": {
+          "instructions": 17,
+          "code_sha256": "00593bbfa56de9714a7594c7440cee9738c6ac70fa206f4595fc46d3a41c6881",
+          "direct_calls": [
+            "_ref_init_debug",
+            "_os_ref_panic_underflow"
+          ]
+        }
+      }
+    },
+    "timer_call.o": {
+      "kernel_sha256": "0e4eb9227a1b5b520faf2522899a479477c0141f10520840d3367ccc273e7aa2",
+      "guest_sha256": "4f19f0edb36f05a5f254f717d6dd74a1588a2c8c9b9fc5a7be290c68c423239b",
+      "functions": {
+        "_timer_call_init": {
+          "instructions": 197,
+          "code_sha256": "00273212661b7076a2ee93dcaa5b1ddcb1d783d6106d3ea51c8110edc25329c2",
+          "direct_calls": [
+            "_PE_parse_boot_argn",
+            "_printf",
+            "_kprintf",
+            "_nanoseconds_to_absolutetime",
+            "_lck_ticket_init",
+            "_arm_usimple_lock_init",
+            "_timer_call_get_priority_params",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime",
+            "_nanoseconds_to_absolutetime"
+          ]
+        },
+        "_timer_call_setup": {
+          "instructions": 10,
+          "code_sha256": "7eb97b25f8443571e8a95261a0128ee9ad9f4bea57ae9cab6c85becc13dcb897",
+          "direct_calls": [
+            "_arm_usimple_lock_init"
+          ]
+        },
+        "_timer_call_queue_init": {
+          "instructions": 14,
+          "code_sha256": "93819af5f74c4b98740794dac0bdd028e30e28337322f5d6ca59575caff8e4a9",
+          "direct_calls": [
+            "_lck_ticket_init"
+          ]
+        }
+      }
+    },
+    "arm_timer.o": {
+      "kernel_sha256": "6a97895beab8e312d602bdd12a7a1f518fe78ba362b165e808c9bfd24083d526",
+      "guest_sha256": "d011f1085e45b1690457253d789f659a041ebba97521771fe94b001a037f300c",
+      "functions": {
+        "_timer_call_get_priority_params": {
+          "instructions": 3,
+          "code_sha256": "db2b58402fe32d4e081fccfc34e7e9d87a83a2e5d76d6564732d1495333707bd",
+          "direct_calls": []
+        }
+      }
+    },
+    "lock_ticket.o": {
+      "kernel_sha256": "be8efb910114f9e53c8929d96aca47d27bf30d1a615d9f77608e1daaf2a61d95",
+      "guest_sha256": "a78fdf9b16534c15623a079ba5ca2331c5988ee89f89bad1d8f560a03b302b14",
+      "functions": {
+        "_lck_ticket_init": {
+          "instructions": 8,
+          "code_sha256": "968c2fa5b886cd3aba672680de5f6491192653c94685df7687aa1e1e8b90750e",
+          "direct_calls": [
+            "_lck_grp_reference"
+          ]
+        }
+      }
+    },
+    "cpu.o": {
+      "kernel_sha256": "260eed86516439e7ccf917426e09cb4c7fcd962cd48c98bacbb2680941f4c5e2",
+      "guest_sha256": "7cddb60ecb6d474e4a9bb6f55ba5f07b69ad7620bae957a46f2bbe7c1fbde667",
+      "functions": {
+        "_cpu_init": {
+          "instructions": 64,
+          "code_sha256": "a6b8ce7cb6970e2076a27110589a3a0bfce495f9c251201165c8ba7337ace41f",
+          "direct_calls": [
+            "_current_thread",
+            "_timer_call_queue_init",
+            "_pmap_cpu_data_init",
+            "_do_cpuid",
+            "_do_mvfpid",
+            "_do_cacheid",
+            "_do_debugid",
+            "_cpuid_info",
+            "_panic"
+          ]
+        }
+      }
+    }
+  }
+}

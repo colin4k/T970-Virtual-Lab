@@ -52,6 +52,7 @@ STAGES = (
     "startup",
     "timeouts",
     "locks",
+    "timers",
 )
 
 

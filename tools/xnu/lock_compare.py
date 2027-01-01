@@ -1,4 +1,4 @@
-"""Compare lock initialization code with the same files in a full XNU build."""
+"""Compare lock and timer initialization code with the same files in a full XNU build."""
 
 import argparse
 import hashlib
@@ -36,10 +36,21 @@ FUNCTIONS = {
 }
 
 
-def compare(work):
+TIMER_FUNCTIONS = {
+    "timer_call.o": ("_timer_call_init", "_timer_call_setup", "_timer_call_queue_init"),
+    "arm_timer.o": ("_timer_call_get_priority_params",),
+    "lock_ticket.o": ("_lck_ticket_init",),
+    "cpu.o": ("_cpu_init",),
+}
+
+
+def compare(work, *, timers=False):
     report = {}
-    for obj, names in FUNCTIONS.items():
-        stage = "bootcpu" if obj == "compact_id.o" else "locks"
+    selected = FUNCTIONS | TIMER_FUNCTIONS if timers else FUNCTIONS
+    for obj, names in selected.items():
+        stage = {"compact_id.o": "bootcpu", "cpu.o": "entry"}.get(
+            obj, "timers" if timers else "locks"
+        )
         subdir = "libkern" if obj == "refcnt.o" else "osfmk"
         relative = Path("DEVELOPMENT_ARM64_BCM2837") / subdir / "DEVELOPMENT" / obj
         full = work / "ios-obj-kernel" / relative
@@ -62,4 +73,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "--work", type=Path, default=Path(__file__).resolve().parents[2] / "out/xnu"
     )
-    print(json.dumps(compare(parser.parse_args().work), indent=2))
+    parser.add_argument("--timers", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(compare(args.work, timers=args.timers), indent=2))

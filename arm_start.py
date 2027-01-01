@@ -18,12 +18,14 @@ import lock_check as locks
 import platform_check as platform
 import startup_check as startup
 import timeout_check as timeout
+import timer_check as timers
 import wfe_check as wfe
 from boards import validate_payload, vm_command, vm_tools
 from handoff import APP, ENTRY, EXIT, FAILED, hashes
 from handoff import LOADER as DRIVER
 from inventory import HERE, require
 from native import COLD, LOADER, PA, VA, WINDOW, observe
+from tools.xnu.timer_source import unavailable as timer_unavailable
 
 CASES = ("arm-970", "arm-971", "arm-trap")
 EARLY = ("_arm_init", "_OSRuntimeSignStructors", "_firstsegfromheader")
@@ -129,6 +131,10 @@ def memory(channel, regions):
                     startup.TABLE_SIZE,
                     timeout.TABLE_SIZE,
                     locks.TABLE_SIZE,
+                    timers.TABLE_SIZE,
+                    64,
+                    80,
+                    328,
                 )
                 and PA <= address <= PA + WINDOW - size
                 and address % 8 == 0,
@@ -167,7 +173,9 @@ def verify_copy(source, copy, pointer, dest, command):
 def verify(boot, calls, first, sy, case, segments, read, table=None):
     trap = case == "arm-trap"
     command = "t970lab=" + ("971" if case == "arm-971" else "970")
-    if case in locks.CASES:
+    if case in timers.CASES:
+        command = timers.command(case)
+    elif case in locks.CASES:
         command = locks.command(case)
     elif case in timeout.CASES:
         command = timeout.command(case)
@@ -193,7 +201,9 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    locking = case in locks.CASES
+    queues = case in timers.CASES
+    lock_stage = timers if queues else locks
+    locking = queues or case in locks.CASES
     later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
     timed = dispatch or case in clock.CASES
@@ -208,7 +218,7 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         extra.extend(cpu.TRACE)
     if timed:
         extra.extend(
-            locks.trace(case)
+            lock_stage.trace(case)
             if locking
             else timeout.trace(case)
             if later
@@ -288,7 +298,7 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         + (clock.regions(sy) if timed else [])
         + (startup.regions(sy, table) if dispatch else [])
         + (timeout.regions(sy) if later else [])
-        + (locks.regions(sy) if locking else [])
+        + (lock_stage.regions(sy) if locking else [])
         + ([(sy["_arm64_eventi"] - VA + PA, 8)] if stream else [])
     )
     data = verify_copy(src, copy, pointer, dest, command)
@@ -322,7 +332,7 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         )
         if dispatch:
             result.update(
-                (locks if locking else timeout if later else startup).inspect(
+                (lock_stage if locking else timeout if later else startup).inspect(
                     case, sy, first, blocks[pos + 2 :], table
                 )
             )
@@ -358,7 +368,9 @@ def image_map(
     dispatch=False,
     later=False,
     locking=False,
+    queues=False,
 ):
+    lock_stage = timers if queues else locks
     checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
     data = (*DATA, *platform.DATA) if pe_case else DATA
     if stream:
@@ -374,9 +386,9 @@ def image_map(
         checks += startup.CHECKS
         data += startup.DATA
     if later:
-        checks += locks.CHECKS if locking else timeout.CHECKS
+        checks += lock_stage.CHECKS if locking else timeout.CHECKS
         if locking:
-            data += locks.DATA
+            data += lock_stage.DATA
         data += (*timeout.DATA, "___machine_timeout_spec_arm64_ipi_test_timeout")
     binary = image.read_bytes()
     require(
@@ -417,6 +429,8 @@ def image_map(
         .read_text()
         .splitlines()
     )
+    if queues:
+        unused = timer_unavailable(unused)
     sy = {}
     nm = subprocess.check_output(["llvm-nm", "-n", image], text=True)
     for row in nm.splitlines():
@@ -439,7 +453,9 @@ def image_map(
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    locking = case in locks.CASES
+    queues = case in timers.CASES
+    lock_stage = timers if queues else locks
+    locking = queues or case in locks.CASES
     later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
     timed = dispatch or case in clock.CASES
@@ -450,7 +466,9 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
     root = base or HERE / "out/xnu"
     trap = case == "arm-trap"
     mode = (
-        "locks"
+        "timers"
+        if queues
+        else "locks"
         if locking
         else "timeouts"
         if later
@@ -488,10 +506,18 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             "fixture changed",
         )
         sy, watch, segments = image_map(
-            esp / image, pe_case, stream, threads, timed, dispatch, later, locking
+            esp / image,
+            pe_case,
+            stream,
+            threads,
+            timed,
+            dispatch,
+            later,
+            locking,
+            queues,
         )
         table = (
-            locks.layout(esp / image)
+            lock_stage.layout(esp / image)
             if locking
             else startup.layout(esp / image, timeout.COUNT, timeout.EARLY)
             if later
@@ -529,7 +555,7 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
                         "missing native clock routines",
                     )
                 tree = (
-                    locks.tree(tree, case)
+                    lock_stage.tree(tree, case)
                     if locking
                     else timeout.tree(tree, case)
                     if later
@@ -546,7 +572,7 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             cfg.write_text(
                 cfg.read_text().replace(
                     "t970lab=970",
-                    locks.command(case)
+                    lock_stage.command(case)
                     if locking
                     else timeout.command(case)
                     if later

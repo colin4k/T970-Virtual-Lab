@@ -171,11 +171,21 @@ def regions(sy, table):
     ]
 
 
-def inspect(case, sy, first, blocks, table, *, after_timeouts=False, after_locks=False):
-    early = EARLY + int(after_timeouts) + int(after_locks)
+def inspect(
+    case,
+    sy,
+    first,
+    blocks,
+    table,
+    *,
+    after_timeouts=False,
+    after_locks=False,
+    timers=False,
+):
+    early = EARLY + int(after_timeouts) + int(after_locks) + 2 * int(timers)
     completed = early + (6 if after_timeouts else 0)
     if after_locks:
-        completed += 16
+        completed += 19 if timers else 16
     phase_expected = 3 if after_locks else 2 if after_timeouts else 1
     base, original = table
     debug, boot, sort, dispatch, stop = [

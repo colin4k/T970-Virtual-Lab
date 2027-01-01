@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.16 · XNU 完成计时器初始化，进入 cpu_init
+
+云端 QEMU 的三次冷启动均完成长期计时器和启动 CPU 的本地队列初始化。指定 37 毫秒后，读回阈值 710,400 个计数，余量 71,040 个计数。当前停在 do_cpuid 入口，尚未测试中断和回调。完整内核未链接，尚未启动 macOS。
+
+[实验与 Linux 复现](docs/timers-0.16.md) · [三组实测](reports/timers.json) · [函数对比](reports/timer-compare.json) · [完整内核续编](reports/build-kernel-0.16.json) · [回归测试](reports/tests-0.16.txt)
+
 ## v0.15 · XNU 完成锁初始化并返回 arm_init
 
 云端 QEMU 三次冷启动都执行了 16 条锁初始化记录。主机读回七个锁组和六把互斥锁，确认 kernel_startup_bootstrap 返回到了 arm_init。当前停在 timer_call_init 入口，仍依赖实验注册代码。完整内核尚未链接，尚未启动 macOS。

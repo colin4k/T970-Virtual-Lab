@@ -77,7 +77,7 @@ def tree(source, case):
     )
 
 
-def trace(case, *, locks=False):
+def trace(case, *, locks=False, timers=False):
     parse = "_PE_parse_boot_argn"
     lookup = "_SecureDTLookupEntry"
     debug = "_kernel_debug_string_early"
@@ -106,7 +106,31 @@ def trace(case, *, locks=False):
         *(normal * 4),
         debug,
     ]
-    if locks:
+    if timers:
+        # The two extra tunables and three groups change equal-rank ordering.
+        calls = [
+            *clock.TRACE[:5],
+            "_lab_register",
+            "_kernel_startup_bootstrap",
+            *(["_qsort"] * 4),
+            "_kernel_startup_initialize_upto",
+            debug,
+            *(normal * 10),
+            "_ml_unsafe_kernel_text_init",
+            lookup,
+            *(normal * 3),
+            dt[0],
+            lookup,
+            lookup,
+            lookup,
+            parse,
+            *(normal * 3),
+            *dt,
+            *dt,
+            *normal,
+            debug,
+        ]
+    elif locks:
         calls = [
             *clock.TRACE[:5],
             "_lab_register",
@@ -225,8 +249,8 @@ FIELDS = (
 )
 
 
-def inspect(case, sy, first, blocks, table, *, after_locks=False):
-    early = EARLY + int(after_locks)
+def inspect(case, sy, first, blocks, table, *, after_locks=False, timers=False):
+    early = EARLY + int(after_locks) + 2 * int(timers)
     split = 1 + len(startup.DATA)
     result = startup.inspect(
         "startup-default",
@@ -236,10 +260,12 @@ def inspect(case, sy, first, blocks, table, *, after_locks=False):
         table,
         after_timeouts=True,
         after_locks=after_locks,
+        timers=timers,
     )
     rows = list(startup.RECORD.iter_unpack(blocks[0]))
     require(
-        rows[early + 1][3] == sy["___machine_timeout_spec_arm64_ipi_test_timeout"]
+        rows[early + (3 if timers else 1)][3]
+        == sy["___machine_timeout_spec_arm64_ipi_test_timeout"]
         and rows[early + 5][1:2] == (0x7FFFFFFF,),
         "unexpected timeout sequence",
     )

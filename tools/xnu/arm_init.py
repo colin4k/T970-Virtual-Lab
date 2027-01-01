@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import lock_source
+import timer_source
 from bootstrap import ROOT, sha
 from bsd import arm64e
 from entry_link import TARGET
@@ -161,7 +162,9 @@ def build(
     startup=False,
     timeouts=False,
     locks=False,
+    timers=False,
 ):
+    locks = timers or locks
     timeouts = timeouts or locks
     startup = startup or timeouts
     clock = clock or startup
@@ -237,11 +240,20 @@ def build(
     if startup:
         routines = Path("osfmk/arm64/machine_routines.c")
         registration = (SOURCE.parent / "startup/register.inc").read_bytes()
-        stage_name = "locks" if locks else "timeouts" if timeouts else "startup"
+        stage_name = (
+            "timers"
+            if timers
+            else "locks"
+            if locks
+            else "timeouts"
+            if timeouts
+            else "startup"
+        )
         if locks:
-            registration = lock_source.registration()
-            for name, data in lock_source.excerpts(work / "xnu-entry/osfmk").items():
-                if (work / "xnu-locks/osfmk" / name).read_bytes() != data:
+            selection = timer_source if timers else lock_source
+            registration = selection.registration()
+            for name, data in selection.excerpts(work / "xnu-entry/osfmk").items():
+                if (work / ("xnu-" + stage_name) / "osfmk" / name).read_bytes() != data:
                     raise ValueError(f"unexpected lock excerpt {name}")
         src = work / ("xnu-" + stage_name)
         original = (work / "xnu-bootcpu" / routines).read_bytes()
@@ -296,6 +308,11 @@ def build(
                 for name in lock_source.SOURCES
             )
             objects.append(root / "libkern/DEVELOPMENT/refcnt.o")
+        if timers:
+            objects.extend(
+                root / "osfmk/DEVELOPMENT" / Path(name).with_suffix(".o").name
+                for name in timer_source.SOURCES
+            )
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -323,6 +340,10 @@ def build(
             "locks/unused.list" if locks else "startup/unused.list"
         )
     unused = listing.read_text().splitlines()
+    if timers:
+        unused = timer_source.unavailable(unused)
+        listing = folder / "unused.list"
+        listing.write_text("".join(k + "\n" for k in unused))
     if (
         not unused
         or sorted(set(unused)) != unused
@@ -343,6 +364,7 @@ def build(
             folder,
             *(["-DLAB_WFE"] if wfe else []),
             *(["-DLAB_BOOTCPU"] if bootcpu else []),
+            *(["-DLAB_TIMERS"] if timers else []),
             *(["-DLAB_LOCKS"] if locks else []),
             *(["-DLAB_TIMEOUTS"] if timeouts else []),
             *(["-DLAB_STARTUP"] if startup else []),
@@ -527,6 +549,19 @@ def build(
         required["_arm_usimple_lock_init"] = "locks_arm.o"
         required["_lck_mtx_init"] = "lock_mtx.o"
         required["_lck_rw_init"] = "lock_rw_old.o"
+    if timers:
+        required.update(
+            {
+                "_timer_call_init": "timer_call.o",
+                "_timer_call_queue_init": "timer_call.o",
+                "_timer_call_get_priority_params": "arm_timer.o",
+                "_lck_ticket_init": "lock_ticket.o",
+                "_cpu_init": "cpu.o",
+                "_do_cpuid": "observe.o",
+                "_printf": "observe.o",
+                "_kprintf": "observe.o",
+            }
+        )
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
@@ -552,7 +587,7 @@ def build(
     if clock:
         info["mode"] = "startup" if startup else "clock"
     if timeouts:
-        info["mode"] = "locks" if locks else "timeouts"
+        info["mode"] = "timers" if timers else "locks" if locks else "timeouts"
         info["timeout_source_sha256"] = sha(src / machine)
     for key, value in (("build-info", info), ("manifest", manifest())):
         (folder / (key + ".json")).write_text(json.dumps(value, indent=2) + "\n")
@@ -566,6 +601,7 @@ if __name__ == "__main__":
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
     modes.add_argument("--bootcpu", choices=["reference", "tablet"])
+    modes.add_argument("--timers", action="store_true")
     modes.add_argument("--locks", action="store_true")
     modes.add_argument("--timeouts", action="store_true")
     modes.add_argument("--startup", action="store_true")
@@ -587,6 +623,8 @@ if __name__ == "__main__":
         output = work / "clock"
     if args.startup and not args.output:
         output = work / "startup"
+    if args.timers and not args.output:
+        output = work / "timers"
     if args.locks and not args.output:
         output = work / "locks"
     if args.timeouts and not args.output:
@@ -609,6 +647,7 @@ if __name__ == "__main__":
             args.startup,
             args.timeouts,
             args.locks,
+            args.timers,
         )
         folder.rename(output)
     print("Created", output)

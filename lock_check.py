@@ -99,9 +99,10 @@ def tree(source, case):
     return timeout.tree(source, profile(case))
 
 
-def trace(case):
-    calls = timeout.trace(profile(case), locks=True)
-    for _, _, name, _ in SPECS:
+def trace(case, *, specs=SPECS):
+    timers = len(specs) != len(SPECS)
+    calls = timeout.trace(profile(case), locks=True, timers=timers)
+    for _, _, name, _ in specs:
         calls.append("_" + name)
         if name == "lck_group_init":
             calls.extend(["_lck_grp_init_flags", "_compact_id_resolve"])
@@ -113,28 +114,38 @@ def trace(case):
             calls.extend(["_lck_rw_init", "_lck_grp_reference"])
         elif name == "usimple_lock_startup_init":
             calls.extend(["_arm_usimple_lock_init", "_hw_lock_init"])
+    if timers:
+        return calls
     return [*calls, "_timer_call_init", *clock.TRACE[5:]]
 
 
-def layout(image):
-    base, rows = startup.layout(image, COUNT, EARLY)
+def layout(image, count=COUNT, early=EARLY, specs=SPECS):
+    base, rows = startup.layout(image, count, early)
     names = {
         int(r[0], 16): r[2]
         for line in subprocess.check_output(["llvm-nm", image], text=True).splitlines()
         if len(r := line.split()) == 3
     }
-    validate(base, rows, names)
+    validate(base, rows, names, specs)
     return base, rows
 
 
-def validate(base, rows, names):
+def validate(base, rows, names, specs=SPECS):
+    if len(specs) != len(SPECS):
+        for i, suffix in enumerate(("limit_us", "interval_us"), 58):
+            require(
+                rows[i][:3] == (1, 0, 0)
+                and names.get(rows[i][3])
+                == "___startup_TUNABLES_spec_timer_scan_" + suffix,
+                "unexpected scan tunable",
+            )
     require(
-        {i for i, r in enumerate(rows) if r[0] == 3} == {r[0] for r in SPECS}
+        {i for i, r in enumerate(rows) if r[0] == 3} == {r[0] for r in specs}
         and rows[54][:3] == (1, 0, 0)
         and names.get(rows[54][3]) == "___startup_TUNABLES_spec_LcksOpts",
         "unexpected lock registration",
     )
-    for i, rank, handler, arg in SPECS:
+    for i, rank, handler, arg in specs:
         address = rows[i][3]
         require(
             rows[i][:3] == (3, rank, 0)
@@ -146,30 +157,44 @@ def validate(base, rows, names):
         )
 
 
-def regions(sy):
-    return [(((sy[k] + offset) & ~7) - VA + PA, size) for k, offset, size in WINDOWS]
+def regions(sy, windows=WINDOWS):
+    return [(((sy[k] + offset) & ~7) - VA + PA, size) for k, offset, size in windows]
 
 
-def inspect(case, sy, first, blocks, table):
+def inspect(
+    case,
+    sy,
+    first,
+    blocks,
+    table,
+    *,
+    specs=SPECS,
+    groups_in_order=GROUPS,
+    windows=WINDOWS,
+    mutexes=MUTEXES,
+    ticket_groups=(),
+):
+    timers = len(specs) != len(SPECS)
+    count = len(groups_in_order)
     split = 1 + len(startup.DATA) + len(timeout.DATA)
     result = timeout.inspect(
-        profile(case), sy, first, blocks[:split], table, after_locks=True
+        profile(case), sy, first, blocks[:split], table, after_locks=True, timers=timers
     )
     rows = list(startup.RECORD.iter_unpack(blocks[0]))
     require(
         [(s, r, a) for s, r, _, a in rows if s == 3]
-        == [(3, rank, table[1][i][3]) for i, rank, _, _ in SPECS],
+        == [(3, rank, table[1][i][3]) for i, rank, _, _ in specs],
         "wrong sorted lock arguments",
     )
     seen = set()
-    for i, _, name, arg in SPECS:
+    for i, _, name, arg in specs:
         if name not in seen and arg:
             require(
                 first["_" + name]["X00"] == table[1][i][3],
                 f"wrong first argument for {name}",
             )
         seen.add(name)
-    data = {(k, off): b for (k, off, _), b in zip(WINDOWS, blocks[split:], strict=True)}
+    data = {(k, off): b for (k, off, _), b in zip(windows, blocks[split:], strict=True)}
     debug = int(case != "locks-default")
     for k in ATTRS:
         require(
@@ -177,16 +202,17 @@ def inspect(case, sy, first, blocks, table):
         )
     flags = debug << 18
     groups = {}
-    for index, (k, name, mutex, rw) in enumerate(GROUPS):
+    for index, (k, name, mutex, rw) in enumerate(groups_in_order):
         raw = data[k, 0]
         require(
-            struct.unpack_from("<6I", raw) == (1, index | flags, 0, 0, mutex, rw)
+            struct.unpack_from("<6I", raw)
+            == (1, index | flags, 0, int(name in ticket_groups), mutex, rw)
             and raw[24:] == name.encode().ljust(32, b"\0"),
             f"wrong lock group {k}",
         )
         groups[name] = {"id": index, "mutexes": mutex, "rw": rw}
     profiles = []
-    for k, off, group in MUTEXES:
+    for k, off, group in mutexes:
         words = struct.unpack("<4I", data[k, off])
         profiles.append(words[2] >> 31)
         require(
@@ -200,18 +226,18 @@ def inspect(case, sy, first, blocks, table):
     )
     require(
         struct.unpack("<Q", data["_lck_grp_table", 0])[0] == sy["_lck_grp_table_array0"]
-        and struct.unpack_from("<II", data["_lck_grp_table", 216], 4) == (7, 7)
-        and struct.unpack("<7Q", data["_lck_grp_table_array0", 0])
-        == (0, *(sy[k] for k, *_ in GROUPS[1:])),
+        and struct.unpack_from("<II", data["_lck_grp_table", 216], 4) == (count, count)
+        and struct.unpack(f"<{count}Q", data["_lck_grp_table_array0", 0])
+        == (0, *(sy[k] for k, *_ in groups_in_order[1:])),
         "wrong compact group table",
     )
     result["locks"] = {
-        "callbacks": len(SPECS),
+        "callbacks": len(specs),
         "groups": groups,
         "lcks": debug,
         "profiled_mutexes": sum(profiles),
-        "mutexes": len(MUTEXES),
+        "mutexes": len(mutexes),
         "reserved_slot_zero_cleared": True,
-        "timer_call_init_executed": False,
+        "timer_call_init_executed": timers,
     }
     return result

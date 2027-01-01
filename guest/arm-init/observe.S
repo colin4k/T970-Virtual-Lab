@@ -33,7 +33,19 @@ _kernel_debug_string_early:
     b _lab_register
 1:  ret
 .zerofill __DATA,__bss,_lab_registered,4,2
-#ifdef LAB_LOCKS
+#ifdef LAB_TIMERS
+// Timer diagnostics only. Both print calls are watched, no console output.
+.globl _printf
+_printf:
+    mov w0, #0
+    ret
+.globl _kprintf
+_kprintf:
+    ret
+// Stop after the initial boot CPU timer queue, before CPUID probing.
+.globl _do_cpuid
+_do_cpuid:
+#elif defined(LAB_LOCKS)
 .globl _timer_call_init
 _timer_call_init:
 #elif defined(LAB_TIMEOUTS)
