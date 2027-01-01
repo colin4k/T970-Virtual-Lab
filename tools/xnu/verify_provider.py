@@ -172,6 +172,7 @@ def relink(
     chained=False,
     member=False,
     reserve=None,
+    regions=(),
 ):
     cmd = shlex.split((directory / ".LDFLAGS").read_text().rstrip("\0\n"))
     lib = cmd.pop()
@@ -192,6 +193,21 @@ def relink(
         )
         order.remove("__LASTDATA_CONST")
         order.insert(order.index("__DATA_CONST") + 1, "__LASTDATA_CONST")
+        if regions:
+            check(reserve is None, "mixed reservation layouts")
+            cmd.append("-Wl,-no_zero_fill_sections")
+            for anchor, name, prot, region in regions:
+                check(
+                    "," not in str(region) and region.stat().st_size % 16384 == 0,
+                    "invalid reservation",
+                )
+                order.insert(order.index(anchor) + 1, name)
+                cmd.extend(
+                    [
+                        f"-Wl,-sectcreate,{name},__slots,{region}",
+                        f"-Wl,-segprot,{name},{prot},{prot}",
+                    ]
+                )
         if reserve is not None:
             check(
                 reserve.stat().st_size in (16384, 32768) and "," not in str(reserve),

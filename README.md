@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.27 · Image4 和 AMFI 注册已返回
+
+云端 QEMU 加载六个 25F71 扩展，启动回调均返回 0。提供完整实验设备树并启用 UniXNU 的早期 AMFI 注册后，XNU 进入静态信任缓存加载，随后在 AMFI 查询链表时发生数据访问异常。尚未启动 macOS 用户空间。
+
+[研究与复现](docs/image4-0.27.md) · [七次对照](reports/image4-0.27/controls.json) · [两次早期注册](reports/image4-0.27/early.json) · [测试结果](reports/tests-0.27.txt)
+
 ## v0.26 · IOKit 目录可见性与扩展启动状态
 
 云端 QEMU 的 12 次冷启动中，有 4 次在扩展连续三次启动失败后仍查到它的驱动描述。重试成功且允许单独发布时，三次提交只触发了一次新驱动通知。实验使用无实际设备的合成描述，尚未验证设备匹配。所有启动仍停在 Image4 接口缺失处。

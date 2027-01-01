@@ -1,0 +1,68 @@
+Linux cloud host / QEMU TCG. No GitHub Actions.
+Default discovery: python3 -B -m unittest discover -s tests -v
+
+----------------------------------------------------------------------
+Ran 186 tests in 1.268s
+
+OK (skipped=35)
+
+Selected private-input suites (overlap with default discovery):
+test_build (test_linked_boot.LinkedBoot.test_build) ... ok
+test_control (test_linked_boot.LinkedBoot.test_control) ... ok
+test_iokit (test_linked_boot.LinkedBoot.test_iokit) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 4.599s
+
+OK
+test_mixed_runs (test_fileset.Collection.test_mixed_runs) ... ok
+test_prelink_payload (test_fileset.Collection.test_prelink_payload) ... ok
+test_private_member (test_fileset.Collection.test_private_member) ... ok
+test_run_modes (test_fileset.Collection.test_run_modes) ... ok
+test_saved_matrix (test_fileset.Collection.test_saved_matrix) ... ok
+test_word (test_fileset.Collection.test_word) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 4.127s
+
+OK
+test_archive_rejected_before_unpacking (test_provider.Provider.test_archive_rejected_before_unpacking) ... ok
+test_compare_observations (test_provider.Provider.test_compare_observations) ... ok
+test_control (test_provider.Provider.test_control) ... ok
+test_direct_bl (test_provider.Provider.test_direct_bl) ... ok
+test_missing_evidence (test_provider.Provider.test_missing_evidence) ... ok
+test_private_kernel (test_provider.Provider.test_private_kernel) ... ok
+test_profile_rejects_missing_provider (test_provider.Provider.test_profile_rejects_missing_provider) ... ok
+test_recorded_registration (test_provider.Provider.test_recorded_registration) ... ok
+test_replace_only_original (test_provider.Provider.test_replace_only_original) ... ok
+test_short_trace (test_provider.Provider.test_short_trace) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.743s
+
+OK
+test_checkpoint_collisions (test_catalogue.Catalogue.test_checkpoint_collisions) ... ok
+test_invalid_observations (test_catalogue.Catalogue.test_invalid_observations) ... ok
+test_profiles (test_catalogue.Catalogue.test_profiles) ... ok
+test_rebuild (test_catalogue.Catalogue.test_rebuild) ... ok
+test_saved_observations (test_catalogue.Catalogue.test_saved_observations) ... ok
+test_wrong_mode (test_catalogue.Catalogue.test_wrong_mode) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 13.879s
+
+OK
+
+Image4 suite:
+test_adt (test_image4.Image4.test_adt) ... ok
+test_chain (test_image4.Image4.test_chain) ... ok
+test_control_series (test_image4.Image4.test_control_series) ... ok
+test_early_policy (test_image4.Image4.test_early_policy) ... ok
+test_linker_range (test_image4.Image4.test_linker_range) ... ok
+test_missing_trace (test_image4.Image4.test_missing_trace) ... ok
+test_wrong_input (test_image4.Image4.test_wrong_input) ... ok
+test_wrong_registration (test_image4.Image4.test_wrong_registration) ... ok
+ruff check .
+All checks passed!
+ruff format --check .
+130 files already formatted

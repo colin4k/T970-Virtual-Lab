@@ -1,0 +1,425 @@
+"""Private 25F71 VMA2 Image4 experiment. Only build in an ephemeral directory."""
+
+import json
+import plistlib
+import re
+import struct
+import subprocess
+from pathlib import Path
+
+import extension_audit as audit
+import lab_fileset as lab
+from inventory import require
+from lab_fileset import PAD, VA
+from linked_boot import digest
+from tools.xnu import macos265
+from tools.xnu import verify_provider as build
+from tools.xnu.fetch_kc import pinned
+
+MASK = (1 << 64) - 1
+REGIONS = (
+    ("-Wl,-segment_order,__TEXT", "__LAB_HEADER", "r--", 0x190000, 0x780000),
+    ("__LASTDATA_CONST", "__LAB_CONST", "r--", 0x8B4000, 0xE98000),
+    ("__LAB_CONST", "__LAB_FRONT", "r-x", 0xE98000, 0x2088000),
+    ("__TEXT_EXEC", "__LAB_CODE", "r-x", 0x29DC000, 0x354C000),
+    ("__DATA", "__LAB_DATA", "rw-", 0x36AC000, 0x3BA0000),
+)
+# Two copies of the same inline constant table contain a word resembling
+# a B instruction. Verify both windows against the pinned input.
+LITERALS = {0x2A028CC, 0x2A0980C}
+WINDOW = "1c3055a260a2a2d726ff4558ec5379bae86b83c24a9d60bf08fffa4836d0a8b5"
+
+
+def early_link(work, folder, base):
+    # Build the UniXNU registration hook in a private copy. Only the kext
+    # loader translation unit changes. Reuse the stock kernel PRNG object.
+    path = "libkern/c++/OSKext.cpp"
+    src = work / "xnu-kernel" / path
+    copy = folder / path
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(
+        pinned(src, "9de4165fa6399f653e0bc5c1eeb0ac37af0e02f9f36655e96a749ec632547d2c")
+    )
+    patch = pinned(
+        work / "core/patches/xnu-12377/native-security-init.patch",
+        "03f8feda7480bd915ca19d1f040ed590c8474847de89b237914de3f6673b2943",
+    )
+    env = build.environment(work)
+    subprocess.run(
+        ["git", "apply", "-"],
+        input=patch,
+        cwd=folder,
+        env=dict(env, GIT_CEILING_DIRECTORIES=str(folder.parent)),
+        check=True,
+    )
+    obj = base / "libkern/DEVELOPMENT/OSKext.cpo"
+    entry = json.loads(Path(str(obj) + ".json").read_text().strip().rstrip(","))
+    cmd = entry["arguments"]
+    require(
+        entry["directory"] == str(obj.parent)
+        and cmd.count(str(src)) == 1
+        and cmd.count("-o") == 1
+        and cmd[cmd.index("-o") + 1] == obj.name
+        and "-fptrauth-function-pointer-type-discrimination" in cmd,
+        "unexpected OSKext flags",
+    )
+    output = folder / obj.name
+    cmd[cmd.index(str(src))] = str(copy)
+    cmd[cmd.index("-o") + 1] = str(output)
+    subprocess.run(cmd, env=env, cwd=obj.parent, check=True)
+    lines = (base / "link.filelist").read_text().splitlines()
+    require(lines.count(str(obj)) == 1, "unexpected OSKext object count")
+    lines[lines.index(str(obj))] = str(output)
+    filelist = folder / "link.filelist"
+    filelist.write_text("\n".join(lines) + "\n")
+    return filelist
+
+
+def link(work, folder, early=False):
+    work = work.resolve()
+    base = work / "ios-obj-kernel" / build.TARGET
+    regions = []
+    for after, name, prot, lo, hi in REGIONS:
+        region = folder / name
+        with region.open("xb") as f:
+            f.truncate(hi - lo)
+        regions.append((after, name, prot, region.resolve()))
+    target = folder / "big.macho"
+    filelist = (
+        early_link(work, folder.resolve(), base) if early else base / "link.filelist"
+    )
+    build.relink(
+        base,
+        filelist,
+        target.resolve(),
+        build.environment(work),
+        chained=True,
+        member=True,
+        regions=regions,
+    )
+    return target
+
+
+def branch(pc, target):
+    distance = target - pc
+    require(
+        pc % 4 == target % 4 == 0 and -(1 << 27) <= distance < 1 << 27,
+        "invalid branch displacement",
+    )
+    return 0x14000000 | ((distance // 4) & 0x3FFFFFF)
+
+
+def chain_word(site, following, record):
+    target, auth, key, div, ad = record
+    stride = (following - site) // 4 if following // 4096 == site // 4096 else 0
+    require(
+        site % 4 == following % 4 == 0
+        and (not following or following > site)
+        and 0 <= stride < 1024
+        and 0 <= target - VA < 1 << 30,
+        "bad chain",
+    )
+    word = (stride << 51) | (target - VA)
+    if auth:
+        word |= 1 << 63 | key << 49 | ad << 48 | div << 32
+    return word
+
+
+def install(raw, image, reserved, delta):
+    for s in image.segments:
+        a = s["command_offset"] - PAD
+        if s["name"] == "__LINKEDIT":
+            continue
+        p = s["fileoff"] - PAD
+        size = s["size"]
+        prot = struct.unpack_from("<II", image.data, a + PAD + 56)
+        require(
+            s["va"] + delta == VA + s["fileoff"]
+            and size == s["filesize"]
+            and any(
+                lo <= p + PAD
+                and p + PAD + size <= hi
+                and (
+                    prot[1] == mode
+                    or (s["name"] == "__DATA_CONST" and mode == 1 and prot == (3, 3))
+                )
+                for lo, hi, mode in reserved
+            )
+            and not any(raw[p : p + size]),
+            "overlap or unexpected mapping",
+        )
+        raw[p : p + size] = image.read(s["va"], size)
+    for s in image.segments:
+        a = s["command_offset"] - PAD
+        if s["name"] == "__LINKEDIT":
+            struct.pack_into("<QQQQ", raw, a + 24, 0, 0, 0, 0)
+            continue
+        for x in [a + 24] + [a + 104 + j * 80 for j in range(lab.u32(raw, a + 64))]:
+            struct.pack_into("<Q", raw, x, struct.unpack_from("<Q", raw, x)[0] + delta)
+    for c, a, z in image.commands:
+        if c == 2:
+            struct.pack_into("4I", raw, a - PAD + 8, 0, 0, 0, 0)
+
+
+def assemble(reader, source, original, early=False):
+    require(digest(original) == macos265.CACHES["vma2"][-1], "wrong VMA2 collection")
+    native = reader.Image(source)
+    cache = reader.Image(original)
+    _, bundles, images, apple = audit.components(reader, cache)
+    require(
+        len(images) == 6 and len(bundles) == 13 and native.base == VA + PAD,
+        "unexpected closure",
+    )
+    roots, top, end = lab.root_segments(native, module=True, front=True)
+    segments = {s["name"]: s for s in native.segments}
+    reserved = []
+    for _, n, prot, lo, hi in REGIONS:
+        s = segments[n]
+        require(
+            s["va"] == VA + lo
+            and s["fileoff"] == lo - PAD
+            and s["size"] == s["filesize"] == hi - lo
+            and not any(native.read(s["va"], hi - lo)),
+            "reservation moved: " + n,
+        )
+        reserved.append((lo, hi, {"r--": 1, "r-x": 5, "rw-": 3}[prot]))
+    raw = bytearray(source)
+    sy = apple.symbols()
+    ns = reader.external_definitions(native)
+    owner = reader.owner_of(cache, original)
+    fix = native.fixups()
+    base_count = len(fix)
+    delta = VA - cache.base
+    register = audit.address(apple, "_img4_interface_register")
+    amfi_register = audit.address(apple, "_amfi_interface_register")
+    amfi_returns = []
+    returns = []
+    bridges = {}
+    tables = set()
+
+    def bind(t):
+        if owner(t) in images:
+            return t + delta
+        require(owner(t) == lab.NAME, "target outside dependency closure")
+        matches = {ns[s] for s in sy.get(t, ()) if s in ns}
+        require(len(matches) == 1, "unresolved or ambiguous kernel import")
+        return matches.pop()
+
+    more = []
+    for n, i in images.items():
+        install(raw, i, reserved, delta)
+        d = bundles[n]
+        for key in (
+            "_PrelinkExecutableLoadAddr",
+            "_PrelinkExecutableSourceAddr",
+            "_PrelinkKmodInfo",
+        ):
+            d[key] = (d[key] & MASK) + delta
+        k = d["_PrelinkKmodInfo"]
+        require(
+            struct.unpack_from("<Q", raw, k - VA - PAD + 156)[0] == i.base,
+            "bad kmod base",
+        )
+        struct.pack_into("<Q", raw, k - VA - PAD + 156, i.base + delta)
+        name = n.encode() + b"\0"
+        name = name.ljust((len(name) + 7) & ~7, b"\0")
+        more.append(
+            struct.pack(
+                "<IIQQII",
+                lab.ENTRY,
+                32 + len(name),
+                i.base + delta,
+                i.base - cache.base,
+                32,
+                0,
+            )
+            + name
+        )
+        t = next(s for s in i.segments if s["name"] == "__TEXT_EXEC")
+        for off in range(t["fileoff"], t["fileoff"] + t["filesize"], 4):
+            instruction = lab.u32(original, off)
+            if instruction & 0x7C000000 != 0x14000000:
+                continue
+            if off in LITERALS:
+                require(
+                    digest(original[off - 32 : off + 32]) == WINDOW,
+                    "changed literal table",
+                )
+                tables.add(off)
+                continue
+            imm = instruction & 0x3FFFFFF
+            target = cache.base + off + ((imm ^ 0x2000000) - 0x2000000) * 4
+            if owner(target) != lab.NAME:
+                continue
+            if target == register and n == audit.IMAGE4 and instruction >> 31:
+                returns.append(VA + off + 4)
+            if target == amfi_register and n == audit.AMFI and instruction >> 31:
+                amfi_returns.append(VA + off + 4)
+            v = bind(target)
+            a = target - cache.base - PAD
+            w = branch(target + delta, v)
+            require(
+                0x2BF8000 <= a + PAD < 0x354C000
+                and lab.u32(raw, a) in (0, w)
+                and native.section(v)["segment"] == "__TEXT_EXEC",
+                "invalid branch destination",
+            )
+            struct.pack_into("<I", raw, a, w)
+            bridges[target + delta] = v
+    require(tables == LITERALS, "missing literal tables")
+    for a, (t, *flags) in cache.fixups().items():
+        if owner(a) in images:
+            require(a + delta not in fix, "fixup collision")
+            fix[a + delta] = (bind(t), *flags)
+    sites = sorted(fix)
+    for a, b in zip(sites, sites[1:] + [0], strict=True):
+        struct.pack_into("<Q", raw, a - VA - PAD, chain_word(a, b, fix[a]))
+
+    initializer = audit.address(images[audit.AMFI], "_amfi_register_mac_policy") + delta
+    if early:
+        require(
+            bundles[audit.AMFI].get("AppleSecurityExtension") is True
+            and images[audit.AMFI].section(initializer - delta)["segment"]
+            == "__TEXT_EXEC",
+            "invalid AMFI entry",
+        )
+        bundles[audit.AMFI]["_NativePrelinkEarlySecurityInit"] = initializer
+    xml = plistlib.dumps({"_PrelinkInfoDictionary": list(bundles.values())})
+    info = (
+        re.sub(
+            rb"<integer>(-?[0-9]+)</integer>",
+            lambda m: (
+                b'<integer size="64">' + hex(int(m[1]) & MASK).encode() + b"</integer>"
+            ),
+            xml,
+        )
+        + b"\0"
+    )
+    size = (len(info) + PAD - 1) & -PAD
+    roots.append(lab.seg("__PRELINK_INFO", top, size, top - VA, size, 1))
+    blob = lab.convert(native, roots, raw, fix)
+    off, limit = struct.unpack_from("<II", raw, native.command(lab.FIX)[0] + 8)
+    raw[off : off + limit] = bytes(limit)
+    off = len(raw)
+    raw.extend(blob)
+    last = segments["__LINKEDIT"]
+    require(last["fileoff"] + last["filesize"] == off, "unexpected linkedit")
+    pos = ((len(raw) + PAD - 1) & -PAD) + PAD
+    top = VA + pos
+    roots[-2] = lab.seg(
+        "__LINKEDIT",
+        last["va"],
+        top - last["va"],
+        last["fileoff"] + PAD,
+        len(raw) - last["fileoff"],
+        1,
+    )
+    section = struct.pack(
+        "<16s16sQQ8I", b"__info", b"__PRELINK_INFO", top, len(info), pos, *([0] * 7)
+    )
+    roots[-1] = lab.seg("__PRELINK_INFO", top, size, pos, size, 1, section)
+
+    # XNU maps coalesced executable pages before its own text OR after
+    # __LAST. The trailing RX reservation here precedes __KLD, so include
+    # it in the native RX mapping. Never give it write permission.
+    text = segments["__TEXT_EXEC"]
+    tail = segments["__LAB_CODE"]
+    require(
+        text["va"] + text["size"] == tail["va"]
+        and tail["va"] + tail["size"] == segments["__KLD"]["va"],
+        "unexpected RX layout",
+    )
+    for field in (32, 48):
+        struct.pack_into(
+            "<Q", raw, text["command_offset"] + field, text["size"] + tail["size"]
+        )
+    lab.relocate_headers(native, raw, end)
+    at, n = native.command(5)
+    commands = [
+        *roots,
+        source[at : at + n],
+        struct.pack("<4I", lab.FIX, 16, off + PAD, len(blob)),
+        struct.pack(
+            "<IIQQII24s", lab.ENTRY, 56, native.base, PAD, 32, 0, lab.NAME.encode()
+        ),
+        *more,
+    ]
+    cmd = b"".join(commands)
+    head = source[:12] + struct.pack("<5I", 12, len(commands), len(cmd), 0, 0) + cmd
+    require(len(head) <= PAD, "header overflow")
+    out = (head.ljust(PAD, b"\0") + raw).ljust(pos, b"\0") + info.ljust(size, b"\0")
+    kc = reader.Image(out)
+    require(
+        kc.fixups() == fix and set(kc.entries) == {lab.NAME, *images},
+        "collection mismatch",
+    )
+    for s in kc.segments:
+        maximum, initial = struct.unpack_from("<II", out, s["command_offset"] + 56)
+        require(maximum == initial and initial in (1, 3, 5), "root protection mismatch")
+    require(
+        len(bridges) == 357 and len(fix) - base_count == 12677,
+        "unexpected VMA2 import counts",
+    )
+    for pc, target in bridges.items():
+        require(lab.u32(out, pc - VA) == branch(pc, target), "modified kernel bridge")
+    starts = {}
+    points = {}
+    for n, i in images.items():
+        s = next(s for s in i.segments if s["name"] == "__TEXT_EXEC")
+        require(
+            kc.read(s["va"] + delta, s["size"]) == cache.read(s["va"], s["size"]),
+            "changed extension code",
+        )
+        for sect in i.sections:
+            if sect["name"] == "__fips_hmacs":
+                require(
+                    kc.read(sect["va"] + delta, sect["size"])
+                    == cache.read(sect["va"], sect["size"]),
+                    "changed integrity field",
+                )
+        starts[n] = fix[bundles[n]["_PrelinkKmodInfo"] + 180][0]
+        for a, names in i.symbols().items():
+            if "___panic_npx" in names:
+                points[a + delta] = "panic_npx"
+    for n in ("__TEXT_EXEC", "__KLD"):
+        s = segments[n]
+        require(
+            kc.read(s["va"], s["size"]) == native.read(s["va"], s["size"]),
+            "changed kernel code",
+        )
+    require(len(returns) == 1, "unexpected Image4 registration call")
+    require(
+        len(amfi_returns) == 1
+        and audit.address(images[audit.AMFI], "_AMFI") + delta == VA + 0xA69F30,
+        "unexpected AMFI interface",
+    )
+    points[amfi_returns[0]] = "amfi.return"
+    points[returns[0]] = "image4.return"
+    points.update({a: n for n, a in starts.items()})
+    points[initializer] = "amfi_policy"
+    interface = audit.address(images[audit.IMAGE4], "___interface") + delta
+    return (
+        out,
+        points,
+        interface,
+        {
+            "early_amfi": early,
+            "member_sha256": digest(source),
+            "collection_sha256": digest(out),
+            "input_sha256": digest(original),
+            "bundles": list(bundles),
+            "extensions": list(starts),
+            "code_identical": True,
+            "integrity_fields_identical": True,
+            "bridges": len(bridges),
+            "kernel_fixups": base_count,
+            "extension_fixups": len(fix) - base_count,
+            "fixups_roundtrip": True,
+        },
+    )
+
+
+def prepare(work, folder, prelink, cache, early=False):
+    original = pinned(cache, macos265.CACHES["vma2"][-1])
+    image = link(work, folder, early)
+    return image, assemble(audit.readers(prelink), image.read_bytes(), original, early)

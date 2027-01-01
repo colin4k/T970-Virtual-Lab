@@ -58,7 +58,7 @@ def seg(name, addr, size, off, length, prot, section=b""):
     )
 
 
-def root_segments(image, *, module=False):
+def root_segments(image, *, module=False, front=False):
     by = {s["name"]: s for s in image.segments}
     groups = [
         ("__PRELINK_TEXT", 1, ["__TEXT"]),
@@ -73,6 +73,9 @@ def root_segments(image, *, module=False):
     if module:
         for index, slot in zip((0, 1, 2, 4), lab_module.SLOTS, strict=True):
             groups[index][2].append(slot)
+    if front:
+        require(module, "front reservation requires a module layout")
+        groups[2][2][:] = ["__LAB_FRONT", "__TEXT_EXEC", "__LAB_CODE", "__KLD"]
     require(
         {n for _, _, names in groups for n in names}
         == {s["name"] for s in image.segments if s["size"]},
@@ -98,7 +101,8 @@ def root_segments(image, *, module=False):
             seg(name, start, top - start, first["fileoff"] + PAD, length, prot)
         )
     require(
-        by["__LAST"]["va"] == by["__LAB_CODE" if module else "__KLDDATA"]["va"],
+        by["__LAST"]["va"]
+        == by["__LAB_CODE" if module and not front else "__KLDDATA"]["va"],
         "wrong text boundary",
     )
     return roots, top, by["__LAB_DATA" if module else "__BOOTDATA"]["va"]
@@ -160,7 +164,7 @@ def relocate_headers(image, raw, data_end):
             continue
         if kind == 25:
             s = next(s for s in image.segments if s["command_offset"] == at)
-            if s["name"] in lab_module.SLOTS:
+            if s["name"] in (*lab_module.SLOTS, "__LAB_FRONT"):
                 # Keep the original section ordinals for symbols, but transfer
                 # the reserved ranges to the second fileset member.
                 require(u32(raw, at + 64) == 1, "unexpected reservation")

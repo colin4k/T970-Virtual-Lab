@@ -174,17 +174,21 @@ def watchpoints(sy):
     return watch
 
 
-def capture(cmd, watch, seconds):
+def capture(cmd, watch, seconds, *, through_faults=False):
     filt = ",".join(hex(pc) + "+4" for pc in watch)
     deadline = time.monotonic() + seconds
     serial, trace = bytearray(), bytearray()
     marker = f" PC={next(k for k, v in watch.items() if v == '__start'):016x} ".encode()
-    verifying = provider_trace.ENTRY in watch.values()
+    verifying = through_faults or provider_trace.ENTRY in watch.values()
     stops = tuple(
         f" PC={pc:016x} ".encode()
         for pc, name in watch.items()
         if name == "_panic"
-        or (name.startswith("vector-") and "summary_cleared" not in watch.values())
+        or (
+            not through_faults
+            and name.startswith("vector-")
+            and "summary_cleared" not in watch.values()
+        )
     )
     started = False
     with (
@@ -226,7 +230,7 @@ def capture(cmd, watch, seconds):
                 proc.kill()
 
 
-def analyze(boot, trace, watch, sy, image, *, module_points=None):
+def read_frames(boot, trace, watch, sy):
     matches = LOADER.findall(boot)
     require(
         len(matches) == 1 and "inputs validated; exiting boot services" in boot,
@@ -247,6 +251,11 @@ def analyze(boot, trace, watch, sy, image, *, module_points=None):
         }
         require(len(regs) == 32, "incomplete CPU frame")
         rows.append((watch[pc], regs, m.start()))
+    return rows, args
+
+
+def analyze(boot, trace, watch, sy, image, *, module_points=None):
+    rows, args = read_frames(boot, trace, watch, sy)
     if module_points and "adjust" in module_points:
         rows = lab_module.classify_summary(rows, trace, sy)
     names = [name for name, _, _ in rows]
@@ -528,6 +537,41 @@ def experiment(
                 symbol in sy and sy[symbol] not in watch, "missing fileset checkpoint"
             )
             watch[sy[symbol]] = symbol
+    if fileset is None:
+        binary = image.read_bytes()
+    require(digest(binary) == info["sha256"], "kernel changed")
+    if fileset is not None:
+        prelink_trace.extend(binary, sy, watch)
+        if catalogue is not None:
+            catalogue_trace.extend(sy, watch)
+        if probe_link is not None:
+            lab_module.extend(binary, sy, watch, layout["points"])
+    if provider:
+        provider_trace.extend(binary, sy, watch)
+    if extensions:
+        extend_loader(sy, watch)
+    boot, trace, env = launch(work, case, binary, watch, seconds)
+    result = analyze(
+        boot,
+        trace,
+        watch,
+        sy,
+        binary,
+        module_points=layout["points"] if probe_link is not None else None,
+    )
+    if probe_link is not None:
+        result["layout"] = {k: v for k, v in layout.items() if k != "points"}
+    if extensions:
+        result["extension_entries"] = {
+            n: result["path"].count(n) for n in EXTENSIONS.values()
+        }
+    if provider:
+        # Host-side run label only. Do not hash or expose the ADT seed.
+        result["observation_id"] = secrets.token_hex(12)
+    return {"kernel": info, **env, **result}
+
+
+def launch(work, case, binary, watch, seconds, *, adt_extra=None, through_faults=False):
     base = work / "running"
     config = boards()
     exe, fw = vm_tools(None, "tcg")
@@ -544,22 +588,8 @@ def experiment(
         manifest = json.loads((base / "manifest.json").read_text())
         require(hashes(esp) == manifest, "modified loader fixture")
         dst = esp / "EFI/UniXNU/Payloads/kernel.macho"
-        if fileset is None:
-            shutil.copyfile(image, dst)
-        else:
-            dst.write_bytes(binary)
-        binary = dst.read_bytes()
-        require(digest(binary) == info["sha256"], "kernel changed")
-        if fileset is not None:
-            prelink_trace.extend(binary, sy, watch)
-            if catalogue is not None:
-                catalogue_trace.extend(sy, watch)
-            if probe_link is not None:
-                lab_module.extend(binary, sy, watch, layout["points"])
-        if provider:
-            provider_trace.extend(binary, sy, watch)
-        if extensions:
-            extend_loader(sy, watch)
+        dst.write_bytes(binary)
+        require(digest(dst.read_bytes()) == digest(binary), "kernel changed")
         raw = (base / "clock.adt").read_bytes()
         require(
             digest(raw)
@@ -567,6 +597,8 @@ def experiment(
             "unexpected ADT",
         )
         adt = tree(raw, case)
+        if adt_extra:
+            adt = adt_extra(adt)
         dst.with_suffix(".macho.adt").write_bytes(adt)
         cfg = esp / "EFI/UniXNU/unixnu.toml"
         require(
@@ -583,37 +615,24 @@ def experiment(
             [("esp", "fat:" + str(esp))],
         )
         cmd[cmd.index("-cpu") + 1] = "cortex-a710,cntfrq=19200000"
-        boot, trace = capture(cmd, watch, seconds)
+        boot, trace = capture(cmd, watch, seconds, through_faults=through_faults)
         require(
             "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
         )
-        result = analyze(
-            boot,
-            trace,
-            watch,
-            sy,
-            binary,
-            module_points=layout["points"] if probe_link is not None else None,
-        )
-        if probe_link is not None:
-            result["layout"] = {k: v for k, v in layout.items() if k != "points"}
-        if extensions:
-            result["extension_entries"] = {
-                n: result["path"].count(n) for n in EXTENSIONS.values()
-            }
-        if provider:
-            # Host-side run label only. Do not hash or expose the ADT seed.
-            result["observation_id"] = secrets.token_hex(12)
-    return {
-        "case": case,
-        "kernel": info,
-        "args": args,
-        "adt_bytes": len(adt),
-        "efi_sha256": digest(fw.read_bytes()),
-        "loader_sha256": manifest["EFI/UniXNU/Payloads/DarwinBoot.efi"],
-        "qemu": subprocess.check_output([exe, "--version"], text=True).splitlines()[0],
-        **result,
-    }
+    return (
+        boot,
+        trace,
+        {
+            "case": case,
+            "args": args,
+            "adt_bytes": len(adt),
+            "efi_sha256": digest(fw.read_bytes()),
+            "loader_sha256": manifest["EFI/UniXNU/Payloads/DarwinBoot.efi"],
+            "qemu": subprocess.check_output([exe, "--version"], text=True).splitlines()[
+                0
+            ],
+        },
+    )
 
 
 if __name__ == "__main__":

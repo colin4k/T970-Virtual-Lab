@@ -1,0 +1,443 @@
+{
+  "build": {
+    "early_amfi": false,
+    "member_sha256": "210b4f736afceebe8db67caeab102557e5c63306e27e9a65b051288f05eeb629",
+    "collection_sha256": "4e54ee5a43fc47e34809d1b6f274f0e4a1db31c51a8869b1c147b0ffc7af357d",
+    "input_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+    "bundles": [
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.unsupported",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.kpi.private",
+      "com.apple.kec.corecrypto",
+      "com.apple.kext.CoreTrust",
+      "com.apple.kpi.dsep",
+      "com.apple.security.AppleImage4",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.driver.AppleMobileFileIntegrity"
+    ],
+    "extensions": [
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.kec.corecrypto",
+      "com.apple.kext.CoreTrust",
+      "com.apple.security.AppleImage4",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.driver.AppleMobileFileIntegrity"
+    ],
+    "code_identical": true,
+    "integrity_fields_identical": true,
+    "bridges": 357,
+    "kernel_fixups": 115583,
+    "extension_fixups": 12677,
+    "fixups_roundtrip": true
+  },
+  "observations": [
+    {
+      "stage": "base",
+      "environment": {
+        "case": "scaled",
+        "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
+        "adt_bytes": 3156,
+        "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+        "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      },
+      "events": [
+        "com.apple.kec.corecrypto",
+        "_register_crypto_functions",
+        "_register_and_init_prng",
+        "com.apple.kext.CoreTrust",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.security.AppleImage4",
+        "_img4_interface_register",
+        "image4.return",
+        "_panic"
+      ],
+      "stop": "missing-product",
+      "results": {
+        "com.apple.kec.corecrypto": 0,
+        "com.apple.kext.CoreTrust": 0,
+        "com.apple.iokit.IOCryptoAcceleratorFamily": 0
+      },
+      "incomplete": "com.apple.security.AppleImage4",
+      "registered": true,
+      "image4_started": false,
+      "matching": false,
+      "bsd": false,
+      "prelink": {
+        "primary_calls": 1,
+        "dictionary_results": [
+          1
+        ],
+        "factory_calls": 0,
+        "init_calls": 13,
+        "matched_callers": 13,
+        "init_results": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "stage": "product",
+      "environment": {
+        "case": "scaled",
+        "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
+        "adt_bytes": 3208,
+        "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+        "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      },
+      "events": [
+        "com.apple.kec.corecrypto",
+        "_register_crypto_functions",
+        "_register_and_init_prng",
+        "com.apple.kext.CoreTrust",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.security.AppleImage4",
+        "_img4_interface_register",
+        "image4.return",
+        "_panic"
+      ],
+      "stop": "missing-manifest-properties",
+      "results": {
+        "com.apple.kec.corecrypto": 0,
+        "com.apple.kext.CoreTrust": 0,
+        "com.apple.iokit.IOCryptoAcceleratorFamily": 0
+      },
+      "incomplete": "com.apple.security.AppleImage4",
+      "registered": true,
+      "image4_started": false,
+      "matching": false,
+      "bsd": false,
+      "prelink": {
+        "primary_calls": 1,
+        "dictionary_results": [
+          1
+        ],
+        "factory_calls": 0,
+        "init_calls": 13,
+        "matched_callers": 13,
+        "init_results": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "stage": "manifest",
+      "environment": {
+        "case": "scaled",
+        "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
+        "adt_bytes": 3272,
+        "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+        "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      },
+      "events": [
+        "com.apple.kec.corecrypto",
+        "_register_crypto_functions",
+        "_register_and_init_prng",
+        "com.apple.kext.CoreTrust",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.security.AppleImage4",
+        "_img4_interface_register",
+        "image4.return",
+        "_panic"
+      ],
+      "stop": "null-iokit-node",
+      "results": {
+        "com.apple.kec.corecrypto": 0,
+        "com.apple.kext.CoreTrust": 0,
+        "com.apple.iokit.IOCryptoAcceleratorFamily": 0
+      },
+      "incomplete": "com.apple.security.AppleImage4",
+      "registered": true,
+      "image4_started": false,
+      "matching": false,
+      "bsd": false,
+      "prelink": {
+        "primary_calls": 1,
+        "dictionary_results": [
+          1
+        ],
+        "factory_calls": 0,
+        "init_calls": 13,
+        "matched_callers": 13,
+        "init_results": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "stage": "options",
+      "environment": {
+        "case": "scaled",
+        "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
+        "adt_bytes": 3324,
+        "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+        "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      },
+      "events": [
+        "com.apple.kec.corecrypto",
+        "_register_crypto_functions",
+        "_register_and_init_prng",
+        "_panic"
+      ],
+      "stop": "missing-chrp",
+      "results": {
+        "com.apple.kec.corecrypto": 0
+      },
+      "incomplete": null,
+      "registered": false,
+      "image4_started": false,
+      "matching": false,
+      "bsd": false,
+      "prelink": {
+        "primary_calls": 1,
+        "dictionary_results": [
+          1
+        ],
+        "factory_calls": 0,
+        "init_calls": 13,
+        "matched_callers": 13,
+        "init_results": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "stage": "nvram",
+      "environment": {
+        "case": "scaled",
+        "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
+        "adt_bytes": 11672,
+        "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+        "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      },
+      "events": [
+        "com.apple.kec.corecrypto",
+        "_register_crypto_functions",
+        "_register_and_init_prng",
+        "com.apple.kext.CoreTrust",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.security.AppleImage4",
+        "_img4_interface_register",
+        "image4.return",
+        "_panic"
+      ],
+      "stop": "missing-hash-method",
+      "results": {
+        "com.apple.kec.corecrypto": 0,
+        "com.apple.kext.CoreTrust": 0,
+        "com.apple.iokit.IOCryptoAcceleratorFamily": 0
+      },
+      "incomplete": "com.apple.security.AppleImage4",
+      "registered": true,
+      "image4_started": false,
+      "matching": false,
+      "bsd": false,
+      "prelink": {
+        "primary_calls": 1,
+        "dictionary_results": [
+          1
+        ],
+        "factory_calls": 0,
+        "init_calls": 13,
+        "matched_callers": 13,
+        "init_results": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "stage": "sha384",
+      "environment": {
+        "case": "scaled",
+        "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
+        "adt_bytes": 11720,
+        "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+        "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      },
+      "events": [
+        "com.apple.kec.corecrypto",
+        "_register_crypto_functions",
+        "_register_and_init_prng",
+        "com.apple.kext.CoreTrust",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.security.AppleImage4",
+        "_img4_interface_register",
+        "image4.return",
+        "com.apple.iokit.CoreAnalyticsFamily",
+        "com.apple.driver.AppleMobileFileIntegrity",
+        "_trust_cache_runtime_init",
+        "_panic"
+      ],
+      "stop": "missing-amfi",
+      "results": {
+        "com.apple.kec.corecrypto": 0,
+        "com.apple.kext.CoreTrust": 0,
+        "com.apple.iokit.IOCryptoAcceleratorFamily": 0,
+        "com.apple.security.AppleImage4": 0,
+        "com.apple.iokit.CoreAnalyticsFamily": 0,
+        "com.apple.driver.AppleMobileFileIntegrity": 0
+      },
+      "incomplete": null,
+      "registered": true,
+      "image4_started": true,
+      "matching": false,
+      "bsd": false,
+      "prelink": {
+        "primary_calls": 1,
+        "dictionary_results": [
+          1
+        ],
+        "factory_calls": 0,
+        "init_calls": 13,
+        "matched_callers": 13,
+        "init_results": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "stage": "sha384",
+      "environment": {
+        "case": "scaled",
+        "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
+        "adt_bytes": 11720,
+        "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+        "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+        "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      },
+      "events": [
+        "com.apple.kec.corecrypto",
+        "_register_crypto_functions",
+        "_register_and_init_prng",
+        "com.apple.kext.CoreTrust",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.security.AppleImage4",
+        "_img4_interface_register",
+        "image4.return",
+        "com.apple.iokit.CoreAnalyticsFamily",
+        "com.apple.driver.AppleMobileFileIntegrity",
+        "_trust_cache_runtime_init",
+        "_panic"
+      ],
+      "stop": "missing-amfi",
+      "results": {
+        "com.apple.kec.corecrypto": 0,
+        "com.apple.kext.CoreTrust": 0,
+        "com.apple.iokit.IOCryptoAcceleratorFamily": 0,
+        "com.apple.security.AppleImage4": 0,
+        "com.apple.iokit.CoreAnalyticsFamily": 0,
+        "com.apple.driver.AppleMobileFileIntegrity": 0
+      },
+      "incomplete": null,
+      "registered": true,
+      "image4_started": true,
+      "matching": false,
+      "bsd": false,
+      "prelink": {
+        "primary_calls": 1,
+        "dictionary_results": [
+          1
+        ],
+        "factory_calls": 0,
+        "init_calls": 13,
+        "matched_callers": 13,
+        "init_results": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}
