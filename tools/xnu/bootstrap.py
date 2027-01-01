@@ -43,6 +43,8 @@ STAGES = (
     "combined",
     "components",
     "thread-state",
+    "entry",
+    "kernel",
     "tablet",
 )
 

@@ -1,0 +1,1464 @@
+{
+  "stage": "entry",
+  "scope": "entry subset, not full XNU",
+  "inputs": {
+    "bsd/DEVELOPMENT/memchr.o": "1c3180ba1a60ca4dc3ed7ffa514ff37cc42139bb01a4d9acdcec4776acc333e5",
+    "bsd/DEVELOPMENT/strsep.o": "b9e879a1e673d81f49f9f3c14d240d8edbeabc4bfc0da6243f91d96a1f4b4813",
+    "pexpert/DEVELOPMENT/bootargs.o": "31aa05a7fa0883f45df64142a02b049df8adefd8b0be73aa986c7cb26e9a0252",
+    "pexpert/DEVELOPMENT/device_tree.o": "83afda2bf2f5e1d9d03ffed6b2952c7c3e375b2f261a05a77601a2b6e602d11e",
+    "pexpert/DEVELOPMENT/pe_init.o": "ba3ba663cb406007d1cffa2b33358a1f6f4f2809f249c9381ff0db2b00da9750",
+    "pexpert/DEVELOPMENT/pe_gen.o": "75a3d7f01e1c89ccdf6d762713f81c42f94f9290021f5b26065eab25311dadd5",
+    "pexpert/DEVELOPMENT/kcformat.o": "6116788bf89beba25e12959b56653e8ec403d72ab2089b7aea6c98053ce6a21c",
+    "pexpert/DEVELOPMENT/pe_bootargs.o": "7b15a1f78ad0c9923b86c7ff020609b130da8626bfb11f1beddf45a53561cbec",
+    "pexpert/DEVELOPMENT/pe_consistent_debug.o": "7196f2d26b134410c83a733fe08ddb10ecd0cd147a11913e6d2d7af645496af6",
+    "pexpert/DEVELOPMENT/pe_fiq.o": "de40469427b706d5484c4a234b81d2173217ab2edfce88c403a4143197a27677",
+    "pexpert/DEVELOPMENT/pe_identify_machine.o": "6012035944e77bde62a7dbf9f377b8ae7482bcc19c2c48f087f3957a8c169a93",
+    "pexpert/DEVELOPMENT/pe_kprintf.o": "cad471f8876a7d0b80e0d5f837e320c0beab48927626e64701e7cbd3b4964dae",
+    "pexpert/DEVELOPMENT/pe_serial.o": "170a6027a9d5144456f33a28ad91d08f7999bbeeb3f4961f26b45fec9b452d8a",
+    "pexpert/DEVELOPMENT/hwtrace.o": "862bebafee2d30b746ed710866ad9dcb59b86cd5b249781b7f6b7ef63a713f7d",
+    "pexpert/DEVELOPMENT/apt_msg.o": "4c6cfa0962eac4c984c0612c62d24cd65a1561def05dd06df36513759ec9f735",
+    "osfmk/DEVELOPMENT/status.o": "0cb7bd0ca6853a42cf1606d73ed92142a3fae249ad8b79b4d16628d0d88c640a",
+    "osfmk/DEVELOPMENT/pmap.o": "ecd1bd82548b0cb7c8a442e6cd50aca61c15b1c13d2c32512ee1df60cee7544b",
+    "osfmk/DEVELOPMENT/arm_init.o": "864a235d52ed1e9f17db890a2c752ac37542cbb06b220d31256695d0dd078741",
+    "osfmk/DEVELOPMENT/arm_vm_init.o": "6056e1b7ffb912cf7de12e99ae794c77e81b323e94e3b960d53be8d766ccbef4",
+    "osfmk/DEVELOPMENT/machine_routines_common.o": "7cc0a2f569a1a6022ffb46b2c7ee0d28b54cc8546847a96bfa58e4bc1253067a",
+    "osfmk/DEVELOPMENT/machine_routines.o": "5c0d035fbd631ccdd5196f48a4302e9986b5e2e151560b77aecc64eac806c1b6",
+    "osfmk/DEVELOPMENT/sleh.o": "0790fd02330bab237d345720f14fc416abaae91d065d1ef11aa18b859c73d94a",
+    "osfmk/DEVELOPMENT/start.o": "ecf0bd7a464179056f6b8d32ee2b7b0764ef25be3af97198e1ba1516ea3f0ebb",
+    "osfmk/DEVELOPMENT/machine_routines_asm.o": "bd0791011963929f27a87b6063e1854e22c1a5ca28005ffe91b23f5906cefe79",
+    "osfmk/DEVELOPMENT/locore.o": "99e2c615b05d0d48a9d854b58a15dbb681ce69e136f7c927f65abe10af447d44",
+    "osfmk/DEVELOPMENT/cswitch.o": "b56a8473264d2ea6411626afd844192dc027838a87021beaa469019a2edffc76",
+    "osfmk/DEVELOPMENT/data.o": "7b1b58c2c0ca3ca6ab10e7cd36b7ff9d4f7007979909d3d36c60a3431e389e84",
+    "osfmk/DEVELOPMENT/cpu.o": "7cddb60ecb6d474e4a9bb6f55ba5f07b69ad7620bae957a46f2bbe7c1fbde667",
+    "osfmk/DEVELOPMENT/cpu_common.o": "11c28acf036454356c559eb4556903cda4cb882ce52f15668374ab4ae7687ca3",
+    "osfmk/DEVELOPMENT/cpuid.o": "98653f13fa9a3dbf4396fbd6bbd09dec8f90e3d559c1c014aa1761249edaaca7",
+    "osfmk/DEVELOPMENT/pmap_data.o": "816eeafe251e2f9239cd81fb602f52b07bef8b94e4f68b9489f61b6b5918c33f",
+    "osfmk/DEVELOPMENT/pmap_misc.o": "62f49044d0f06310eb7ef4e31cb85dd10c5c5ef7acf0b82fbc39dc2e7e90bec8",
+    "osfmk/DEVELOPMENT/pmap_iommu.o": "5e8fefda4287d63fa2f7204f842dec0ffa5a3b64fc62acec4dcd5dec83c71a06",
+    "osfmk/DEVELOPMENT/machine_routines_apple.o": "646e81fe2360befaf6589ad1131bce9386fc1a94a43a12203162343977fa5647",
+    "osfmk/DEVELOPMENT/arm_timer.o": "0e808731069b0570123640fa843e84d364ad1d42da41f73889f7cfda9f5b3098",
+    "osfmk/DEVELOPMENT/rtclock.o": "c8b4de5cce65fd4c957a3b7438084eb6392f905692d8e55eb92fc1fc2931b26e",
+    "osfmk/DEVELOPMENT/startup.o": "4fcf9f2055fc8212e260ba2d814dab2e34c6d8378a66a91051cab5beb05af50d",
+    "osfmk/DEVELOPMENT/pcb.o": "00e3075ccd0daa2d40d8efa065677249f6bd5a45ccd68bb3baa9dfa8b64a897a",
+    "osfmk/DEVELOPMENT/lowmem_vectors.o": "ef9338af1e5686a2f001bfcd75c1694c85202138aab4a243740c2c67781b53f2",
+    "osfmk/DEVELOPMENT/bcopy.o": "7354b06ec86da7873ff9c13bdd8a82f5ecb4d2a3b65681c87cafe5a0d5b85857",
+    "osfmk/DEVELOPMENT/bzero.o": "7af6c670fee15406d7da279a48f0062e78387c2acb5df0ab8aebee620f8d3cf1",
+    "osfmk/DEVELOPMENT/caches.o": "b06ec327a4b22aa50539cb7e65821b4a72330038afd97229969b52ab07d07898",
+    "osfmk/DEVELOPMENT/caches_asm.o": "94f30250ba1b2767209b6b6d85b162707ebbd4be0805f3c88f1e496896a30e71",
+    "osfmk/DEVELOPMENT/strnlen.o": "e64a8f6677d32c5ee561138e9a9600e6b3010b6e0ae064c10299b9d226c5a047",
+    "osfmk/DEVELOPMENT/strncmp.o": "60c399fe7b8357d0112b3b2d24f2f696e39ab489d5e68be74154b062c2edc0a8",
+    "osfmk/DEVELOPMENT/static_if.o": "a0aa8e716a78e655d33c11311ee1046c54f51e9b01e8d67d766def26abf3269c",
+    "osfmk/DEVELOPMENT/static_if_common.o": "7e9f96f85c96d1550044076ad3e6e356127ee584a0abf539660010ae233256cc",
+    "osfmk/DEVELOPMENT/commpage.o": "2c999277545173acb40e8c7af9758b3428e7c1c56c042149747cf6a3aa835e77",
+    "osfmk/DEVELOPMENT/commpage_asm.o": "4233414034e2176eb30bfc30a847d2f0ec14736659035b30b0d3d83fb3ed69ed",
+    "osfmk/DEVELOPMENT/model_dep.o": "b189a678cd19fdd512b303aaa86a11c1e70525a47f7498b20bf0168b600c54b4",
+    "osfmk/DEVELOPMENT/processor.o": "a54888b23264b90cc7fd19d06b49fa7508cf812b5aff89c364d4575f52ad738f",
+    "osfmk/DEVELOPMENT/debug.o": "03ee61129c9cbcbff0086c65b206c1cf7606e2cbb927132378b02f4aa347567b"
+  },
+  "libraries": {
+    "libcc_kext.a": "774bd8d4a9c61be1d46127dfa2a80900cd77e051e6df5914f3ceb4fcb6df0ae7",
+    "libfirehose_kernel.a": "7c069366ba9894a8ff83153d053360c43397b64349fd6f41bec491a41f9ea96b"
+  },
+  "entry_providers": {
+    "__start": "start.o",
+    "_arm_init": "arm_init.o",
+    "_arm_vm_init": "arm_vm_init.o",
+    "_kernel_bootstrap": "startup.o",
+    "_machine_startup": "machine_routines.o",
+    "_intstack_top": "data.o",
+    "_excepstack_top": "data.o",
+    "_pmap_sign_user_ptr": "pmap.o",
+    "_pmap_auth_user_ptr": "pmap.o"
+  },
+  "no_external_definitions": [
+    "pmap_iommu.o"
+  ],
+  "relocatable": {
+    "exit_code": 0,
+    "arch": "arm64e",
+    "sha256": "1549566730e49d295c8c914b459ce761d9aa6b973c04434f65763135075b028b",
+    "undefined_count": 615
+  },
+  "dependencies": {
+    "start.o": {
+      "inputs": 13,
+      "resolved": {
+        "_ExceptionVectorsBase": [
+          "locore.o"
+        ],
+        "_arm_init": [
+          "arm_init.o"
+        ],
+        "_arm_init_cpu": [
+          "arm_init.o"
+        ],
+        "_arm_init_idle_cpu": [
+          "arm_init.o"
+        ],
+        "_bootstrap_pagetables": [
+          "arm_vm_init.o"
+        ],
+        "_const_boot_args": [
+          "arm_init.o"
+        ],
+        "_cpu_ttep": [
+          "pmap.o"
+        ],
+        "_excepstack_top": [
+          "data.o"
+        ],
+        "_intstack_top": [
+          "data.o"
+        ],
+        "_phystokv": [
+          "arm_vm_init.o"
+        ],
+        "_set_mmu_ttb": [
+          "machine_routines_asm.o"
+        ]
+      },
+      "unresolved_in_partial": [
+        "__mh_execute_header"
+      ],
+      "not_retained": [
+        "_SleepToken"
+      ],
+      "missing_in_strict": []
+    },
+    "arm_init.o": {
+      "inputs": 109,
+      "resolved": {
+        "_CpuDataEntries": [
+          "cpu_common.o"
+        ],
+        "_PAGE_SHIFT_CONST": [
+          "arm_vm_init.o"
+        ],
+        "_PE_arm_debug_enable_trace": [
+          "hwtrace.o"
+        ],
+        "_PE_consistent_debug_inherit": [
+          "pe_consistent_debug.o"
+        ],
+        "_PE_create_console": [
+          "pe_init.o"
+        ],
+        "_PE_get_default": [
+          "bootargs.o"
+        ],
+        "_PE_get_kc_base_pointers": [
+          "kcformat.o"
+        ],
+        "_PE_init_cpu": [
+          "hwtrace.o"
+        ],
+        "_PE_init_platform": [
+          "pe_init.o"
+        ],
+        "_PE_init_printf": [
+          "pe_gen.o"
+        ],
+        "_PE_parse_boot_argn": [
+          "bootargs.o"
+        ],
+        "_PE_set_kc_header": [
+          "kcformat.o"
+        ],
+        "_PE_set_kc_header_and_base": [
+          "kcformat.o"
+        ],
+        "_SecureDTGetProperty": [
+          "device_tree.o"
+        ],
+        "_SecureDTLookupEntry": [
+          "device_tree.o"
+        ],
+        "_apt_msg_init": [
+          "apt_msg.o"
+        ],
+        "_apt_msg_init_cpu": [
+          "apt_msg.o"
+        ],
+        "_arm_debug_set": [
+          "pcb.o"
+        ],
+        "_arm_vm_init": [
+          "arm_vm_init.o"
+        ],
+        "_boot_cpu_id": [
+          "processor.o"
+        ],
+        "_check_for_failure_injection": [
+          "debug.o"
+        ],
+        "_commpage_update_timebase": [
+          "commpage.o"
+        ],
+        "_configure_misc_apple_boot_args": [
+          "machine_routines_apple.o"
+        ],
+        "_configure_misc_apple_regs": [
+          "machine_routines_apple.o"
+        ],
+        "_configure_timer_apple_regs": [
+          "machine_routines_apple.o"
+        ],
+        "_cpu_bootstrap": [
+          "cpu.o"
+        ],
+        "_cpu_config_correct": [
+          "machine_routines.o"
+        ],
+        "_cpu_data_init": [
+          "cpu.o"
+        ],
+        "_cpu_idle_exit": [
+          "cpu.o"
+        ],
+        "_cpu_init": [
+          "cpu.o"
+        ],
+        "_cpu_machine_idle_init": [
+          "cpu.o"
+        ],
+        "_cpu_timebase_init": [
+          "cpu.o"
+        ],
+        "_debug_boot_arg": [
+          "debug.o"
+        ],
+        "_disable_iolog_serial_output": [
+          "pe_kprintf.o"
+        ],
+        "_enable_dklog_serial_output": [
+          "pe_kprintf.o"
+        ],
+        "_excepstack_top": [
+          "data.o"
+        ],
+        "_fiq_context_init": [
+          "machine_routines.o"
+        ],
+        "_force_immediate_debug_halt": [
+          "model_dep.o"
+        ],
+        "_intstack_top": [
+          "data.o"
+        ],
+        "_kern_feature_override": [
+          "debug.o"
+        ],
+        "_kernel_startup_bootstrap": [
+          "startup.o"
+        ],
+        "_kernel_startup_initialize_upto": [
+          "startup.o"
+        ],
+        "_kernel_startup_tunable_dt_init": [
+          "startup.o"
+        ],
+        "_kernel_startup_tunable_init": [
+          "startup.o"
+        ],
+        "_kprintf": [
+          "pe_kprintf.o"
+        ],
+        "_mach_absolute_time": [
+          "rtclock.o"
+        ],
+        "_mach_assert_jump_key": [
+          "debug.o"
+        ],
+        "_machine_set_current_thread": [
+          "cswitch.o"
+        ],
+        "_machine_startup": [
+          "machine_routines.o"
+        ],
+        "_memcpy": [
+          "bcopy.o"
+        ],
+        "_ml_default_jop_pid": [
+          "machine_routines_apple.o"
+        ],
+        "_ml_default_rop_pid": [
+          "machine_routines_apple.o"
+        ],
+        "_ml_get_boot_cpu_number": [
+          "machine_routines.o"
+        ],
+        "_ml_get_max_cpu_number": [
+          "machine_routines.o"
+        ],
+        "_ml_is_quiescing": [
+          "machine_routines_common.o"
+        ],
+        "_ml_map_cpu_pio": [
+          "machine_routines.o"
+        ],
+        "_ml_parse_cpu_topology": [
+          "machine_routines.o"
+        ],
+        "_nanoseconds_to_absolutetime": [
+          "rtclock.o"
+        ],
+        "_panic": [
+          "debug.o"
+        ],
+        "_patch_low_glo": [
+          "lowmem_vectors.o"
+        ],
+        "_pe_arm_debug_init_early": [
+          "hwtrace.o"
+        ],
+        "_percpu_slot_cpu_data": [
+          "cpu_common.o"
+        ],
+        "_percpu_slot_processor": [
+          "processor.o"
+        ],
+        "_pmap_clear_user_ttb": [
+          "pmap.o"
+        ],
+        "_processor_bootstrap": [
+          "processor.o"
+        ],
+        "_processor_should_kprintf": [
+          "processor.o"
+        ],
+        "_rtclock_early_init": [
+          "rtclock.o"
+        ],
+        "_secondary_cpu_main": [
+          "startup.o"
+        ],
+        "_segHIGHESTAuxKC": [
+          "arm_vm_init.o"
+        ],
+        "_segHIGHESTKC": [
+          "arm_vm_init.o"
+        ],
+        "_segHIGHESTNLEAuxKC": [
+          "arm_vm_init.o"
+        ],
+        "_segHIGHESTROAuxKC": [
+          "arm_vm_init.o"
+        ],
+        "_segHIGHESTROKC": [
+          "arm_vm_init.o"
+        ],
+        "_segHIGHESTRXAuxKC": [
+          "arm_vm_init.o"
+        ],
+        "_segLOWESTAuxKC": [
+          "arm_vm_init.o"
+        ],
+        "_segLOWESTKC": [
+          "arm_vm_init.o"
+        ],
+        "_segLOWESTROAuxKC": [
+          "arm_vm_init.o"
+        ],
+        "_segLOWESTROKC": [
+          "arm_vm_init.o"
+        ],
+        "_segLOWESTRXAuxKC": [
+          "arm_vm_init.o"
+        ],
+        "_serial_init": [
+          "pe_serial.o"
+        ],
+        "_serial_set_on_demand": [
+          "pe_serial.o"
+        ],
+        "_static_if_init": [
+          "static_if_common.o"
+        ],
+        "_timer_resync_deadlines": [
+          "arm_timer.o"
+        ],
+        "_vm_kernel_slide": [
+          "arm_vm_init.o"
+        ],
+        "_wfe_timeout_configure": [
+          "machine_routines.o"
+        ],
+        "_wfe_timeout_init": [
+          "machine_routines.o"
+        ],
+        "_xnu_upsi_injection_action": [
+          "debug.o"
+        ],
+        "_xnu_upsi_injection_stage": [
+          "debug.o"
+        ]
+      },
+      "unresolved_in_partial": [
+        "_OSRuntimeSignStructors",
+        "_OSRuntimeSignStructorsInFileset",
+        "___stack_chk_fail",
+        "___stack_chk_guard",
+        "__mh_execute_header",
+        "_bootprofile_wake_from_sleep",
+        "_disableConsoleOutput",
+        "_early_random",
+        "_kdebug_enable",
+        "_kdebug_wake",
+        "_kernel_debug",
+        "_kernel_debug_string_early",
+        "_kptimer_curcpu_up",
+        "_machine_timeout_init",
+        "_sched_preemption_disable_debug_mode",
+        "_serialmode",
+        "_switch_to_serial_console",
+        "_thread_bootstrap",
+        "_timer_call_init",
+        "section$end$__TEXT$__thread_starts",
+        "section$start$__TEXT$__thread_starts"
+      ],
+      "not_retained": [],
+      "missing_in_strict": [
+        "_OSRuntimeSignStructors",
+        "_OSRuntimeSignStructorsInFileset",
+        "___stack_chk_fail",
+        "___stack_chk_guard",
+        "_bootprofile_wake_from_sleep",
+        "_disableConsoleOutput",
+        "_early_random",
+        "_kdebug_enable",
+        "_kdebug_wake",
+        "_kernel_debug",
+        "_kernel_debug_string_early",
+        "_kptimer_curcpu_up",
+        "_machine_timeout_init",
+        "_sched_preemption_disable_debug_mode",
+        "_serialmode",
+        "_switch_to_serial_console",
+        "_thread_bootstrap",
+        "_timer_call_init"
+      ]
+    },
+    "status.o": {
+      "inputs": 38,
+      "resolved": {
+        "_ads_zone": [
+          "pcb.o"
+        ],
+        "_arm_debug_set32": [
+          "pcb.o"
+        ],
+        "_arm_debug_set64": [
+          "pcb.o"
+        ],
+        "_arm_user_jop_disabled": [
+          "pcb.o"
+        ],
+        "_bzero": [
+          "bzero.o"
+        ],
+        "_current_thread": [
+          "machine_routines.o"
+        ],
+        "_mach_assert_jump_key": [
+          "debug.o"
+        ],
+        "_memmove": [
+          "bcopy.o"
+        ],
+        "_ml_check_signed_state": [
+          "machine_routines_asm.o"
+        ],
+        "_ml_pac_safe_interrupts_disable": [
+          "machine_routines_asm.o"
+        ],
+        "_ml_pac_safe_interrupts_restore": [
+          "machine_routines_asm.o"
+        ],
+        "_ml_panic_on_invalid_new_cpsr": [
+          "machine_routines.o"
+        ],
+        "_ml_panic_on_invalid_old_cpsr": [
+          "machine_routines.o"
+        ],
+        "_ml_set_interrupts_enabled": [
+          "machine_routines_common.o"
+        ],
+        "_ml_sign_thread_state": [
+          "machine_routines_asm.o"
+        ],
+        "_pmap_auth_user_ptr": [
+          "pmap.o"
+        ],
+        "_pmap_sign_user_ptr": [
+          "pmap.o"
+        ]
+      },
+      "unresolved_in_partial": [
+        "_core_analytics_allocate_event",
+        "_core_analytics_send_event",
+        "_current_task",
+        "_get_bsdtask_info",
+        "_get_threadtask",
+        "_kalloc_type_impl_internal",
+        "_kfree_type_impl_internal",
+        "_lck_spin_lock_grp",
+        "_lck_spin_unlock",
+        "_os_ref_init_count_internal",
+        "_os_ref_release_barrier_internal",
+        "_proc_name_address",
+        "_read_random",
+        "_saved_state_to_thread_state32",
+        "_strlcpy",
+        "_thread_get_sigreturn_diversifier",
+        "_thread_get_sigreturn_token",
+        "_thread_lck_grp",
+        "_thread_state32_to_saved_state",
+        "_zalloc_flags",
+        "_zfree"
+      ],
+      "not_retained": [],
+      "missing_in_strict": [
+        "_core_analytics_allocate_event",
+        "_core_analytics_send_event",
+        "_current_task",
+        "_get_bsdtask_info",
+        "_get_threadtask",
+        "_kalloc_type_impl_internal",
+        "_kfree_type_impl_internal",
+        "_lck_spin_lock_grp",
+        "_lck_spin_unlock",
+        "_os_ref_init_count_internal",
+        "_os_ref_release_barrier_internal",
+        "_proc_name_address",
+        "_read_random",
+        "_saved_state_to_thread_state32",
+        "_strlcpy",
+        "_thread_get_sigreturn_diversifier",
+        "_thread_get_sigreturn_token",
+        "_thread_lck_grp",
+        "_thread_state32_to_saved_state",
+        "_zalloc_flags",
+        "_zfree"
+      ]
+    },
+    "machine_routines.o": {
+      "inputs": 115,
+      "resolved": {
+        "_CpuDataEntries": [
+          "cpu_common.o"
+        ],
+        "_Idle_context": [
+          "cswitch.o"
+        ],
+        "_PAGE_SHIFT_CONST": [
+          "arm_vm_init.o"
+        ],
+        "_PE_boot_args": [
+          "pe_bootargs.o"
+        ],
+        "_PE_parse_boot_argn": [
+          "bootargs.o"
+        ],
+        "_PE_state": [
+          "pe_init.o"
+        ],
+        "_RTClockData": [
+          "data.o"
+        ],
+        "_SecureDTGetProperty": [
+          "device_tree.o"
+        ],
+        "_SecureDTInitEntryIterator": [
+          "device_tree.o"
+        ],
+        "_SecureDTIterateEntries": [
+          "device_tree.o"
+        ],
+        "_SecureDTLookupEntry": [
+          "device_tree.o"
+        ],
+        "_Shutdown_context": [
+          "cswitch.o"
+        ],
+        "_absolutetime_to_nanoseconds": [
+          "rtclock.o"
+        ],
+        "_arm_kva_to_tte": [
+          "arm_vm_init.o"
+        ],
+        "_arm_vm_kernelcache_phys_end": [
+          "arm_vm_init.o"
+        ],
+        "_arm_vm_kernelcache_phys_start": [
+          "arm_vm_init.o"
+        ],
+        "_arm_vm_prot_finalize": [
+          "arm_vm_init.o"
+        ],
+        "_boot_cpu_id": [
+          "processor.o"
+        ],
+        "_cpu_data_alloc": [
+          "cpu_common.o"
+        ],
+        "_cpu_data_init": [
+          "cpu.o"
+        ],
+        "_cpu_data_register": [
+          "cpu.o"
+        ],
+        "_cpu_datap": [
+          "cpu_common.o"
+        ],
+        "_cpu_idle_count": [
+          "cpu.o"
+        ],
+        "_cpu_idle_tickle": [
+          "cpu_common.o"
+        ],
+        "_cpu_machine_init": [
+          "cpu_common.o"
+        ],
+        "_cpu_number": [
+          "cpu_common.o"
+        ],
+        "_cpu_signal": [
+          "cpu_common.o"
+        ],
+        "_cpu_signal_cancel": [
+          "cpu_common.o"
+        ],
+        "_cpu_signal_deferred": [
+          "cpu_common.o"
+        ],
+        "_cpu_signal_handler": [
+          "cpu_common.o"
+        ],
+        "_cpu_signal_handler_internal": [
+          "cpu_common.o"
+        ],
+        "_current_processor": [
+          "cpu_common.o"
+        ],
+        "_do_debugid": [
+          "cpuid.o"
+        ],
+        "_flush_mmu_tlb_region": [
+          "pmap.o"
+        ],
+        "_gPEClockFrequencyInfo": [
+          "pe_init.o"
+        ],
+        "_idle_proximate_io_wfe_unmasked": [
+          "cpu.o"
+        ],
+        "_kernel_bootstrap": [
+          "startup.o"
+        ],
+        "_kernel_pmap": [
+          "pmap.o"
+        ],
+        "_kernel_startup_tunable_init": [
+          "startup.o"
+        ],
+        "_kvtophys": [
+          "pmap.o"
+        ],
+        "_lockdown_done": [
+          "machine_routines_common.o"
+        ],
+        "_mach_absolute_time": [
+          "rtclock.o"
+        ],
+        "_mach_assert_jump_key": [
+          "debug.o"
+        ],
+        "_machine_conf": [
+          "machine_routines_common.o"
+        ],
+        "_ml_at_interrupt_context": [
+          "machine_routines_common.o"
+        ],
+        "_ml_default_jop_pid": [
+          "machine_routines_apple.o"
+        ],
+        "_ml_is_quiescing": [
+          "machine_routines_common.o"
+        ],
+        "_ml_non_arm64e_user_jop_pid": [
+          "machine_routines_apple.o"
+        ],
+        "_ml_set_interrupts_enabled": [
+          "machine_routines_common.o"
+        ],
+        "_nanoseconds_to_absolutetime": [
+          "rtclock.o"
+        ],
+        "_other_percpu_base": [
+          "cpu_common.o"
+        ],
+        "_panic": [
+          "debug.o"
+        ],
+        "_percpu_slot_cpu_data": [
+          "cpu_common.o"
+        ],
+        "_percpu_slot_processor": [
+          "processor.o"
+        ],
+        "_physmap_base": [
+          "arm_vm_init.o"
+        ],
+        "_phystokv": [
+          "arm_vm_init.o"
+        ],
+        "_pmap_disconnect": [
+          "pmap.o"
+        ],
+        "_pmap_find_phys": [
+          "pmap.o"
+        ],
+        "_pmap_map_high_window_bd": [
+          "pmap.o"
+        ],
+        "_pmap_remove": [
+          "pmap.o"
+        ],
+        "_pmap_valid_address": [
+          "pmap.o"
+        ],
+        "_processor_array": [
+          "processor.o"
+        ],
+        "_processor_boot": [
+          "processor.o"
+        ],
+        "_processor_init": [
+          "processor.o"
+        ],
+        "_processor_to_cpu_datap": [
+          "cpu_common.o"
+        ],
+        "_real_ncpus": [
+          "cpu_common.o"
+        ],
+        "_sched_boot_pset": [
+          "processor.o"
+        ],
+        "_strncmp": [
+          "strncmp.o"
+        ],
+        "_support_bootcpu_shutdown": [
+          "processor.o"
+        ],
+        "_thread_exception_return": [
+          "sleh.o"
+        ],
+        "_vm_kernel_slid_base": [
+          "arm_vm_init.o"
+        ],
+        "_vm_kernel_slid_top": [
+          "arm_vm_init.o"
+        ],
+        "_vm_kernel_slide": [
+          "arm_vm_init.o"
+        ],
+        "_wfe_to_deadline_or_interrupt": [
+          "cpu.o"
+        ]
+      },
+      "unresolved_in_partial": [
+        "_OSIncrementAtomic",
+        "_PEHaltRestart",
+        "___ubsan_handle_sub_overflow_minimal",
+        "_bcopy_phys",
+        "_clock_init",
+        "_current_task",
+        "_delay",
+        "_early_random",
+        "_flsll",
+        "_get_threadtask",
+        "_io_map",
+        "_kdebug_enable",
+        "_kernel_debug",
+        "_kernel_map",
+        "_kmem_free_guard",
+        "_lck_mtx_lock",
+        "_lck_mtx_lock_spin",
+        "_lck_mtx_unlock",
+        "_machine_info",
+        "_machine_read_midr",
+        "_machine_timeout_init",
+        "_printf",
+        "_random_cpu_init",
+        "_sched_clutch_dispatch",
+        "_sched_cpu_init_completed",
+        "_sched_debug_flags",
+        "_shared_region_find_key",
+        "_smr_cpu_init",
+        "_task_coalition_update_gpu_stats",
+        "_thread_get_cthread_self",
+        "_thread_set_cthread_self",
+        "_timer_queue_shutdown",
+        "_vm_page_create",
+        "_vm_page_create_canonical",
+        "_vm_page_free_list",
+        "_vm_page_kernelcache_count",
+        "_vm_page_locks",
+        "_vm_page_wire_count",
+        "_vm_page_wire_count_initial",
+        "_vm_shared_region_deallocate",
+        "_vm_shared_region_get"
+      ],
+      "not_retained": [],
+      "missing_in_strict": [
+        "_OSIncrementAtomic",
+        "_PEHaltRestart",
+        "___ubsan_handle_sub_overflow_minimal",
+        "_bcopy_phys",
+        "_clock_init",
+        "_current_task",
+        "_delay",
+        "_early_random",
+        "_flsll",
+        "_get_threadtask",
+        "_io_map",
+        "_kdebug_enable",
+        "_kernel_debug",
+        "_kernel_map",
+        "_kmem_free_guard",
+        "_lck_mtx_lock",
+        "_lck_mtx_lock_spin",
+        "_lck_mtx_unlock",
+        "_machine_info",
+        "_machine_read_midr",
+        "_machine_timeout_init",
+        "_printf",
+        "_random_cpu_init",
+        "_sched_clutch_dispatch",
+        "_sched_cpu_init_completed",
+        "_sched_debug_flags",
+        "_shared_region_find_key",
+        "_smr_cpu_init",
+        "_task_coalition_update_gpu_stats",
+        "_thread_get_cthread_self",
+        "_thread_set_cthread_self",
+        "_timer_queue_shutdown",
+        "_vm_page_create",
+        "_vm_page_create_canonical",
+        "_vm_page_free_list",
+        "_vm_page_kernelcache_count",
+        "_vm_page_locks",
+        "_vm_page_wire_count",
+        "_vm_page_wire_count_initial",
+        "_vm_shared_region_deallocate",
+        "_vm_shared_region_get"
+      ]
+    }
+  },
+  "strict": {
+    "exit_code": 1,
+    "missing_count": 598,
+    "missing": [
+      "_AMFI_bootarg_disable_mach_hardening",
+      "_CleanPoC_DcacheRegion_Force_nopreempt_nohid",
+      "_ConfigureIOKit",
+      "_IODTGetDefault",
+      "_IODTGetLoaderInfo",
+      "_InitIOKit",
+      "_KHEAP_DATA_PRIVATE",
+      "_OSAddAtomic",
+      "_OSAddAtomic16",
+      "_OSAddAtomic64",
+      "_OSCompareAndSwap16",
+      "_OSCompareAndSwap64",
+      "_OSCompareAndSwapPtr",
+      "_OSIncrementAtomic",
+      "_OSKextRemoveKextBootstrap",
+      "_OSRuntimeSignStructors",
+      "_OSRuntimeSignStructorsInFileset",
+      "_PEHaltRestart",
+      "_PEHaltRestartInternal",
+      "_PEInitiatePanic",
+      "_PESavePanicInfo",
+      "_PE_cpu_machine_init",
+      "_PE_cpu_machine_quiesce",
+      "_PE_cpu_power_check_kdp",
+      "_PE_cpu_signal",
+      "_PE_cpu_signal_cancel",
+      "_PE_cpu_signal_deferred",
+      "_PE_cpu_start_internal",
+      "_PE_handle_platform_error",
+      "_StartIOKitMatching",
+      "__NSConcreteGlobalBlock",
+      "___stack_chk_fail",
+      "___stack_chk_guard",
+      "___strncpy_chk",
+      "___ubsan_handle_add_overflow_minimal",
+      "___ubsan_handle_mul_overflow_minimal",
+      "___ubsan_handle_sub_overflow_minimal",
+      "___zone_site_register",
+      "__disable_preemption",
+      "__doprnt",
+      "__doprnt_log",
+      "__enable_preemption",
+      "__os_log_default",
+      "__vm_object_allocate",
+      "_abandon_preemption_disable_measurement",
+      "_abort_panic_transfer",
+      "_alternate_debugger_enter",
+      "_alternate_debugger_init",
+      "_amfi",
+      "_arm_sme_version",
+      "_arm_usimple_lock_init",
+      "_assert_wait",
+      "_assert_wait_timeout",
+      "_ast_check",
+      "_ast_taken_kernel",
+      "_ast_taken_user",
+      "_atm_get_diagnostic_config",
+      "_atm_init",
+      "_bcopy_phys",
+      "_bcopy_phys_with_options",
+      "_begin_panic_transfer",
+      "_bootprofile_wake_from_sleep",
+      "_bootsessionuuid_string",
+      "_bsd_init",
+      "_bsd_scale_setup",
+      "_bzero_phys",
+      "_bzero_phys_with_options",
+      "_c_buffers",
+      "_c_buffers_size",
+      "_c_segment_count",
+      "_c_segment_pages_compressed",
+      "_c_segment_pages_compressed_incore",
+      "_c_segment_pages_compressed_limit",
+      "_c_segment_pages_compressed_nearing_limit",
+      "_c_segments_limit",
+      "_c_segments_nearing_limit",
+      "_c_swappedout_count",
+      "_c_swappedout_sparse_count",
+      "_clear_wait",
+      "_clock_absolutetime_interval_to_deadline",
+      "_clock_config",
+      "_clock_delay_until",
+      "_clock_get_boottime_microtime",
+      "_clock_get_calendar_microtime",
+      "_clock_init",
+      "_clock_lock",
+      "_clock_lock_grp",
+      "_clock_service_create",
+      "_clock_timebase_init",
+      "_clrbit",
+      "_cluster_powerdown_lock",
+      "_coalitions_init",
+      "_code_signing_configuration",
+      "_code_signing_init",
+      "_commpage_text64_location",
+      "_cons_putc_locked",
+      "_consdebug_putc",
+      "_console_init",
+      "_console_suspend",
+      "_console_write_char",
+      "_console_write_unbuffered",
+      "_convert_task_array_to_ports",
+      "_copyin",
+      "_copyin_kern",
+      "_core_analytics_allocate_event",
+      "_core_analytics_send_event",
+      "_cpm_allocate",
+      "_cpu_event_register_callback",
+      "_cpu_quiescent_set_storage",
+      "_crc32",
+      "_cs_debug_unsigned_exec_failures",
+      "_cs_debug_unsigned_mmap_failures",
+      "_cs_process_enforcement_enable",
+      "_csr_check",
+      "_current_cached_proc_cred_update",
+      "_current_proc",
+      "_current_task",
+      "_delay",
+      "_developer_mode_state",
+      "_device_service_create",
+      "_disableConsoleOutput",
+      "_do_panic_stackshot",
+      "_do_pgo_reset_counters",
+      "_do_stackshot",
+      "_doprnt_hide_pointers",
+      "_dtrace_early_init",
+      "_dtrace_tally_fault",
+      "_dtrace_thread_bootstrap",
+      "_dtrace_user_probe",
+      "_dump_cpu_event_log",
+      "_early_random",
+      "_ecc_log_get_correction_count",
+      "_entropy_collect",
+      "_exception_init",
+      "_exception_triage",
+      "_exit_with_fatal_exception_and_notify",
+      "_exit_with_mach_exception_using_ast",
+      "_ext_paniclog_init",
+      "_ext_paniclog_panic_with_data",
+      "_ext_paniclog_write_panicdata",
+      "_extended_research_mode_state",
+      "_flag_kdp_trigger_reboot",
+      "_flsll",
+      "_freezer_incore_cseg_acct",
+      "_gARM_AdvSIMD",
+      "_gARM_AdvSIMD_HPFPCvt",
+      "_gARM_FEAT_AFP",
+      "_gARM_FEAT_BF16",
+      "_gARM_FEAT_BTI",
+      "_gARM_FEAT_CRC32",
+      "_gARM_FEAT_CSSC",
+      "_gARM_FEAT_CSV2",
+      "_gARM_FEAT_CSV3",
+      "_gARM_FEAT_DIT",
+      "_gARM_FEAT_DPB",
+      "_gARM_FEAT_DPB2",
+      "_gARM_FEAT_DotProd",
+      "_gARM_FEAT_EBF16",
+      "_gARM_FEAT_ECV",
+      "_gARM_FEAT_FCMA",
+      "_gARM_FEAT_FHM",
+      "_gARM_FEAT_FP16",
+      "_gARM_FEAT_FPAC",
+      "_gARM_FEAT_FPACCOMBINE",
+      "_gARM_FEAT_FRINTTS",
+      "_gARM_FEAT_FlagM",
+      "_gARM_FEAT_FlagM2",
+      "_gARM_FEAT_HBC",
+      "_gARM_FEAT_I8MM",
+      "_gARM_FEAT_JSCVT",
+      "_gARM_FEAT_LRCPC",
+      "_gARM_FEAT_LRCPC2",
+      "_gARM_FEAT_LSE",
+      "_gARM_FEAT_LSE2",
+      "_gARM_FEAT_MTE",
+      "_gARM_FEAT_MTE2",
+      "_gARM_FEAT_MTE3",
+      "_gARM_FEAT_MTE4",
+      "_gARM_FEAT_MTE_ASYNC",
+      "_gARM_FEAT_MTE_CANONICAL_TAGS",
+      "_gARM_FEAT_MTE_NO_ADDRESS_TAGS",
+      "_gARM_FEAT_MTE_STORE_ONLY",
+      "_gARM_FEAT_PACIMP",
+      "_gARM_FEAT_PAuth",
+      "_gARM_FEAT_PAuth2",
+      "_gARM_FEAT_RDM",
+      "_gARM_FEAT_RPRES",
+      "_gARM_FEAT_SB",
+      "_gARM_FEAT_SHA3",
+      "_gARM_FEAT_SHA512",
+      "_gARM_FEAT_SME",
+      "_gARM_FEAT_SME2",
+      "_gARM_FEAT_SME2p1",
+      "_gARM_FEAT_SME_B16B16",
+      "_gARM_FEAT_SME_F16F16",
+      "_gARM_FEAT_SME_F64F64",
+      "_gARM_FEAT_SME_I16I64",
+      "_gARM_FEAT_SPECRES",
+      "_gARM_FEAT_SSBS",
+      "_gARM_FEAT_SVE_B16B16",
+      "_gARM_FEAT_WFxT",
+      "_gARM_FP_SyncExceptions",
+      "_gARM_SME_B16F32",
+      "_gARM_SME_BI32I32",
+      "_gARM_SME_F16F32",
+      "_gARM_SME_F32F32",
+      "_gARM_SME_I16I32",
+      "_gARM_SME_I8I32",
+      "_gIOLastSleepTime",
+      "_gIOLastWakeTime",
+      "_get_bsdtask_info",
+      "_get_bsdthreadtask_info",
+      "_get_preemption_level",
+      "_get_threadtask",
+      "_get_threadtask_early",
+      "_getlastkerneladdr",
+      "_getsectdatafromheader",
+      "_getsegdatafromheader",
+      "_getuuidfromheader",
+      "_hard_maxproc",
+      "_host_statistics_init",
+      "_hw_lock_bit",
+      "_hw_unlock_bit",
+      "_hw_wait_while_equals32",
+      "_hz_tick_interval",
+      "_idle_thread",
+      "_idle_thread_create",
+      "_initialize_screen",
+      "_io_map",
+      "_ipc_processor_init",
+      "_is_debug_ptr_in_ext_paniclog",
+      "_kalloc_ext",
+      "_kalloc_type_impl_internal",
+      "_kcdata_init_compress",
+      "_kcdata_memory_get_used_bytes",
+      "_kcdata_memory_static_init",
+      "_kdbg_dump_trace_to_file",
+      "_kdebug_commpage_state",
+      "_kdebug_debugid_enabled",
+      "_kdebug_enable",
+      "_kdebug_free_early_buf",
+      "_kdebug_wake",
+      "_kdp_clock_is_locked",
+      "_kdp_has_polled_corefile",
+      "_kdp_init",
+      "_kdp_memcpy",
+      "_kdp_polled_corefile_error",
+      "_kdp_polled_corefile_mode",
+      "_kdp_raise_exception",
+      "_kdp_snapshot_preflight",
+      "_kdp_stack_snapshot_bytes_traced",
+      "_kdp_stack_snapshot_bytes_uncompressed",
+      "_kdp_trans_off",
+      "_kdp_trap",
+      "_kern_allocation_get_name",
+      "_kern_dump",
+      "_kern_timeout_cycles_instrs",
+      "_kern_timeout_end",
+      "_kern_timeout_override",
+      "_kern_timeout_restart",
+      "_kern_timeout_start",
+      "_kern_timeout_try_panic",
+      "_kernel_debug",
+      "_kernel_debug_string_early",
+      "_kernel_do_post",
+      "_kernel_list_tests",
+      "_kernel_map",
+      "_kernel_stack_size",
+      "_kernel_task",
+      "_kernel_thread_create",
+      "_kext_dump_panic_lists",
+      "_kfree_ext",
+      "_kfree_type_impl_internal",
+      "_kmem_alloc_contig_guard",
+      "_kmem_alloc_guard",
+      "_kmem_free_guard",
+      "_kmod",
+      "_kmod_panic_dump",
+      "_kperf_init_early",
+      "_kperf_lazy_cpu_action",
+      "_kperf_lazy_cpu_sample",
+      "_kperf_signal_handler",
+      "_kperf_timer_expire",
+      "_kptimer_curcpu_up",
+      "_kptimer_stop_curcpu",
+      "_ktest_current_file",
+      "_ktest_current_func",
+      "_ktest_current_line",
+      "_ktest_log",
+      "_ktest_set_current_expr",
+      "_ktest_set_current_msg",
+      "_ktest_set_current_var",
+      "_ktest_temp1",
+      "_ktest_temp2",
+      "_ktest_testcase",
+      "_last_kernel_symbol",
+      "_lck_attr_setdefault",
+      "_lck_attr_startup_init",
+      "_lck_grp_init",
+      "_lck_grp_startup_init",
+      "_lck_mtx_assert",
+      "_lck_mtx_lock",
+      "_lck_mtx_lock_spin",
+      "_lck_mtx_sleep",
+      "_lck_mtx_startup_init",
+      "_lck_mtx_unlock",
+      "_lck_rw_assert",
+      "_lck_rw_destroy",
+      "_lck_rw_init",
+      "_lck_rw_lock_exclusive",
+      "_lck_rw_lock_exclusive_b",
+      "_lck_rw_lock_shared",
+      "_lck_rw_lock_shared_b",
+      "_lck_rw_lock_shared_to_exclusive",
+      "_lck_rw_startup_init",
+      "_lck_rw_try_lock_exclusive",
+      "_lck_rw_unlock_exclusive",
+      "_lck_rw_unlock_shared",
+      "_lck_spin_assert",
+      "_lck_spin_lock_grp",
+      "_lck_spin_unlock",
+      "_lck_spin_unlock_nopreempt",
+      "_lck_ticket_assert_owned",
+      "_lck_ticket_init",
+      "_lck_ticket_lock",
+      "_lck_ticket_lock_try",
+      "_lck_ticket_unlock",
+      "_ledger_credit_scalable",
+      "_ledger_debit_scalable",
+      "_ledger_dereference",
+      "_ledger_disable_panic_on_negative",
+      "_ledger_get_balance",
+      "_ledger_reference",
+      "_ledger_tab_open",
+      "_load_static_trust_cache",
+      "_mac_policy_init",
+      "_mac_policy_initmach",
+      "_mac_task_check_expose_task",
+      "_mach_absolutetime_asleep",
+      "_mach_continuous_time",
+      "_mach_init_activity_id",
+      "_mach_syscall",
+      "_machine_arm_debug_info",
+      "_machine_arm_mvfp_info",
+      "_machine_do_debugid",
+      "_machine_do_mvfpid",
+      "_machine_info",
+      "_machine_read_ccsidr",
+      "_machine_read_clidr",
+      "_machine_read_midr",
+      "_machine_timeout_init",
+      "_machine_timeout_init_always_enabled",
+      "_machine_write_csselr",
+      "_maintenance_ack_ipi",
+      "_manual_pkt",
+      "_mapping_free_prime",
+      "_maxproc",
+      "_mbuf_tag_init",
+      "_memcmp",
+      "_ml_broadcast_cpu_event",
+      "_ml_dbgwrap_halt_cpu",
+      "_ml_dbgwrap_halt_cpu_with_state",
+      "_ml_enable_monitor",
+      "_ml_phys_read_double_64",
+      "_mmiotrace_enabled",
+      "_not_in_kdp",
+      "_os_log_with_args",
+      "_os_ref_init_count_internal",
+      "_os_ref_release_barrier_internal",
+      "_os_ref_retain_internal",
+      "_osproductversion",
+      "_osreleasetype",
+      "_osversion",
+      "_page_shift",
+      "_page_worker_init",
+      "_panic_display_zalloc",
+      "_panic_fault_address",
+      "_panic_print_vnodes",
+      "_panic_spin_shmcon",
+      "_panic_stackshot_active",
+      "_panic_unimplemented",
+      "_paniclog_append_noflush",
+      "_percpu_slot__preemption_disable_pcpu_data",
+      "_percpu_slot_sched_stats",
+      "_perfcontrol_timer_expire",
+      "_pmap_cpu_data_init",
+      "_pmap_pending_preemption",
+      "_pmap_steal_memory",
+      "_preemption_enabled",
+      "_printf",
+      "_proc_get_effective_thread_policy",
+      "_proc_longname_address",
+      "_proc_name_address",
+      "_proc_name_kdp",
+      "_proc_pid",
+      "_processor_cpu_reinit",
+      "_processor_doshutdown",
+      "_processor_up",
+      "_qsort",
+      "_query_trust_cache",
+      "_random",
+      "_random_cpu_init",
+      "_read_random",
+      "_realhost",
+      "_recount_add_energy",
+      "_recount_enter_interrupt",
+      "_recount_enter_user",
+      "_recount_leave_interrupt",
+      "_recount_leave_user",
+      "_recount_processor_online",
+      "_recount_processor_usage",
+      "_recount_snapshot",
+      "_recount_usage_system_time_mach",
+      "_restartable_init",
+      "_resume_cluster_powerdown",
+      "_roots_installed",
+      "_running_timer_cancel",
+      "_running_timer_clear",
+      "_running_timer_enter",
+      "_running_timers_deadline",
+      "_running_timers_expire",
+      "_saved_state_to_thread_state32",
+      "_sched_available_cores_lock",
+      "_sched_clutch_dispatch",
+      "_sched_cpu_init_completed",
+      "_sched_debug_flags",
+      "_sched_hygiene_nonspec_tb",
+      "_sched_is_cpu_init_completed",
+      "_sched_is_in_sleep",
+      "_sched_load_average",
+      "_sched_mach_factor",
+      "_sched_num_psets",
+      "_sched_preemption_disable_debug_mode",
+      "_sched_processor_change_mode_locked",
+      "_sched_processor_exit_user",
+      "_sched_processor_start_user",
+      "_sched_startup",
+      "_sched_stats_active",
+      "_sdt_early_init",
+      "_serial_keyboard_init",
+      "_serialmode",
+      "_set_tpidrro",
+      "_set_vm_privilege",
+      "_setbit",
+      "_sfi_init",
+      "_shared_region_find_key",
+      "_shmem_mark_as_busy",
+      "_shmem_unmark_as_busy",
+      "_smr_cpu_init",
+      "_smr_cpu_join",
+      "_snprintf",
+      "_socd_client_trace",
+      "_spinlock_timeout_panic",
+      "_stack_alloc_try",
+      "_stackshot_active",
+      "_stackshot_aux_cpu_entry",
+      "_stackshot_cpu_preflight",
+      "_stackshot_cpu_signal_panic",
+      "_stackshot_init",
+      "_strcmp",
+      "_strlcpy",
+      "_strnstr",
+      "_suspend_cluster_powerdown",
+      "_switch_to_old_console",
+      "_switch_to_serial_console",
+      "_sync_internal",
+      "_sysctl_register_test_startup",
+      "_task_coalition_update_gpu_stats",
+      "_task_deallocate_grp",
+      "_task_init",
+      "_task_is_exec_copy",
+      "_task_ledger_template",
+      "_task_ledgers",
+      "_task_max",
+      "_task_reference_grp",
+      "_task_threadmax",
+      "_testbit",
+      "_thread_bind",
+      "_thread_block",
+      "_thread_bootstrap",
+      "_thread_continue",
+      "_thread_daemon_init",
+      "_thread_deallocate",
+      "_thread_get_cthread_self",
+      "_thread_get_perfcontrol_class",
+      "_thread_get_sigreturn_diversifier",
+      "_thread_get_sigreturn_token",
+      "_thread_get_urgency",
+      "_thread_group_get",
+      "_thread_group_get_flags",
+      "_thread_group_get_id",
+      "_thread_group_get_machine_data",
+      "_thread_group_init",
+      "_thread_group_machine_data_size",
+      "_thread_group_resync",
+      "_thread_init",
+      "_thread_is_eager_preempt",
+      "_thread_lck_grp",
+      "_thread_machine_init_template",
+      "_thread_max",
+      "_thread_preempt_expire",
+      "_thread_quantum_expire",
+      "_thread_require",
+      "_thread_reset_pcs_done_faulting",
+      "_thread_reset_pcs_will_fault",
+      "_thread_set_cthread_self",
+      "_thread_set_thread_name",
+      "_thread_state32_to_saved_state",
+      "_thread_terminate",
+      "_thread_tid",
+      "_thread_wakeup_prim",
+      "_timer_call_init",
+      "_timer_call_queue_init",
+      "_timer_call_setup",
+      "_timer_queue_expire",
+      "_timer_queue_shutdown",
+      "_trap_telemetry_init",
+      "_trap_telemetry_report_exception",
+      "_trust_cache_runtime_init",
+      "_tsnprintf",
+      "_turnstiles_init",
+      "_ubsan_handle_brk_trap",
+      "_ubsan_minimal_init",
+      "_unified_page_list_iterator_end",
+      "_unified_page_list_iterator_init",
+      "_unified_page_list_iterator_next",
+      "_unified_page_list_iterator_page",
+      "_unix_syscall",
+      "_usimple_lock",
+      "_usimple_lock_init",
+      "_usimple_lock_startup_init",
+      "_usimple_lock_try",
+      "_usimple_unlock",
+      "_uuid_unparse_upper",
+      "_vc_display_icon",
+      "_vc_progress_initialize",
+      "_vcattach",
+      "_version",
+      "_version_major",
+      "_version_minor",
+      "_virtual_space_end",
+      "_virtual_space_start",
+      "_vm_cache_geometry_colors",
+      "_vm_commpage_init",
+      "_vm_commpage_text_init",
+      "_vm_fault$XNU_INTERNAL",
+      "_vm_kernel_map_is_kernel",
+      "_vm_map_entry_has_device_pager",
+      "_vm_map_in_user_range_voids",
+      "_vm_map_pmap_check_ledgers",
+      "_vm_mem_bootstrap",
+      "_vm_num_swap_files",
+      "_vm_object_lock",
+      "_vm_object_unlock",
+      "_vm_page_create",
+      "_vm_page_create_canonical",
+      "_vm_page_fictitious_addr",
+      "_vm_page_free",
+      "_vm_page_free_list",
+      "_vm_page_grab_options",
+      "_vm_page_init_local_q",
+      "_vm_page_insert_flush_accounting",
+      "_vm_page_insert_internal",
+      "_vm_page_kernelcache_count",
+      "_vm_page_locks",
+      "_vm_page_lookup",
+      "_vm_page_wait",
+      "_vm_page_wire",
+      "_vm_page_wire_count",
+      "_vm_page_wire_count_initial",
+      "_vm_pageout",
+      "_vm_pages",
+      "_vm_pages_array_finalize",
+      "_vm_pages_end",
+      "_vm_pages_first_pnum",
+      "_vm_protect",
+      "_vm_set_page_size",
+      "_vm_set_restrictions",
+      "_vm_shared_region_deallocate",
+      "_vm_shared_region_get",
+      "_vm_swap_low_on_space",
+      "_vnguard_policy_init",
+      "_vnode_put",
+      "_vsnprintf",
+      "_workq_init",
+      "_write_trace_on_panic",
+      "_zalloc",
+      "_zalloc_flags",
+      "_zalloc_iokit_lockdown",
+      "_zalloc_permanent_tag",
+      "_zfree",
+      "_zone_create_ext",
+      "_zone_create_startup",
+      "_zone_id_require",
+      "_zone_require",
+      "_zone_require_ro",
+      "_zone_ro_size_params",
+      "_zone_spans_ro_va"
+    ]
+  },
+  "kernel_boot_verified": false
+}

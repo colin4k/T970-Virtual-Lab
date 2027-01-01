@@ -49,6 +49,7 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
     tree = {
         "control": "ios-obj-combined",
         "tablet": "ios-obj-tablet",
+        "smp": "ios-obj-tablet",
         "topology": "ios-obj-components",
         "accounting": "ios-obj-components",
     }
@@ -72,6 +73,8 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
         ).splitlines()[0],
     }
     arch = [cc, "-target", "arm64e-apple-ios27.0"]
+    if osfmk == "smp":
+        arch.append("-DLAB_SMP")
     entry = folder / "entry.o"
     run(*arch, "-DLAB_BSD", "-c", source / "entry.S", "-o", entry)
     objects.append(entry)
@@ -86,13 +89,13 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
             arch.append("-DLAB_OSFMK")
             machine = bsd.parents[1] / "osfmk/DEVELOPMENT"
             extra = [machine / "machine_routines_common.o"]
-            if osfmk in ("topology", "tablet"):
+            if osfmk in ("topology", "tablet", "smp"):
                 arch.append("-DLAB_TOPOLOGY")
                 extra = [machine / "topology_probe.o"]
                 adt = esp / "EFI/UniXNU/Payloads/kernel.macho.adt"
-                if osfmk == "tablet":
+                if osfmk in ("tablet", "smp"):
                     arch.append("-DLAB_TABLET")
-                adt.write_bytes(cpu_tree(adt.read_bytes(), osfmk == "tablet"))
+                adt.write_bytes(cpu_tree(adt.read_bytes(), osfmk in ("tablet", "smp")))
             elif osfmk == "control":
                 arch.append("-DLAB_MEMORY_CONTROL")
             objects.extend(extra)
@@ -179,9 +182,9 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
         "_SecureDTGetProperty",
     }
     if osfmk:
-        if osfmk not in ("topology", "tablet"):
+        if osfmk not in ("topology", "tablet", "smp"):
             expected.update({"_ml_get_booter_memory_size", "_ml_get_current_core_type"})
-        if osfmk in ("topology", "tablet"):
+        if osfmk in ("topology", "tablet", "smp"):
             expected.update(
                 {
                     "_ml_parse_cpu_topology",
@@ -189,8 +192,12 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
                     "_ml_get_cpu_number_local",
                 }
             )
-    if osfmk == "tablet":
+    if osfmk in ("tablet", "smp"):
         expected.add("_lab_verify_clusters")
+    if osfmk == "smp":
+        expected.update(
+            {"_lab_secondary", "_lab_report_core", "_ml_get_cluster_number_local"}
+        )
     if not expected <= symbols:
         raise ValueError("missing linked symbol")
     info["linked_symbols"] = sorted(expected)
@@ -214,7 +221,7 @@ if __name__ == "__main__":
     )
     p.add_argument(
         "--osfmk",
-        choices=("control", "accounting", "topology", "tablet"),
+        choices=("control", "accounting", "topology", "tablet", "smp"),
         help="compare memory accounting or parse the synthetic CPU tree",
     )
     args = p.parse_args()

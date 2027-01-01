@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.6 · 八个虚拟 CPU 均已执行代码
+
+云端 QEMU 启动了七个从核。八个核分别报告了自身编号和所在簇，分组为 4＋3＋1。保留八核设备树、仅提供七个 vCPU 时，测试明确定位到 CPU7 启动失败。另行编译的 52 个 XNU 入口相关目标文件已通过部分链接，严格链接仍缺少 598 个符号。完整 XNU 和 macOS 尚未启动，无法据此判断真机刷写结果。
+
+[实验与复现](docs/smp-0.6.md) · [八核运行](reports/smp.json) · [七核反例](reports/smp-negative.json) · [链接检查](reports/entry-link.json) · [内核续编](reports/build-kernel-resume.json) · [回归测试](reports/tests-0.6.txt)
+
 ## v0.5 · 在 QEMU 验证 SM-T970 的八核分组
 
 启动核在 8 vCPU、8 GiB 的 QEMU virt 环境中执行 XNU 拓扑解析代码，读出了 4＋3＋1 三个簇。将 CPU7 错分到第二簇后，程序识别到簇数异常并拒绝继续。另有独立的引导内存统计对照测试。仅验证了设备树和启动核执行路径，未启动其他核心、完整 XNU 或 macOS，无法预测三星真机验签结果。

@@ -1,0 +1,43 @@
+{
+  "expected_rejection_observed": true,
+  "cpus": 7,
+  "inputs": {
+    "EFI/BOOT/BOOTAA64.EFI": "af70901dc9121e70e6df5da6afff42191d2e0f79a61ee7d59661185a58d4d22e",
+    "EFI/UniXNU/Payloads/DarwinBoot.efi": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+    "EFI/UniXNU/Payloads/DarwinBootValidation.efi": "b943a7fe08b4148d01a32021000a4d8971fb94ae86dc86180bbd35d81d1ad3d7",
+    "EFI/UniXNU/Payloads/kernel.macho": "4bc99264bf35123be1754292212b7faeb6450b1a81cd628fc56857e5f30bb24a",
+    "EFI/UniXNU/Payloads/kernel.macho.adt": "6e1b17c2608c7bd2d0ac09fa5a44815cb97270848707a4ea7e1942b994ea845b",
+    "EFI/UniXNU/Payloads/ramdisk.bin": "fd83d30b769f213fe2af3205cdee0ba6298e3b4da3fcdb567fe90342d38e601b",
+    "EFI/UniXNU/unixnu.toml": "28550e3f5ca4cb6f6085e3c98fadefc14374700f5cdeacccd3de6771822ab188"
+  },
+  "stop": "guest-error",
+  "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+  "serial": [
+    "UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)",
+    "UNIXNU: UniXNU 0.1.0 starting as application, firmware Debian distribution of EDK II rev 0x10000",
+    "UNIXNU: config: loaded \\EFI\\UniXNU\\unixnu.toml",
+    "UNIXNU: config: 1 entries, 1 drivers, 0 dt patches, 0 acpi tables, 0 slices, 0 kits loaded, 0 skipped",
+    "DARWINBOOT: loader v2 installed EL1",
+    "UNIXNU: driver \\EFI\\UniXNU\\Payloads\\DarwinBoot.efi (config): started",
+    "UNIXNU: ui: text console 80x50",
+    "UNIXNU: boot: entry 'synthetic' (T970 lab synthetic ABI check)",
+    "UNIXNU: xnu: handing off 0 staged kext(s) to loader",
+    "DARWINBOOT: ARM64 va=0xFFFFFFF007004000 pa=0x49004000 args=0x49038000 entry=0x49004B10 owned=0x28000000",
+    "DARWINBOOT: video base=0x0 display=0 row=0 width=0 height=0 depth=0",
+    "DARWINBOOT: command line: t970lab=970",
+    "DARWINBOOT: inputs validated; exiting boot services",
+    "entry    pa 0x49004B10",
+    "CurrentEL 1  SCTLR_EL1 0x30D0198D  TCR_EL1 0x280803518",
+    "XNU-OBJECTS: BSD + pexpert",
+    "BSD: memchr + strsep value=970",
+    "PE: ENTER",
+    "PE: ISAR1=0010111110211502 ISAR2=0000000000000000 MMFR0=0000022200101122",
+    "PE: PE_parse_boot_argn t970lab=970",
+    "PE: SecureDTGetProperty window=640MiB",
+    "OSFMK: cpus=0000000000000008 clusters=0000000000000003",
+    "OSFMK: boot=0 local=0 map=00001112 masks=0f,70,80 missing=8",
+    "SMP: CPU_ON id=7 rc=fffffffffffffffe",
+    "PE: FAIL CPU_ON"
+  ],
+  "xnu_booted": false
+}

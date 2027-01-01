@@ -4,7 +4,7 @@ set -euo pipefail
 base=$PWD
 export GIT_CEILING_DIRECTORIES="$base"
 suffix=${LAB_SUFFIX:-}
-action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state or tablet}
+action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state, entry, kernel or tablet}
 sdk="$base/sdk"
 clt="$base/local/CommandLineTools/usr"
 xc="$base/local/XcodeDefault.xctoolchain/usr"
@@ -43,7 +43,10 @@ if [[ $action == prepare ]]; then
   done
   exit 0
 fi
-[[ $action == headers || $action == libs || $action == build || $action == machine || $action == combined || $action == components || $action == thread-state || $action == tablet ]] || exit 2
+case "$action" in
+  headers|libs|build|machine|combined|components|thread-state|entry|kernel|tablet) ;;
+  *) exit 2 ;;
+esac
 export XNU_TOOLCHAIN_BIN="$clt/bin $xc/bin"
 export CROSS_CLANG="${CROSS_CLANG:-$base/local/llvm/bin/clang}"
 [[ -x $CROSS_CLANG ]] || { echo "missing cross compiler" >&2; exit 2; }
@@ -69,6 +72,10 @@ if [[ $suffix == "-custom" ]]; then
   common+=(CFLAGS_EXTRA="-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding"
     LD_KERNEL_LIBS="$sdk/usr/local/lib/kernel/libcc_kext.a")
 fi
+# Only the context switch assembler needs the architectural DIT register.
+if [[ $action == entry || $action == kernel ]]; then
+  common+=("cswitch.o_SFLAGS_ADD=-march=armv8.3-a+dit")
+fi
 source_dir=xnu
 if [[ $action != build ]]; then
   source_dir=xnu-$action
@@ -87,17 +94,33 @@ if [[ $action != build ]]; then
       grep -qxF 'do_build_all:: do_all' "$conf"
       sed -i "s/^do_build_all:: do_all$/do_build_all:: $2/" "$conf"
     }
-    if [[ $action == components || $action == thread-state || $action == tablet ]]; then
+    if [[ $action == components || $action == thread-state || $action == entry || $action == tablet ]]; then
       # Stop at the requested objects. No kernel or global compilation database.
       sed -i '/^do_build_all:: do_build_kernel$/d; /^do_build_all:: do_build_compile_commands_json$/d' "$tmp/makedefs/MakeInc.kernel"
     fi
-    if [[ $action == thread-state ]]; then
-      # Compile-only declaration check. No key setup code, link or execution.
+    if [[ $action == thread-state || $action == entry || $action == kernel ]]; then
+      # Board capability declarations only. No key setup code or guest execution.
       (cd "$tmp" && git apply -C2 --include=pexpert/pexpert/arm64/BCM2837.h \
         "$base/core/patches/xnu-12377/native-pac-keys.patch")
       grep -q '^#define HAS_NATIVE_PAC ' "$tmp/pexpert/pexpert/arm64/BCM2837.h"
-      sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
-      targets osfmk 'status.o sleh.o machine_routines_common.o'
+      if [[ $action == entry || $action == kernel ]]; then
+        for patch in public-pmap-sart public-pmap-without-monitor; do
+          (cd "$tmp" && git apply "$base/core/patches/xnu-12377/$patch.patch")
+        done
+        # Keep the full build in its own tree. Prioritize the same 52 units.
+        if [[ $action == entry ]]; then
+          sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk bsd pexpert/' "$tmp/Makefile"
+        fi
+        while read -r component names; do
+          read -ra units <<<"$names"
+          goals=("${units[@]/%/.o}")
+          if [[ $action == kernel ]]; then goals+=(do_all); fi
+          targets "$component" "${goals[*]}"
+        done < "$(dirname "$0")/entry.list"
+      else
+        sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
+        targets osfmk 'status.o sleh.o machine_routines_common.o'
+      fi
     elif [[ $action == components || $action == tablet ]]; then
       (cd "$tmp" && git apply "$base/core/patches/xnu-12377/memwired-booter-size-accounting.patch")
       sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk bsd pexpert/' "$tmp/Makefile"

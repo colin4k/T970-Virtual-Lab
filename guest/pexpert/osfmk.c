@@ -1,4 +1,4 @@
-// Standalone EL1 probe. Only the boot CPU runs. No scheduler or lock startup.
+// Standalone EL1 probe. No scheduler or lock startup.
 #ifndef LAB_TOPOLOGY
 boot_args *BootArgs;
 extern uint64_t ml_get_booter_memory_size(void);
@@ -50,6 +50,9 @@ extern unsigned ml_get_cpu_number_local(void);
 #ifdef LAB_TABLET
 extern int lab_verify_clusters(void);
 #endif
+#ifdef LAB_SMP
+#include "smp.c"
+#endif
 static void check_topology(void) {
     lab_setup_topology();
     ml_parse_cpu_topology();
@@ -64,6 +67,9 @@ static void check_topology(void) {
             panic("tablet CPU mapping");
     if (ml_get_cpu_number(8) != -1 || !lab_verify_clusters()) panic("tablet masks");
     say("OSFMK: boot=0 local=0 map=00001112 masks=0f,70,80 missing=8\n");
+#ifdef LAB_SMP
+    check_smp();
+#endif
 #else
     if (count != 4 || clusters != 1 || ml_get_boot_cpu_number() != 0 ||
         ml_get_cpu_number_local() != 0) panic("boot CPU");

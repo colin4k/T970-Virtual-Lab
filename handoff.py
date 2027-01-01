@@ -55,7 +55,7 @@ KERNEL_MARK = "XNU-OBJECTS: BSD + pexpert"
 
 
 def machine_steps(mode):
-    if not mode or mode in ("topology", "tablet"):
+    if not mode or mode in ("topology", "tablet", "smp"):
         return []
     return [
         "OSFMK: live=0000000000000000",
@@ -78,6 +78,12 @@ TABLET = [
 ]
 
 
+SMP = [
+    f"SMP: slot={n} affinity={n:016x} el=1 logical={n} cluster={cluster}"
+    for n, cluster in enumerate("00001112")
+] + ["SMP: secondaries=7 released=7"]
+
+
 def verdict(log, case, kernel_objects=False, osfmk=None):
     pe = case in PARSER_CASES
     require(pe or case in CASES, "unknown scenario")
@@ -85,14 +91,16 @@ def verdict(log, case, kernel_objects=False, osfmk=None):
     require(
         osfmk is None
         or (
-            kernel_objects and osfmk in ("control", "accounting", "topology", "tablet")
+            kernel_objects
+            and osfmk in ("control", "accounting", "topology", "tablet", "smp")
         ),
         "invalid OSFMK mode",
     )
     memory = machine_steps(osfmk)
     cpus = TOPOLOGY if osfmk == "topology" and case not in NEGATIVE else []
-    if osfmk == "tablet" and case not in NEGATIVE:
+    if osfmk in ("tablet", "smp") and case not in NEGATIVE:
         cpus = TABLET
+    smp = SMP if osfmk == "smp" and case not in NEGATIVE else []
     steps = [APP, LOADER]
     if case == "validation":
         steps += [CHECK, VIDEO]
@@ -105,7 +113,11 @@ def verdict(log, case, kernel_objects=False, osfmk=None):
         if case in BSD_CASES:
             steps.append("BSD: memchr + strsep value=" + case[-3:])
         steps += memory + ["PE: ENTER", "PE: ISAR1="]
-        steps += [PE_REJECT] if case in NEGATIVE else PE_STEPS[:2] + cpus + PE_STEPS[2:]
+        steps += (
+            [PE_REJECT]
+            if case in NEGATIVE
+            else PE_STEPS[:2] + cpus + smp + PE_STEPS[2:]
+        )
     else:
         steps += [REFUSED, BACK] if reject else ["owned=0x28000000", EXIT, PASS]
     found = []
@@ -123,6 +135,8 @@ def verdict(log, case, kernel_objects=False, osfmk=None):
         reasons.append("unexpected kernel object marker")
     if [line for line in log.splitlines() if "OSFMK:" in line] != memory + cpus:
         reasons.append("unexpected OSFMK transcript")
+    if [line for line in log.splitlines() if "SMP:" in line] != smp:
+        reasons.append("unexpected SMP transcript")
     if FAILED.search(log):
         reasons.append("firmware or fixture failure")
     if log.count(APP) != 1 or log.count(LOADER) != 1 or log.count(ENTRY) != 1:
@@ -228,7 +242,7 @@ def hashes(esp):
     }
 
 
-def run_case(case, config, efi=None, seconds=60, base=None):
+def run_case(case, config, efi=None, seconds=60, base=None, *, omit_cpu7=False):
     pe = case in PARSER_CASES
     require((pe or case in CASES) and 1 <= seconds <= 300, "invalid case or timeout")
     require(config["tablet"]["owned_mib"] == 640, "unexpected tablet window")
@@ -294,8 +308,14 @@ def run_case(case, config, efi=None, seconds=60, base=None):
             shutil.copyfile(payload / "bad-adt.macho.adt", payload / "kernel.macho.adt")
         details = validate_payload(esp, "qemu", config)
         inputs = hashes(esp)
-        if case in BSD_CASES and info.get("osfmk_mode") == "tablet":
+        if case in BSD_CASES and info.get("osfmk_mode") in ("tablet", "smp"):
             memory, cpus = config["tablet"]["dram_span_mib"], 8
+        if omit_cpu7:
+            require(
+                case == "bsd-970" and info.get("osfmk_mode") == "smp",
+                "requires SMP positive fixture",
+            )
+            cpus = 7
         cmd = vm_command(exe, fw, "tcg", memory, cpus, [("esp", "fat:" + str(esp))])
         if case == "a55":
             cmd[cmd.index("-cpu") + 1] = "cortex-a55"
@@ -309,7 +329,7 @@ def run_case(case, config, efi=None, seconds=60, base=None):
     mode = info.get("osfmk_mode") if kernel_objects else None
     if mode is not None:
         names = {"machine_routines_common.o"}
-        if mode in ("topology", "tablet"):
+        if mode in ("topology", "tablet", "smp"):
             names = {"topology_probe.o"}
         require(set(info.get("osfmk_objects", {})) == names, "unexpected OSFMK objects")
     result = verdict(log, case, kernel_objects, mode)
@@ -318,10 +338,14 @@ def run_case(case, config, efi=None, seconds=60, base=None):
             "OSFMK: excluded=ffffffffff000000" in log.splitlines()
         )
         result["topology_verified"] = (
-            mode in ("topology", "tablet")
+            mode in ("topology", "tablet", "smp")
             and case not in NEGATIVE
             and result["passed"]
             and stop == "terminal-marker"
+        )
+    if mode == "smp":
+        result["smp_verified"] = result["topology_verified"] and all(
+            line in log.splitlines() for line in SMP
         )
     if stop != "terminal-marker":
         result["passed"] = False
@@ -334,6 +358,7 @@ def run_case(case, config, efi=None, seconds=60, base=None):
             (
                 "XNU-OBJECTS:",
                 "OSFMK:",
+                "SMP:",
                 "BSD:",
                 "PE:",
                 "UEFI firmware",

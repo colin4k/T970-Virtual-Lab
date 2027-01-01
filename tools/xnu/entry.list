@@ -1,0 +1,3 @@
+bsd memchr strsep
+pexpert bootargs device_tree pe_init pe_gen kcformat pe_bootargs pe_consistent_debug pe_fiq pe_identify_machine pe_kprintf pe_serial hwtrace apt_msg
+osfmk status pmap arm_init arm_vm_init machine_routines_common machine_routines sleh start machine_routines_asm locore cswitch data cpu cpu_common cpuid pmap_data pmap_misc pmap_iommu machine_routines_apple arm_timer rtclock startup pcb lowmem_vectors bcopy bzero caches caches_asm strnlen strncmp static_if static_if_common commpage commpage_asm model_dep processor debug
