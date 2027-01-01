@@ -14,6 +14,8 @@ lab_state_snapshot(unsigned step, unsigned target, unsigned client, unsigned sou
     __asm__ volatile("" : : "r"(step), "r"(target), "r"(client), "r"(source) : "memory");
 }
 
+// Optional IO catalogue observer goes here.
+
 static void lab_lifecycle(void)
 {
     const char *const client = "org.t970lab.StartProbe";
@@ -21,9 +23,22 @@ static void lab_lifecycle(void)
     const unsigned order[] = {1, 2, 1, 1, 2};
     unsigned step = 0;
     lab_state_snapshot(step, 0, lab_state(client), lab_state(source));
+#ifdef T970_LAB_CATALOGUE
+    lab_catalogue(0);
+    const auto matching = static_cast<OSKextExcludeLevel>(
+        lab_eager() ? kOSKextExcludeNone : kOSKextExcludeAll);
+#endif
     for (unsigned target : order) {
         const char *name = target == 1 ? client : source;
+#ifdef T970_LAB_CATALOGUE
+        lab_probe_result(OSKext::loadKextWithIdentifier(name, false, false,
+            kOSKextExcludeNone, matching));
+#else
         lab_probe_result(OSKext::loadKextWithIdentifier(name, false));
+#endif
         lab_state_snapshot(++step, target, lab_state(client), lab_state(source));
+#ifdef T970_LAB_CATALOGUE
+        lab_catalogue(step);
+#endif
     }
 }

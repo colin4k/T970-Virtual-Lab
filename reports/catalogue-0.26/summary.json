@@ -1,0 +1,189 @@
+{
+  "boots": 12,
+  "boots_visible_without_start": 4,
+  "total_queries": 96,
+  "total_load_requests": 60,
+  "stages": [
+    "initial",
+    "client_1",
+    "provider_1",
+    "client_2",
+    "client_3",
+    "provider_2",
+    "before_bulk",
+    "after_bulk"
+  ],
+  "per_scenario": {
+    "empty-2": {
+      "first_visible_step": null,
+      "visible_without_start": false,
+      "boots": 2,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generations": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "client_started_at_end": true,
+      "add_calls_per_boot": 1,
+      "notifications_per_boot": 0
+    },
+    "bulk-2": {
+      "first_visible_step": 7,
+      "visible_without_start": false,
+      "boots": 2,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "generations": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "client_started_at_end": true,
+      "add_calls_per_boot": 1,
+      "notifications_per_boot": 1
+    },
+    "eager-2": {
+      "first_visible_step": 3,
+      "visible_without_start": false,
+      "boots": 2,
+      "counts": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "generations": [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "client_started_at_end": true,
+      "add_calls_per_boot": 3,
+      "notifications_per_boot": 1
+    },
+    "empty-4": {
+      "first_visible_step": null,
+      "visible_without_start": false,
+      "boots": 2,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "generations": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "client_started_at_end": false,
+      "add_calls_per_boot": 1,
+      "notifications_per_boot": 0
+    },
+    "bulk-4": {
+      "first_visible_step": 7,
+      "visible_without_start": true,
+      "boots": 2,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "generations": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "client_started_at_end": false,
+      "add_calls_per_boot": 1,
+      "notifications_per_boot": 1
+    },
+    "eager-4": {
+      "first_visible_step": 7,
+      "visible_without_start": true,
+      "boots": 2,
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "generations": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "client_started_at_end": false,
+      "add_calls_per_boot": 1,
+      "notifications_per_boot": 1
+    }
+  },
+  "all_stop_at": "image4-unavailable",
+  "hardware_match_verified": false,
+  "boot_complete_verified": false
+}

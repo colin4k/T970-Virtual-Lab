@@ -13,6 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import catalogue_trace
 import lab_module
 import lifecycle
 import prelink_trace
@@ -360,6 +361,11 @@ def analyze(boot, trace, watch, sy, image, *, module_points=None):
             else {}
         ),
         "path": path,
+        **(
+            {"catalogue": catalogue_trace.summarize(progress)}
+            if "catalogue_sample" in watch.values()
+            else {}
+        ),
         **({"prelink": prelink_trace.summarize(progress, watch)} if is_fileset else {}),
         **(
             {"probe": lab_module.summarize(progress, watch, module_points)}
@@ -418,6 +424,7 @@ def experiment(
     codeless=False,
     probe_link=None,
     probe_mode="ready",
+    catalogue=None,
 ):
     require(
         not codeless or (fileset is not None and extensions),
@@ -429,6 +436,11 @@ def experiment(
     )
     require(
         probe_mode == "ready" or probe_link is not None, "probe mode without fixture"
+    )
+    require(
+        catalogue is None
+        or (catalogue in catalogue_trace.PROFILES and probe_mode in lifecycle.MODES),
+        "catalogue requires lifecycle",
     )
     provider = provider or extensions
     require(case in CASES and 10 <= seconds <= 300, "invalid linked kernel profile")
@@ -474,6 +486,12 @@ def experiment(
                 == ("_lab_state_snapshot" in sy),
                 "lifecycle build mismatch",
             )
+            require(
+                (catalogue is not None)
+                == (link.get("catalogue") is True)
+                == ("_lab_catalogue_snapshot" in sy),
+                "catalogue build mismatch",
+            )
             if probe_mode in lifecycle.MODES:
                 idx = lifecycle.MODES.index(probe_mode)
                 obj = pinned(image.with_name(probe_mode + ".o"), link["attempts"][idx])
@@ -496,6 +514,7 @@ def experiment(
             module=obj,
             mode=probe_mode,
             source_obj=source_obj,
+            catalogue=catalogue,
         )
         info = {
             **member_info,
@@ -533,6 +552,8 @@ def experiment(
         require(digest(binary) == info["sha256"], "kernel changed")
         if fileset is not None:
             prelink_trace.extend(binary, sy, watch)
+            if catalogue is not None:
+                catalogue_trace.extend(sy, watch)
             if probe_link is not None:
                 lab_module.extend(binary, sy, watch, layout["points"])
         if provider:
@@ -636,6 +657,7 @@ if __name__ == "__main__":
     )
     p.add_argument("--seconds", type=int, default=150)
     p.add_argument("--json", type=Path, required=True)
+    p.add_argument("--catalogue", choices=catalogue_trace.PROFILES)
     a = p.parse_args()
     require(not a.json.exists(), "use a new result path")
     reader = None
@@ -655,6 +677,7 @@ if __name__ == "__main__":
         codeless=a.codeless,
         probe_link=a.probe_link,
         probe_mode=a.probe_mode,
+        catalogue=a.catalogue,
     )
     with a.json.open("x") as f:
         json.dump(report, f, indent=2)

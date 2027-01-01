@@ -210,6 +210,15 @@ class Duo(unittest.TestCase):
 
         self.assertEqual(count(rows, trace), 5)
         self.assertEqual(count(rows[:-1], trace), 0)
+        # Only one provider publication may intervene in the catalogue run.
+        pub = ("catalogue_publish", {}, rows[2][2])
+        with_publish = rows[:3] + [pub] + rows[3:]
+        self.assertEqual(count(with_publish, trace), 5)
+        self.assertEqual(count(with_publish[:-1], trace), 0)
+        self.assertEqual(count(rows[:3] + [pub, pub] + rows[3:], trace), 0)
+        self.assertEqual(
+            count(rows[:3] + [("catalogue_add", {}, 0)] + rows[3:], trace), 0
+        )
         for before, after in [
             ("0x5000", "0x7000"),
             ("0x9600004f", "0x9600004d"),

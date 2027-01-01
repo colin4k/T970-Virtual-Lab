@@ -12,7 +12,9 @@ else:
 BOOTSTRAP = "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7"
 
 
-def prepare(work, base, out, env, objects, *, duo=False, lifecycle=False):
+def prepare(
+    work, base, out, env, objects, *, duo=False, lifecycle=False, catalogue=False
+):
     original = work / "xnu-kernel/libsa/bootstrap.cpp"
     build.check(build.sha(original) == BOOTSTRAP, "unexpected libsa source")
     cpp = out / "bootstrap.cpp"
@@ -33,9 +35,22 @@ static void bootstrapRecordStartupExtensions(void);""",
     if lifecycle:
         marker = "static void bootstrapRecordStartupExtensions(void);"
         build.check(text.count(marker) == 1, "missing lifecycle anchor")
-        text = text.replace(
-            marker, Path(__file__).with_name("lifecycle.inc").read_text() + marker
-        )
+        fragment = Path(__file__).with_name("lifecycle.inc").read_text()
+        if catalogue:
+            hook = "// Optional IO catalogue observer goes here."
+            publish = "\tOSKext::sendAllKextPersonalitiesToCatalog(true);"
+            build.check(
+                fragment.count(hook) == text.count(publish) == 1,
+                "catalogue hook mismatch",
+            )
+            observer = Path(__file__).with_name("catalogue.inc").read_text()
+            fragment = fragment.replace(
+                hook, "#define T970_LAB_CATALOGUE 1\n" + observer
+            )
+            text = text.replace(
+                publish, "\tlab_catalogue(6);\n" + publish + "\n\tlab_catalogue(7);"
+            )
+        text = text.replace(marker, fragment + marker)
         request = "lab_lifecycle();"
     cpp.write_text(text.replace(anchor, anchor + "\n\t" + request))
     old = base / "libsa/DEVELOPMENT/bootstrap.cpo"

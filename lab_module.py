@@ -5,6 +5,7 @@ import plistlib
 import re
 import struct
 
+import catalogue_trace
 import lifecycle
 from inventory import require
 
@@ -150,7 +151,7 @@ def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK, attempt=0):
     return code, data, relocs
 
 
-def metadata(header, kmod, mode, source=None):
+def metadata(header, kmod, mode, source=None, catalogue=None):
     records = [
         {
             "CFBundleIdentifier": MACH,
@@ -201,6 +202,12 @@ def metadata(header, kmod, mode, source=None):
             MACH: "25.5.0",
             SOURCE: "2.0.0" if mode == "incompatible" else "1.0.0",
         }
+    if catalogue is not None:
+        require(
+            source is not None and mode in lifecycle.MODES,
+            "catalogue requires lifecycle",
+        )
+        catalogue_trace.declare(consumer, catalogue)
     xml = plistlib.dumps({"_PrelinkInfoDictionary": records})
     return (
         re.sub(
@@ -330,7 +337,7 @@ def place(image, raw, fixups, obj, seg, pages, bundle, target=None, attempt=0):
     return entry, report, points
 
 
-def install(image, raw, fixups, obj, mode, seg, source_obj=None):
+def install(image, raw, fixups, obj, mode, seg, source_obj=None, catalogue=None):
     duo = source_obj is not None
     require(
         mode in (DUO + lifecycle.MODES if duo else ("ready", "missing")),
@@ -348,6 +355,8 @@ def install(image, raw, fixups, obj, mode, seg, source_obj=None):
         image, raw, fixups, obj, seg, pages, BUNDLE, target, attempt
     )
     report["mode"] = mode
+    if catalogue is not None:
+        report["catalogue"] = catalogue
     entries = {BUNDLE: entry}
     if duo:
         entries[SOURCE] = other
@@ -362,7 +371,7 @@ def install(image, raw, fixups, obj, mode, seg, source_obj=None):
             }
         )
     return (
-        metadata(pages[0]["va"], points["kmod"], mode, source_info),
+        metadata(pages[0]["va"], points["kmod"], mode, source_info, catalogue),
         entries,
         report,
         points,
@@ -500,12 +509,16 @@ def classify_summary(rows, trace, sy):
     if "callback_return" not in names:
         return rows
     first = names.index("callback_return") + 1
+    if names[first - 3 : first] != ["source_start", "clock_return", "callback_return"]:
+        return rows
+    # When publication is requested, XNU visits the provider's empty
+    # personality list immediately after its successful start.
+    if names[first : first + 1] == ["catalogue_publish"]:
+        first += 1
     end = first + 10
-    if names[first - 3 : end + 1] != [
-        "source_start",
-        "clock_return",
-        "callback_return",
-    ] + ["vector-0", "_sleh_synchronous"] * 5 + ["summary_cleared"]:
+    if names[first : end + 1] != ["vector-0", "_sleh_synchronous"] * 5 + [
+        "summary_cleared"
+    ]:
         return rows
     # X30 holds an opaque signed value inside bzero. Compare it across
     # faults and the observed return, never against an unsigned PC.

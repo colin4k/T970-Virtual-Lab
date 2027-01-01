@@ -212,8 +212,16 @@ def prelink_info(codeless):
 
 
 def assemble(
-    reader, source, *, codeless=False, module=None, mode="ready", source_obj=None
+    reader,
+    source,
+    *,
+    codeless=False,
+    module=None,
+    mode="ready",
+    source_obj=None,
+    catalogue=None,
 ):
+    require(catalogue is None or source_obj is not None, "catalogue requires provider")
     image = reader.Image(source)
     require(
         image.kind == 2
@@ -245,7 +253,7 @@ def assemble(
     report = {}
     if module is not None:
         info, members, detail, points = lab_module.install(
-            image, raw, fixups, module, mode, seg, source_obj
+            image, raw, fixups, module, mode, seg, source_obj, catalogue
         )
         for bundle, entry in members.items():
             more.append(entry)

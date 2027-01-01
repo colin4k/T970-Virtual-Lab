@@ -13,8 +13,18 @@ else:
 
 
 def link(
-    work, root, report, out, *, member=False, probe=False, duo=False, lifecycle=False
+    work,
+    root,
+    report,
+    out,
+    *,
+    member=False,
+    probe=False,
+    duo=False,
+    lifecycle=False,
+    catalogue=False,
 ):
+    build.check(not catalogue or lifecycle, "catalogue requires lifecycle")
     build.check(not lifecycle or duo, "lifecycle requires duo")
     build.check(not duo or probe, "duo requires probe")
     build.check(not probe or member, "probe requires member")
@@ -53,7 +63,14 @@ def link(
             else:
                 from probe_build import prepare
             filelist, reserve = prepare(
-                work, base, out, env, filelist, duo=duo, lifecycle=lifecycle
+                work,
+                base,
+                out,
+                env,
+                filelist,
+                duo=duo,
+                lifecycle=lifecycle,
+                catalogue=catalogue,
             )
         build.relink(
             base,
@@ -116,6 +133,7 @@ def link(
             if lifecycle
             else {}
         ),
+        **({"catalogue": True} if catalogue else {}),
         "chained_boot_verified": False,
     }
 
@@ -140,6 +158,11 @@ if __name__ == "__main__":
         action="store_true",
         help="trace repeated synchronous requests and state snapshots",
     )
+    p.add_argument(
+        "--catalogue",
+        action="store_true",
+        help="observe IO catalogue visibility on each request and bulk publication",
+    )
     a = p.parse_args()
     build.check(not a.json.exists(), "use a new report path")
     result = link(
@@ -151,6 +174,7 @@ if __name__ == "__main__":
         probe=a.probe,
         duo=a.duo,
         lifecycle=a.lifecycle,
+        catalogue=a.catalogue,
     )
     with a.json.open("x") as f:
         f.write(json.dumps(result, indent=2) + "\n")
