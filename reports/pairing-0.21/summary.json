@@ -1,0 +1,54 @@
+{
+  "build": "25F71",
+  "xnu": "12377.121.6",
+  "chained_sha256": "ca25315c9daa38d805eeaef038c229caf545128c0c103c96c3bc077ac8540505",
+  "native_fixups": 116549,
+  "native_split_references": 451086,
+  "prior_unmatched_names": 10,
+  "same_referenced_aliases": true,
+  "candidates": {
+    "mac13g": {
+      "fileset_entries": 346,
+      "cache_bytes": 116572160,
+      "dependencies_including_roots": 13,
+      "executables": 6,
+      "kernel_targets_matched": 743,
+      "old_unmatched_names_still_referenced": [],
+      "auto_layout_bytes": 4096,
+      "collection_layout_bytes": 16384,
+      "nonempty_native_segments": 10,
+      "changed_spans": [],
+      "both_layouts_valid": true
+    },
+    "mac17j": {
+      "fileset_entries": 365,
+      "cache_bytes": 115048448,
+      "dependencies_including_roots": 13,
+      "executables": 6,
+      "kernel_targets_matched": 743,
+      "old_unmatched_names_still_referenced": [],
+      "auto_layout_bytes": 4096,
+      "collection_layout_bytes": 16384,
+      "nonempty_native_segments": 10,
+      "changed_spans": [],
+      "both_layouts_valid": true
+    },
+    "vma2": {
+      "fileset_entries": 218,
+      "cache_bytes": 78299136,
+      "dependencies_including_roots": 13,
+      "executables": 6,
+      "kernel_targets_matched": 743,
+      "old_unmatched_names_still_referenced": [],
+      "auto_layout_bytes": 4096,
+      "collection_layout_bytes": 16384,
+      "nonempty_native_segments": 10,
+      "changed_spans": [],
+      "both_layouts_valid": true
+    }
+  },
+  "abi_verified": false,
+  "fileset_emitted": false,
+  "extensions_loaded": false,
+  "boot_verified": false
+}

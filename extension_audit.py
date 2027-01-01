@@ -15,9 +15,11 @@ import subprocess
 import sys
 import tempfile
 from collections import defaultdict
+from contextlib import contextmanager
 from pathlib import Path
 
 from inventory import require
+from tools.xnu import macos265
 from tools.xnu.fetch_kc import pinned, profile
 from tools.xnu.verify_provider import TARGET
 
@@ -50,24 +52,41 @@ FIELDS = (
 )
 
 
-def readers(folder):
-    # Import only these verified XnuPrelink readers, never the emitter.
+@contextmanager
+def reader_context(folder, *, placement=False):
+    # Keep kc_image available for Layout's lazy import.
+    pins = PINS.copy()
+    if placement:
+        pins["fileset_layout.py"] = (
+            "3cb3a835d28fd2a345d5f5e1e1a60feb6c8cdddf63206690eeb2999b40d41de1"
+        )
+    modules = {Path(p).stem for p in pins}
     with tempfile.TemporaryDirectory() as temp:
-        for name, sha in PINS.items():
+        for name, sha in pins.items():
             (Path(temp) / name).write_bytes(pinned(folder / name, sha))
         require(
-            not ({"kc_image", "fileset_names"} & sys.modules.keys()),
+            not (modules & sys.modules.keys()),
             "unexpected preloaded reader",
         )
         sys.path.insert(0, temp)
         try:
             import fileset_names
 
-            return fileset_names
+            if placement:
+                import fileset_layout
+
+                yield fileset_names, fileset_layout
+            else:
+                yield fileset_names, None
         finally:
             sys.path.pop(0)
-            for name in ("kc_image", "fileset_names"):
+            for name in modules:
                 sys.modules.pop(name, None)
+
+
+def readers(folder):
+    with reader_context(folder) as (reader, _):
+        return reader
 
 
 def layout(work, unit):
@@ -150,7 +169,8 @@ def interfaces(native, imgs, fixups, early):
     image4, amfi = imgs[IMAGE4], imgs[AMFI]
     table = address(amfi, "_AMFI")
     init = address(amfi, "_amfi_register_mac_policy")
-    require(early == f"{AMFI}={init:#x}", "profile initializer does not match AMFI")
+    if early is not None:
+        require(early == f"{AMFI}={init:#x}", "profile initializer does not match AMFI")
     img = field(image4, fixups, address(image4, "___interface"))
     trust = field(amfi, fixups, table + native["trust_cache_offset"])
     ent = field(amfi, fixups, table + native["entitlements_offset"])
@@ -161,7 +181,7 @@ def interfaces(native, imgs, fixups, early):
     )
     return {
         "local_clang": native,
-        "amfi_initializer_matches_profile": True,
+        "amfi_initializer_matches_profile": True if early is not None else None,
         "image4_version": img,
         "image4_version_equal": img == native["image4_version"],
         "trust_cache_version": trust,
@@ -173,7 +193,7 @@ def interfaces(native, imgs, fixups, early):
     }
 
 
-def bindings(reader, cache, apple, local, images, fixups):
+def bindings(reader, cache, apple, local, images, fixups, *, referenced=None):
     # Limit the comparison to kernel references originating in this closure.
     ranges = apple.mapped()
     owner = reader.owner_of(cache, cache.data)
@@ -190,6 +210,8 @@ def bindings(reader, cache, apple, local, images, fixups):
     unmatched = []
     for target, names in refs.items():
         aliases = sorted(symbols.get(target, ()))
+        if referenced is not None:
+            referenced.update(aliases)
         matches = {definitions[s] for s in aliases if s in definitions}
         if len(matches) != 1:
             unmatched.append(
@@ -206,10 +228,40 @@ def bindings(reader, cache, apple, local, images, fixups):
     }
 
 
-def audit(work, cache_path, prelink, kernel):
+def components(reader, cache):
+    segment = next(s for s in cache.segments if s["name"] == "__PRELINK_INFO")
+    records = plistlib.loads(
+        cache.read(segment["va"], segment["filesize"]).split(b"\0", 1)[0]
+    )["_PrelinkInfoDictionary"]
+    bundles = closure(records)
+    images = {}
+    for name, record in bundles.items():
+        if name in cache.entries:
+            images[name] = reader.Image(cache.data, cache.entries[name][1])
+        else:
+            require(record.get("OSKernelResource") is True, "absent executable " + name)
+    apple = reader.Image(cache.data, cache.entries["com.apple.kernel"][1])
+    return records, bundles, images, apple
+
+
+def audit(work, cache_path, prelink, kernel, *, candidate=None):
     target = profile(work / "core")
     cfg = target["kernel"]["prelink"]
-    raw = pinned(cache_path, cfg["kernelcache_sha256"])
+    if candidate is None:
+        build = target["ipsw"]["build"]
+        digest = cfg["kernelcache_sha256"]
+        initializer = cfg["early_security_init"]
+    else:
+        require(
+            candidate in macos265.CACHES
+            and target["os"]["xnu_version"] == macos265.XNU,
+            "unexpected comparison profile",
+        )
+        build = macos265.BUILD
+        digest = macos265.CACHES[candidate][-1]
+        # The 27.3 profile's early initializer address is build-specific.
+        initializer = None
+    raw = pinned(cache_path, digest)
     reader = readers(prelink)
     cache = reader.Image(raw)
     binary = kernel.read_bytes()
@@ -220,36 +272,31 @@ def audit(work, cache_path, prelink, kernel):
         and struct.unpack_from("<I", binary, 8)[0] == 0x80000002,
         "expected fileset and arm64e standalone kernel",
     )
-    segment = next(s for s in cache.segments if s["name"] == "__PRELINK_INFO")
-    records = plistlib.loads(
-        cache.read(segment["va"], segment["filesize"]).split(b"\0", 1)[0]
-    )["_PrelinkInfoDictionary"]
-    bundles = closure(records)
-    images = {}
-    for name, record in bundles.items():
-        if name in cache.entries:
-            images[name] = reader.Image(raw, cache.entries[name][1])
-        else:
-            require(record.get("OSKernelResource") is True, "absent executable " + name)
-    apple = reader.Image(raw, cache.entries["com.apple.kernel"][1])
+    records, bundles, images, apple = components(reader, cache)
     fixups = cache.fixups()
     header = layout(work, "kern_trustcache")
     require(header == layout(work, "ubc_subr"), "local consumers disagree on AMFI ABI")
-    versions = interfaces(header, images, fixups, cfg["early_security_init"])
+    versions = interfaces(header, images, fixups, initializer)
     versions["compiler_probes"] = ["kern_trustcache", "ubc_subr"]
     pairs = bindings(reader, cache, apple, local, images, fixups)
     release = re.search(
         rb"Darwin Kernel Version ([0-9.]+):[^\0]{0,160}xnu-([0-9.]+)~", raw
     )
     require(release is not None, "unidentified Apple kernel")
+    if candidate:
+        require(
+            release[2].decode() == macos265.XNU and release[1] == b"25.5.0",
+            "wrong Darwin or XNU version",
+        )
     section = next(
         s
         for s in local.sections
         if s["segment"] == "__PRELINK_INFO" and s["name"] == "__info"
     )
     return {
-        "ipsw_build": target["ipsw"]["build"],
-        "cache_sha256": cfg["kernelcache_sha256"],
+        "ipsw_build": build,
+        "cache_sha256": digest,
+        **({"member": "kernelcache.release." + candidate} if candidate else {}),
         "cache_bytes": len(raw),
         "fileset_entries": len(cache.entries),
         "prelink_records": len(records),
@@ -280,9 +327,16 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ["work", "cache", "prelink", "kernel", "json"]:
         p.add_argument("--" + name, required=True, type=Path)
+    p.add_argument(
+        "--candidate",
+        choices=macos265.CACHES,
+        help="compare a pinned 25F71 cache instead of the default 26C5035r",
+    )
     a = p.parse_args()
     require(not a.json.exists(), "use a new report path")
-    report = audit(a.work.resolve(), a.cache, a.prelink, a.kernel)
+    report = audit(
+        a.work.resolve(), a.cache, a.prelink, a.kernel, candidate=a.candidate
+    )
     with a.json.open("x") as out:
         out.write(json.dumps(report, indent=2) + "\n")
     print("Unmatched targets", len(report["bindings"]["unmatched"]))

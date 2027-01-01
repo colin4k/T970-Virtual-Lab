@@ -31,9 +31,9 @@ def profile(core):
     return tomllib.loads(pinned(core / PROFILE, PROFILE_SHA).decode())
 
 
-def fetch(core, output, local=None):
-    cfg = profile(core)
-    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+def ipsw_reader(core):
+    if any(key == "unixnu" or key.startswith("unixnu.") for key in sys.modules):
+        raise ValueError("unexpected preloaded IPSW module")
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp) / "unixnu"
         folder.mkdir()
@@ -42,8 +42,18 @@ def fetch(core, output, local=None):
         sys.path.insert(0, temp)
         try:
             from unixnu import ipsw
+
+            return ipsw
         finally:
             sys.path.pop(0)
+            for name in ("unixnu.ipsw", "unixnu.util", "unixnu"):
+                sys.modules.pop(name, None)
+
+
+def fetch(core, output, local=None):
+    cfg = profile(core)
+    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    ipsw = ipsw_reader(core)
     ctx = SimpleNamespace(board=cfg, out_root=output)
     os.environ["UNIXNU_IPSW_JOBS"] = "4"
     source = ipsw.Ipsw(ctx, str(local.resolve()) if local else cfg["ipsw"]["url"])

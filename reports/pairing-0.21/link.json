@@ -1,0 +1,7 @@
+{
+  "control_sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
+  "chained_sha256": "ca25315c9daa38d805eeaef038c229caf545128c0c103c96c3bc077ac8540505",
+  "threaded_relink_identical": true,
+  "undefined_symbols": 0,
+  "chained_boot_verified": false
+}

@@ -162,13 +162,17 @@ def replace_one(lines, old, new):
     return [str(new) if line == str(old) else line for line in lines]
 
 
-def relink(directory, filelist, output, env, extra=()):
+def relink(directory, filelist, output, env, extra=(), *, chained=False):
     cmd = shlex.split((directory / ".LDFLAGS").read_text().rstrip("\0\n"))
     lib = cmd.pop()
     check(
         lib.endswith("/libcc_kext.a") and "-Wl,-threaded_starts_section" in cmd,
         "need standalone v0.18 inputs",
     )
+    if chained:
+        # XNU MakeInc.def LDFLAGS_KERNEL_ONLY_SUBARCH_arm64e for KC inputs.
+        i = cmd.index("-Wl,-threaded_starts_section")
+        cmd[i : i + 1] = ["-Wl,-add_split_seg_info", "-Wl,-kernel"]
     archives = shlex.split(
         next(directory.glob("mach*.link/*.linkarchives")).read_text()
     )

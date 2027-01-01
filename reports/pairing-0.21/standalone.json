@@ -1,0 +1,48 @@
+{
+  "case": "chained",
+  "kernel": {
+    "bytes": 24094576,
+    "sha256": "ca25315c9daa38d805eeaef038c229caf545128c0c103c96c3bc077ac8540505",
+    "link_format": "chained",
+    "entry": "0xfffffff007550488",
+    "undefined_symbols": 0,
+    "build_platform": "ios"
+  },
+  "args": "t970lab=970",
+  "adt_bytes": 2720,
+  "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+  "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+  "qemu": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+  "path": [
+    "__start",
+    "_start_first_cpu",
+    "common_start",
+    "_set_mmu_ttb",
+    "_arm_init",
+    "_OSRuntimeSignStructors",
+    "_static_if_init"
+  ],
+  "stop": {
+    "kind": "exception",
+    "vector": "vector-0",
+    "elr": "0xfffffff007375614",
+    "esr": "0x96000004",
+    "far": "0x2000000019e230",
+    "nearest_symbol": "_static_if_init",
+    "offset": "0x40",
+    "static_if_frame": {
+      "slot": "0xfffffff007dfb318",
+      "table_start": "0xfffffff007db8000",
+      "base_plus_8_is_far": true,
+      "low_flags": 1
+    }
+  },
+  "boot_timer_indices": [],
+  "processor_init_calls": 0,
+  "arm_vm_init_entered": false,
+  "kernel_bootstrap_entered": false,
+  "iokit_entry": false,
+  "matching_entry": false,
+  "bsd_entry": false,
+  "boot_complete_verified": false
+}

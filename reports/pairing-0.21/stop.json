@@ -1,0 +1,13 @@
+{
+  "kernel_sha256": "ca25315c9daa38d805eeaef038c229caf545128c0c103c96c3bc077ac8540505",
+  "function": "_static_if_init+0x40",
+  "table": "__static_if",
+  "records": 17202,
+  "slot_from_end_bytes": 8,
+  "observed_far": "0x2000000019e230",
+  "predicted_from_disk": "0x2000000019e230",
+  "decoded_load_section": "__DATA_CONST,__const",
+  "consistent_with_unapplied_fixup": true,
+  "exception_frame_checked": true,
+  "memory_modified": false
+}

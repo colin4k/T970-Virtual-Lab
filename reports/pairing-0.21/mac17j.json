@@ -1,0 +1,185 @@
+{
+  "ipsw_build": "25F71",
+  "cache_sha256": "13126512671bf90283b9c25c2f8713cb83d6336535d563b046f48bebf179c7c7",
+  "member": "kernelcache.release.mac17j",
+  "cache_bytes": 115048448,
+  "fileset_entries": 365,
+  "prelink_records": 385,
+  "reader_commit": "0ac4483f0ae82dda136c6fb831e43ddeb7924c30",
+  "apple_xnu": "12377.121.6",
+  "apple_darwin": "25.5.0",
+  "local_sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
+  "local_prelink_info_bytes": 0,
+  "local_profile_xnu": "12377.121.6",
+  "dependency_order": [
+    {
+      "id": "com.apple.kpi.bsd",
+      "version": "25.5.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.iokit",
+      "version": "25.5.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.libkern",
+      "version": "25.5.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.mach",
+      "version": "25.5.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kpi.unsupported",
+      "version": "25.5.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "version": "1.0.1",
+      "executable": true,
+      "security_extension": false,
+      "requires": {
+        "com.apple.kpi.bsd": "8.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "8.0",
+        "com.apple.kpi.mach": "8.0",
+        "com.apple.kpi.unsupported": "8.0"
+      }
+    },
+    {
+      "id": "com.apple.kpi.private",
+      "version": "25.5.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.kec.corecrypto",
+      "version": "26.0",
+      "executable": true,
+      "security_extension": false,
+      "requires": {
+        "com.apple.kpi.bsd": "12.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "11.2",
+        "com.apple.kpi.mach": "11.2",
+        "com.apple.kpi.private": "11.2",
+        "com.apple.kpi.unsupported": "11.2"
+      }
+    },
+    {
+      "id": "com.apple.kext.CoreTrust",
+      "version": "1",
+      "executable": true,
+      "security_extension": true,
+      "requires": {
+        "com.apple.kec.corecrypto": "1.0.0",
+        "com.apple.kpi.libkern": "17.5",
+        "com.apple.kpi.private": "8.0.0"
+      }
+    },
+    {
+      "id": "com.apple.kpi.dsep",
+      "version": "25.5.0",
+      "executable": false,
+      "security_extension": false,
+      "requires": {}
+    },
+    {
+      "id": "com.apple.security.AppleImage4",
+      "version": "7.0.0",
+      "executable": true,
+      "security_extension": true,
+      "requires": {
+        "com.apple.iokit.IOCryptoAcceleratorFamily": "1.0.0",
+        "com.apple.kec.corecrypto": "1.0.0",
+        "com.apple.kext.CoreTrust": "1.0.0",
+        "com.apple.kpi.bsd": "18.0.0",
+        "com.apple.kpi.dsep": "21.0.0",
+        "com.apple.kpi.iokit": "18.0.0",
+        "com.apple.kpi.libkern": "18.0.0",
+        "com.apple.kpi.mach": "18.0.0",
+        "com.apple.kpi.private": "18.0.0",
+        "com.apple.kpi.unsupported": "18.0.0"
+      }
+    },
+    {
+      "id": "com.apple.iokit.CoreAnalyticsFamily",
+      "version": "1",
+      "executable": true,
+      "security_extension": false,
+      "requires": {
+        "com.apple.kpi.bsd": "15.0.0",
+        "com.apple.kpi.iokit": "15.0.0",
+        "com.apple.kpi.libkern": "15.0.0",
+        "com.apple.kpi.mach": "15.0.0",
+        "com.apple.kpi.private": "15.0.0",
+        "com.apple.kpi.unsupported": "15.0.0"
+      }
+    },
+    {
+      "id": "com.apple.driver.AppleMobileFileIntegrity",
+      "version": "1.0.5",
+      "executable": true,
+      "security_extension": true,
+      "requires": {
+        "com.apple.iokit.CoreAnalyticsFamily": "1.0",
+        "com.apple.kec.corecrypto": "1.0.0",
+        "com.apple.kext.CoreTrust": "1.0.0",
+        "com.apple.kpi.bsd": "15.0.0",
+        "com.apple.kpi.dsep": "9.0.0d8",
+        "com.apple.kpi.iokit": "15.0",
+        "com.apple.kpi.libkern": "8.0.0",
+        "com.apple.kpi.mach": "8.0.0",
+        "com.apple.kpi.private": "8.0.0",
+        "com.apple.kpi.unsupported": "8.0.0",
+        "com.apple.security.AppleImage4": "3.0.0"
+      }
+    }
+  ],
+  "interfaces": {
+    "local_clang": {
+      "image4_version": 20,
+      "amfi_header_version": 7,
+      "trust_cache_version": 4,
+      "entitlements_version": 2,
+      "trust_cache_offset": 280,
+      "entitlements_offset": 408,
+      "amfi_bytes": 528,
+      "adjust_context_offset": 416
+    },
+    "amfi_initializer_matches_profile": null,
+    "image4_version": 20,
+    "image4_version_equal": true,
+    "trust_cache_version": 4,
+    "trust_cache_version_equal": true,
+    "adjust_context_field_is_fixup": true,
+    "entitlements_field_is_fixup": false,
+    "entitlements_version_at_local_offset": 2,
+    "compiler_probes": [
+      "kern_trustcache",
+      "ubc_subr"
+    ]
+  },
+  "bindings": {
+    "kernel_targets": 743,
+    "name_matches": 743,
+    "unmatched": []
+  },
+  "abi_verified": false,
+  "extensions_loaded": false
+}

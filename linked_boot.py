@@ -296,6 +296,15 @@ def analyze(boot, trace, watch, sy, image):
                 stop["far"] = far[1]
             if closest:
                 stop.update(nearest_symbol=closest[1], offset=hex(elr - closest[0]))
+            if far and closest == (elr - 0x40, "_static_if_init"):
+                # First vector frame precedes the handler. Keep only the table
+                # position and checks required by the standalone diagnostic.
+                stop["static_if_frame"] = {
+                    "slot": hex(regs["X08"] + 8),
+                    "table_start": hex(regs["X09"]),
+                    "base_plus_8_is_far": regs["X10"] + 8 == int(far[1], 16),
+                    "low_flags": regs["X11"] if regs["X11"] < 4 else None,
+                }
     path = names[:first_stop]
     ids = []
     if "_processor_init" in path:

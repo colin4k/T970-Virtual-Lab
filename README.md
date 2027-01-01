@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.21 · 找到与本地 XNU 版本一致的三份内核集合
+
+macOS 26.5 的三份样本中，AppleImage4、AMFI 及其依赖引用的 743 个内核目标均能按名称匹配。两种布局参数下，10 个非空内核段的位置和范围保持一致。独立启动 chained 内核仍停在 `_static_if_init+0x40`，异常地址与尚未应用重定位的磁盘值吻合。尚未生成组合内核或启动 macOS。
+
+[研究与复现](docs/pairing-0.21.md) · [三组对比](reports/pairing-0.21/summary.json) · [QEMU 故障分析](reports/pairing-0.21/stop.json) · [回归测试](reports/tests-0.21.txt)
+
 ## v0.20 · 定位 Image4 加载中断，核对 macOS 组件接口
 
 两次 QEMU 冷启动都进入安全扩展枚举，未启动 Kext，停在 Image4 接口缺失。另从 Apple 的 26C5035r 恢复包提取内核集合，核对了 14 项组件及依赖。750 个内核引用目标中有 10 个无法按名称匹配，AMFI 权限接口的字段布局也与本地 XNU 冲突。当前版本仅做离线核对，未加载这些 Apple 扩展。
