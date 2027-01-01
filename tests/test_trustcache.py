@@ -3639,7 +3639,9 @@ class TrustcacheBootFlow(unittest.TestCase):
             self.assertIsNone(watch_address)
             self.assertEqual(observer.samples[-1]["kind"], "breakpoint")
 
-            sock = FakeSocket([gdb_packet("T05"), regs_reply])
+            sock = FakeSocket(
+                [gdb_packet("OK"), gdb_packet("T05"), regs_reply, gdb_packet("OK")]
+            )
             observer.sock = sock
             self.assertFalse(observer._step_over(tc.VA + 0x104))
             sent = b"".join(sock.sent).decode()
@@ -3656,7 +3658,16 @@ class TrustcacheBootFlow(unittest.TestCase):
             self.assertEqual(action, "step")
             self.assertEqual(watch_address, lock)
 
-            sock = FakeSocket([gdb_packet("T05"), regs_reply])
+            sock = FakeSocket(
+                [
+                    gdb_packet("OK"),
+                    gdb_packet("OK"),
+                    gdb_packet("T05"),
+                    regs_reply,
+                    gdb_packet("OK"),
+                    gdb_packet("OK"),
+                ]
+            )
             observer.sock = sock
             self.assertFalse(observer._step_over(tc.VA + 0x104, lock))
             sent = b"".join(sock.sent).decode()
@@ -3676,7 +3687,9 @@ class TrustcacheBootFlow(unittest.TestCase):
                 tc.VA + 0x2000: "_panic",
             }
             observer.deadline = None
-            observer.sock = FakeSocket([gdb_packet("T05"), reply])
+            observer.sock = FakeSocket(
+                [gdb_packet("OK"), gdb_packet("T05"), reply, gdb_packet("OK")]
+            )
             self.assertTrue(observer._step_over(tc.VA + 0x104))
             self.assertTrue(observer.stopped_cleanly)
             self.assertEqual(observer.samples[-1]["kind"], "panic")

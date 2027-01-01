@@ -2074,12 +2074,14 @@ class GdbStubObserver:
         removed_wp = None
         try:
             if pc in self.breakpoint_names:
-                self._send_only(f"z0,{pc:x},4")
+                if self._send(f"z0,{pc:x},4") != "OK":
+                    raise ObservationIncomplete("gdbstub refused breakpoint removal")
                 removed_bp = pc
             if watch_address is not None:
                 for start, width in self.read_watchpoints:
                     if start <= watch_address < start + width:
-                        self._send_only(f"z3,{start:x},{width:x}")
+                        if self._send(f"z3,{start:x},{width:x}") != "OK":
+                            raise ObservationIncomplete("watchpoint removal refused")
                         removed_wp = (start, width)
                         break
             while True:
@@ -2125,10 +2127,13 @@ class GdbStubObserver:
                     return False
                 return True
         finally:
-            if removed_wp is not None:
-                self._send_only(f"Z3,{removed_wp[0]:x},{removed_wp[1]:x}")
-            if removed_bp is not None:
-                self._send_only(f"Z0,{removed_bp:x},4")
+            try:
+                if removed_wp is not None:
+                    self._send(f"Z3,{removed_wp[0]:x},{removed_wp[1]:x}")
+                if removed_bp is not None:
+                    self._send(f"Z0,{removed_bp:x},4")
+            except (ObservationIncomplete, OSError):
+                pass
 
     def _open_process(self, cmd, filt):
         return subprocess.Popen(
