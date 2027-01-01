@@ -989,6 +989,20 @@ def _decode_load(opcode):
             "rn": (opcode >> 5) & 0x1F,
             "rt": opcode & 0x1F,
         }
+    if (
+        ((opcode >> 24) & 0x3F) == 0x38
+        and ((opcode >> 22) & 0x3) == 2
+        and ((opcode >> 21) & 1) == 1
+        and ((opcode >> 10) & 0x3F) == 0
+    ):
+        # LDAPR (ARMv8.3-RCPC load-acquire RCpc), immediate form without offset.
+        return {
+            "width": width,
+            "disp": 0,
+            "index": 0,
+            "rn": (opcode >> 5) & 0x1F,
+            "rt": opcode & 0x1F,
+        }
     return None
 
 
@@ -2338,7 +2352,7 @@ class GdbStubObserver:
             "elapsed_seconds": elapsed,
             "packets": sorted(set(self.packets)),
         }
-        boot = bytes(serial).decode("ascii", "replace")
+        boot = boot.clean(bytes(serial))
         trace_bytes = bytes(trace)
         if marker is not None and marker in trace_bytes:
             trace_bytes = trace_bytes[trace_bytes.find(marker) :]
