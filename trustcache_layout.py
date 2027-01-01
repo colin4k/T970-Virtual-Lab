@@ -191,10 +191,21 @@ def display_path(path):
 
 def read_json(path, label):
     try:
-        return json.loads(Path(path).read_text())
+        text = Path(path).read_text()
     except FileNotFoundError as exc:
         raise InputInvalid(f"missing {label}") from exc
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
+        raise InputInvalid(f"unreadable or invalid {label}") from exc
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    stripped = text.strip()
+    if not stripped.endswith(","):
+        raise InputInvalid(f"unreadable or invalid {label}")
+    try:
+        return json.loads(stripped[:-1])
+    except ValueError as exc:
         raise InputInvalid(f"unreadable or invalid {label}") from exc
 
 

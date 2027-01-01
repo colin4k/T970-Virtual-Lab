@@ -1055,6 +1055,23 @@ class TrustcacheCheck(unittest.TestCase):
             self.assertIsNone(tl._detect_xnu_version(work))
             self.assertIsNone(tl._profile_xnu_version(work))
 
+    def test_read_json_accepts_single_trailing_comma(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            good = root / "record.json"
+            good.write_text('{"a": 1},\n')
+            self.assertEqual(tl.read_json(good, "fixture"), {"a": 1})
+            doubled = root / "doubled.json"
+            doubled.write_text('{"a": 1},,')
+            with self.assertRaises(tl.InputInvalid):
+                tl.read_json(doubled, "fixture")
+            broken = root / "broken.json"
+            broken.write_text('{"a": ')
+            with self.assertRaises(tl.InputInvalid):
+                tl.read_json(broken, "fixture")
+            with self.assertRaises(tl.InputInvalid):
+                tl.read_json(root / "missing.json", "fixture")
+
     def test_status_mapping_and_disk_measurement(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
