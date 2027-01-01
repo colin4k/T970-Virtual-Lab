@@ -51,6 +51,7 @@ STAGES = (
     "bootcpu",
     "startup",
     "timeouts",
+    "locks",
 )
 
 

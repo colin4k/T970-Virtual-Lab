@@ -11,12 +11,12 @@ from pathlib import Path
 FUNCTIONS = ("_machine_timeout_init", "_machine_timeout_init_with_suffix")
 
 
-def extract(obj):
+def extract(obj, functions=FUNCTIONS, *, allow_leaf=False):
     symbols = subprocess.check_output(["llvm-nm", obj], text=True)
     listing = subprocess.check_output(["llvm-objdump", "-dr", obj], text=True)
     bodies = {}
-    for name in FUNCTIONS:
-        matches = re.findall(rf"^([a-f0-9]+) T {name}$", symbols, re.MULTILINE)
+    for name in functions:
+        matches = re.findall(rf"^([a-f0-9]+) [Tt] {name}$", symbols, re.MULTILINE)
         if len(matches) != 1:
             raise ValueError(f"missing or duplicate {name}")
         # The first function may be shown as ltmp0, so match its start address.
@@ -31,7 +31,7 @@ def extract(obj):
         ):
             raise ValueError("missing or noncontiguous instructions")
         calls = re.findall(r"ARM64_RELOC_BRANCH26\s+(\w+)", block)
-        if not calls:
+        if not calls and not allow_leaf:
             raise ValueError("missing direct call relocations")
         raw = b"".join(struct.pack("<I", int(word, 16)) for _, word in ops)
         bodies[name] = {

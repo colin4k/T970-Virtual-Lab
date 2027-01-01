@@ -125,8 +125,8 @@ def layout(image, count=COUNT, early=EARLY):
     validate_specs(rows, names, addr)
     if count != COUNT:
         require(
-            rows[-1][0] == 1
-            and names.get(rows[-1][3]) == "___startup_TUNABLES_spec_wdt"
+            rows[COUNT][0] == 1
+            and names.get(rows[COUNT][3]) == "___startup_TUNABLES_spec_wdt"
             and [(i, r, a) for i, (s, r, _, a) in enumerate(rows) if s == 2 and r]
             == [(20, 0x7FFFFFFF, 0)],
             "wrong timeout registration",
@@ -171,10 +171,12 @@ def regions(sy, table):
     ]
 
 
-def inspect(case, sy, first, blocks, table, *, after_timeouts=False):
-    early = EARLY + int(after_timeouts)
+def inspect(case, sy, first, blocks, table, *, after_timeouts=False, after_locks=False):
+    early = EARLY + int(after_timeouts) + int(after_locks)
     completed = early + (6 if after_timeouts else 0)
-    phase_expected = 2 if after_timeouts else 1
+    if after_locks:
+        completed += 16
+    phase_expected = 3 if after_locks else 2 if after_timeouts else 1
     base, original = table
     debug, boot, sort, dispatch, stop = [
         first[k]
@@ -205,7 +207,7 @@ def inspect(case, sy, first, blocks, table, *, after_timeouts=False):
         "wrong sorted records",
     )
     require(
-        all(fn for _, _, fn, _ in rows[: completed + 1])
+        all(fn for _, _, fn, _ in rows[: completed + int(not after_locks)])
         and rows[early][0] == 2
         and stop["X00"] == rows[early][3] != 0,
         "missing timeout boundary",
@@ -224,14 +226,25 @@ def inspect(case, sy, first, blocks, table, *, after_timeouts=False):
         and mode == MODES[case],
         f"unexpected tunables {(diag, server, restore, mode)}",
     )
-    if after_timeouts:
+    if after_locks:
+        timer = first["_timer_call_init"]
+        require(
+            rows[completed][0] > 3
+            and not any(fn for _, _, fn, _ in rows[completed:])
+            and timer["X30"] == boot["X30"] + 4
+            and timer["SP"] == boot["SP"],
+            "bootstrap did not return to arm_init",
+        )
+    elif after_timeouts:
         require(
             rows[completed][0] == 3
             and first["_lab_lock_boundary"]["X00"] == rows[completed][3],
             "wrong lock boundary",
         )
     return {
-        "stop": "before-first-lock"
+        "stop": "before-timer-call-init"
+        if after_locks
+        else "before-first-lock"
         if after_timeouts
         else "before-machine-timeout-init",
         "startup": {
@@ -243,7 +256,7 @@ def inspect(case, sy, first, blocks, table, *, after_timeouts=False):
             "restore_boot": bool(restore),
             "interrupt_masked_debug_mode": mode,
             "lab_registration": True,
-            "bootstrap_returned": False,
+            "bootstrap_returned": after_locks,
             "timeout_init_executed": after_timeouts,
         },
     }

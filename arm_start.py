@@ -14,6 +14,7 @@ from pathlib import Path
 
 import bootcpu_check as cpu
 import clock_check as clock
+import lock_check as locks
 import platform_check as platform
 import startup_check as startup
 import timeout_check as timeout
@@ -127,6 +128,7 @@ def memory(channel, regions):
                     SIZE,
                     startup.TABLE_SIZE,
                     timeout.TABLE_SIZE,
+                    locks.TABLE_SIZE,
                 )
                 and PA <= address <= PA + WINDOW - size
                 and address % 8 == 0,
@@ -165,7 +167,9 @@ def verify_copy(source, copy, pointer, dest, command):
 def verify(boot, calls, first, sy, case, segments, read, table=None):
     trap = case == "arm-trap"
     command = "t970lab=" + ("971" if case == "arm-971" else "970")
-    if case in timeout.CASES:
+    if case in locks.CASES:
+        command = locks.command(case)
+    elif case in timeout.CASES:
         command = timeout.command(case)
     elif case in startup.CASES:
         command = startup.command(case)
@@ -189,7 +193,8 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         "wrong image mapping",
     )
     tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
-    later = case in timeout.CASES
+    locking = case in locks.CASES
+    later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
     timed = dispatch or case in clock.CASES
     threads = timed or case in cpu.CASES
@@ -203,7 +208,9 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         extra.extend(cpu.TRACE)
     if timed:
         extra.extend(
-            timeout.trace(case)
+            locks.trace(case)
+            if locking
+            else timeout.trace(case)
             if later
             else startup.trace(case)
             if dispatch
@@ -281,6 +288,7 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         + (clock.regions(sy) if timed else [])
         + (startup.regions(sy, table) if dispatch else [])
         + (timeout.regions(sy) if later else [])
+        + (locks.regions(sy) if locking else [])
         + ([(sy["_arm64_eventi"] - VA + PA, 8)] if stream else [])
     )
     data = verify_copy(src, copy, pointer, dest, command)
@@ -314,7 +322,7 @@ def verify(boot, calls, first, sy, case, segments, read, table=None):
         )
         if dispatch:
             result.update(
-                (timeout if later else startup).inspect(
+                (locks if locking else timeout if later else startup).inspect(
                     case, sy, first, blocks[pos + 2 :], table
                 )
             )
@@ -349,6 +357,7 @@ def image_map(
     timed=False,
     dispatch=False,
     later=False,
+    locking=False,
 ):
     checks = (*CHECKS, *platform.CHECKS) if pe_case else CHECKS
     data = (*DATA, *platform.DATA) if pe_case else DATA
@@ -365,7 +374,9 @@ def image_map(
         checks += startup.CHECKS
         data += startup.DATA
     if later:
-        checks += timeout.CHECKS
+        checks += locks.CHECKS if locking else timeout.CHECKS
+        if locking:
+            data += locks.DATA
         data += (*timeout.DATA, "___machine_timeout_spec_arm64_ipi_test_timeout")
     binary = image.read_bytes()
     require(
@@ -387,7 +398,9 @@ def image_map(
             HERE
             / "guest"
             / (
-                "startup"
+                "locks"
+                if locking
+                else "startup"
                 if dispatch
                 else "clock"
                 if timed
@@ -426,7 +439,8 @@ def image_map(
 
 
 def run_arm(case, config, efi=None, seconds=90, base=None):
-    later = case in timeout.CASES
+    locking = case in locks.CASES
+    later = locking or case in timeout.CASES
     dispatch = later or case in startup.CASES
     timed = dispatch or case in clock.CASES
     threads = timed or case in cpu.CASES
@@ -436,7 +450,9 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
     root = base or HERE / "out/xnu"
     trap = case == "arm-trap"
     mode = (
-        "timeouts"
+        "locks"
+        if locking
+        else "timeouts"
         if later
         else "startup"
         if dispatch
@@ -472,10 +488,12 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             "fixture changed",
         )
         sy, watch, segments = image_map(
-            esp / image, pe_case, stream, threads, timed, dispatch, later
+            esp / image, pe_case, stream, threads, timed, dispatch, later, locking
         )
         table = (
-            startup.layout(esp / image, timeout.COUNT, timeout.EARLY)
+            locks.layout(esp / image)
+            if locking
+            else startup.layout(esp / image, timeout.COUNT, timeout.EARLY)
             if later
             else startup.layout(esp / image)
             if dispatch
@@ -511,7 +529,9 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
                         "missing native clock routines",
                     )
                 tree = (
-                    timeout.tree(tree, case)
+                    locks.tree(tree, case)
+                    if locking
+                    else timeout.tree(tree, case)
                     if later
                     else startup.tree(tree, case)
                     if dispatch
@@ -526,7 +546,9 @@ def run_arm(case, config, efi=None, seconds=90, base=None):
             cfg.write_text(
                 cfg.read_text().replace(
                     "t970lab=970",
-                    timeout.command(case)
+                    locks.command(case)
+                    if locking
+                    else timeout.command(case)
                     if later
                     else startup.command(case)
                     if dispatch

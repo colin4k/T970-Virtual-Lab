@@ -77,7 +77,7 @@ def tree(source, case):
     )
 
 
-def trace(case):
+def trace(case, *, locks=False):
     parse = "_PE_parse_boot_argn"
     lookup = "_SecureDTLookupEntry"
     debug = "_kernel_debug_string_early"
@@ -106,6 +106,28 @@ def trace(case):
         *(normal * 4),
         debug,
     ]
+    if locks:
+        calls = [
+            *clock.TRACE[:5],
+            "_lab_register",
+            "_kernel_startup_bootstrap",
+            *(["_qsort"] * 5),
+            "_kernel_startup_initialize_upto",
+            debug,
+            *(normal * 12),
+            "_ml_unsafe_kernel_text_init",
+            lookup,
+            *normal,
+            dt[0],
+            lookup,
+            lookup,
+            lookup,
+            parse,
+            *(normal * 2),
+            *dt,
+            *dt,
+            debug,
+        ]
     for i in range(5):
         calls.extend(
             [
@@ -130,6 +152,8 @@ def trace(case):
         calls.extend(
             [parse, "_absolutetime_to_nanoseconds", parse, parse, parse, ticks]
         )
+    if locks:
+        return [*calls, debug]
     return [*calls, debug, "_lab_lock_boundary", *clock.TRACE[5:]]
 
 
@@ -201,15 +225,22 @@ FIELDS = (
 )
 
 
-def inspect(case, sy, first, blocks, table):
+def inspect(case, sy, first, blocks, table, *, after_locks=False):
+    early = EARLY + int(after_locks)
     split = 1 + len(startup.DATA)
     result = startup.inspect(
-        "startup-default", sy, first, blocks[:split], table, after_timeouts=True
+        "startup-default",
+        sy,
+        first,
+        blocks[:split],
+        table,
+        after_timeouts=True,
+        after_locks=after_locks,
     )
     rows = list(startup.RECORD.iter_unpack(blocks[0]))
     require(
-        rows[EARLY + 1][3] == sy["___machine_timeout_spec_arm64_ipi_test_timeout"]
-        and rows[EARLY + 5][1:2] == (0x7FFFFFFF,),
+        rows[early + 1][3] == sy["___machine_timeout_spec_arm64_ipi_test_timeout"]
+        and rows[early + 5][1:2] == (0x7FFFFFFF,),
         "unexpected timeout sequence",
     )
     values = []

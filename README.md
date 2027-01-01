@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.15 · XNU 完成锁初始化并返回 arm_init
+
+云端 QEMU 三次冷启动都执行了 16 条锁初始化记录。主机读回七个锁组和六把互斥锁，确认 kernel_startup_bootstrap 返回到了 arm_init。当前停在 timer_call_init 入口，仍依赖实验注册代码。完整内核尚未链接，尚未启动 macOS。
+
+[实验与 Linux 复现](docs/locks-0.15.md) · [三组读数](reports/locks.json) · [16 个函数对比](reports/lock-compare.json) · [内核续编](reports/build-kernel-0.15.json) · [回归测试](reports/tests-0.15.txt)
+
 ## v0.14 · XNU 超时换算和锁参数覆盖
 
 四次 QEMU 冷启动均完成 18 条启动参数记录和 6 条超时记录，停在 LOCKS 阶段的第一条记录。实测显示，设备树和命令行配置的票据锁超时还会被后续的锁参数计算改写。两个超时函数的编译指令和直接分支目标与完整构建目录中的对象一致。完整内核仍未链接，尚未启动 macOS。
