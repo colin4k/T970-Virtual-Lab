@@ -18,6 +18,14 @@ def valid(items, case="tablet-window"):
 
 
 class Handoff(unittest.TestCase):
+    def test_partial_menu_word(self):
+        menu = "drivers 1 loaded / 0 failed"
+        for end in range(len(menu) + 1):
+            self.assertFalse(h.stream_failure(menu[:end]))
+        for error in ("FAIL!", "fail ", "FAIL\n", "ASSERT", "panic("):
+            self.assertTrue(h.stream_failure(menu + "\n" + error))
+        self.assertFalse(valid(GOOD + ["FAIL"]))
+
     def test_positive(self):
         self.assertTrue(valid(GOOD))
         self.assertFalse(h.verdict("\n".join(GOOD), "tablet-window")["xnu_booted"])

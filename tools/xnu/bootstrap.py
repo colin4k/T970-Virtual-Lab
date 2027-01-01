@@ -50,6 +50,7 @@ STAGES = (
     "tablet",
     "bootcpu",
     "startup",
+    "timeouts",
 )
 
 

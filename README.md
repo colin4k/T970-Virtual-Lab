@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.14 · XNU 超时换算和锁参数覆盖
+
+四次 QEMU 冷启动均完成 18 条启动参数记录和 6 条超时记录，停在 LOCKS 阶段的第一条记录。实测显示，设备树和命令行配置的票据锁超时还会被后续的锁参数计算改写。两个超时函数的编译指令和直接分支目标与完整构建目录中的对象一致。完整内核仍未链接，尚未启动 macOS。
+
+[实验与 Linux 复现](docs/timeouts-0.14.md) · [四组读数](reports/timeouts.json) · [函数对比](reports/timeout-compare.json) · [内核续编](reports/build-kernel-0.14.json) · [回归测试](reports/tests-0.14.txt)
+
 ## v0.13 · XNU 启动表排序与参数覆盖
 
 在实验注册代码配合下，XNU 进入 kernel_startup_bootstrap，对 51 条记录排序并完成 17 条 TUNABLES 记录。在同一镜像的四次 QEMU 冷启动中，启动参数按预期覆盖了设备树中的值。当前停在第一条超时初始化记录，尚未从 kernel_startup_bootstrap 返回。没有启动完整 XNU 或 macOS。

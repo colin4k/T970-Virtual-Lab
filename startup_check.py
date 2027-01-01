@@ -101,17 +101,17 @@ def trace(case):
     ]
 
 
-def layout(image):
+def layout(image, count=COUNT, early=EARLY):
     addr, raw = section(image.read_bytes())
     require(
-        len(raw) == TABLE_SIZE
-        and VA <= addr <= VA + WINDOW - TABLE_SIZE
+        len(raw) == count * RECORD.size
+        and VA <= addr <= VA + WINDOW - count * RECORD.size
         and addr % 8 == 0,
         "wrong startup section",
     )
     rows = list(RECORD.iter_unpack(raw))
     require(
-        sum(s == 1 for s, _, _, _ in rows) == EARLY
+        sum(s == 1 for s, _, _, _ in rows) == early
         and all(not fn for _, _, fn, _ in rows),
         "unexpected static startup entries",
     )
@@ -123,6 +123,14 @@ def layout(image):
         ):
             names[int(fields[0], 16)] = fields[2]
     validate_specs(rows, names, addr)
+    if count != COUNT:
+        require(
+            rows[-1][0] == 1
+            and names.get(rows[-1][3]) == "___startup_TUNABLES_spec_wdt"
+            and [(i, r, a) for i, (s, r, _, a) in enumerate(rows) if s == 2 and r]
+            == [(20, 0x7FFFFFFF, 0)],
+            "wrong timeout registration",
+        )
     return addr, rows
 
 
@@ -158,12 +166,15 @@ def validate_specs(rows, names, addr):
 
 
 def regions(sy, table):
-    return [(table[0] - VA + PA, TABLE_SIZE)] + [
+    return [(table[0] - VA + PA, len(table[1]) * RECORD.size)] + [
         ((sy[k] - VA + PA) & ~7, 8) for k in DATA
     ]
 
 
-def inspect(case, sy, first, blocks, table):
+def inspect(case, sy, first, blocks, table, *, after_timeouts=False):
+    early = EARLY + int(after_timeouts)
+    completed = early + (6 if after_timeouts else 0)
+    phase_expected = 2 if after_timeouts else 1
     base, original = table
     debug, boot, sort, dispatch, stop = [
         first[k]
@@ -182,7 +193,7 @@ def inspect(case, sy, first, blocks, table):
         "wrong startup dispatch",
     )
     require(
-        (sort["X00"], sort["X01"], sort["X02"]) == (base, COUNT, RECORD.size),
+        (sort["X00"], sort["X01"], sort["X02"]) == (base, len(original), RECORD.size),
         "wrong startup sort arguments",
     )
     raw, *values = blocks
@@ -194,9 +205,9 @@ def inspect(case, sy, first, blocks, table):
         "wrong sorted records",
     )
     require(
-        all(fn for _, _, fn, _ in rows[: EARLY + 1])
-        and rows[EARLY][0] == 2
-        and stop["X00"] == rows[EARLY][3] != 0,
+        all(fn for _, _, fn, _ in rows[: completed + 1])
+        and rows[early][0] == 2
+        and stop["X00"] == rows[early][3] != 0,
         "missing timeout boundary",
     )
     phase, cursor, diag, server, restore, mode = [
@@ -204,7 +215,8 @@ def inspect(case, sy, first, blocks, table):
         for v, k, fmt in zip(values, DATA, "IQIIBI", strict=True)
     ]
     require(
-        phase == 1 and cursor == base + EARLY * RECORD.size, "tunable phase incomplete"
+        phase == phase_expected and cursor == base + completed * RECORD.size,
+        "tunable phase incomplete",
     )
     require(
         (diag, server, restore)
@@ -212,18 +224,26 @@ def inspect(case, sy, first, blocks, table):
         and mode == MODES[case],
         f"unexpected tunables {(diag, server, restore, mode)}",
     )
+    if after_timeouts:
+        require(
+            rows[completed][0] == 3
+            and first["_lab_lock_boundary"]["X00"] == rows[completed][3],
+            "wrong lock boundary",
+        )
     return {
-        "stop": "before-machine-timeout-init",
+        "stop": "before-first-lock"
+        if after_timeouts
+        else "before-machine-timeout-init",
         "startup": {
             "phase": phase,
             "sorted_records": len(rows),
-            "completed_tunables": EARLY,
+            "completed_tunables": early,
             "arm_diag": diag,
             "serverperfmode": server,
             "restore_boot": bool(restore),
             "interrupt_masked_debug_mode": mode,
             "lab_registration": True,
             "bootstrap_returned": False,
-            "timeout_init_executed": False,
+            "timeout_init_executed": after_timeouts,
         },
     }

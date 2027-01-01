@@ -1,6 +1,7 @@
 """Build a QEMU-only observation fixture with the original XNU arm_init.o."""
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -12,6 +13,7 @@ from bootstrap import ROOT, sha
 from bsd import arm64e
 from entry_link import TARGET
 from pe_fixture import platform_tree
+from timeout_source import excerpt
 from topology import MACHINE_SHA, cpu_tree, tablet_assignment, tablet_limits
 
 SOURCE = ROOT / "guest/arm-init"
@@ -156,7 +158,9 @@ def build(
     bootcpu=None,
     clock=False,
     startup=False,
+    timeouts=False,
 ):
+    startup = startup or timeouts
     clock = clock or startup
     if clock:
         bootcpu = "tablet"
@@ -230,11 +234,28 @@ def build(
     if startup:
         routines = Path("osfmk/arm64/machine_routines.c")
         registration = (SOURCE.parent / "startup/register.inc").read_bytes()
-        if (work / "xnu-startup" / routines).read_bytes() != (
-            work / "xnu-bootcpu" / routines
-        ).read_bytes() + registration:
+        stage_name = "timeouts" if timeouts else "startup"
+        src = work / ("xnu-" + stage_name)
+        original = (work / "xnu-bootcpu" / routines).read_bytes()
+        if timeouts:
+            registration = b"#define LAB_TIMEOUTS 1\n" + registration
+            machine = Path("osfmk/kern/machine.c")
+            if (src / machine).read_bytes() != excerpt(
+                (work / "xnu-entry" / machine).read_bytes()
+            ):
+                raise ValueError("unexpected machine timeout excerpt")
+        combined = (src / routines).read_bytes()
+        # Also accept cached 0.13 startup builds. The timeouts stage always
+        # requires its own current registration code.
+        previous = (
+            not timeouts
+            and combined.startswith(original)
+            and hashlib.sha256(combined[len(original) :]).hexdigest()
+            == "ca21b5921f60c8dc58f9c678f250ed513ac831d022c01ee3cf2ecbb6f3092768"
+        )
+        if not previous and combined != original + registration:
             raise ValueError("unexpected startup fixture source")
-        root = work / "ios-obj-startup" / TARGET
+        root = work / ("ios-obj-" + stage_name) / TARGET
         objects = [
             root / "osfmk/DEVELOPMENT/machine_routines.o"
             if o.name == "machine_routines.o"
@@ -242,6 +263,25 @@ def build(
             for o in objects
         ]
         objects.extend([entry / "startup.o", root / "bsd/DEVELOPMENT/qsort.o"])
+        if timeouts:
+            concat = folder / "concat.o"
+            subprocess.run(
+                [
+                    cc,
+                    "-target",
+                    "arm64e-apple-ios27.0",
+                    "-ffreestanding",
+                    "-fno-builtin",
+                    "-mgeneral-regs-only",
+                    "-Os",
+                    "-c",
+                    SOURCE.parent / "timeouts/concat.c",
+                    "-o",
+                    concat,
+                ],
+                check=True,
+            )
+            objects.extend([root / "osfmk/DEVELOPMENT/machine.o", concat])
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -287,6 +327,7 @@ def build(
             folder,
             *(["-DLAB_WFE"] if wfe else []),
             *(["-DLAB_BOOTCPU"] if bootcpu else []),
+            *(["-DLAB_TIMEOUTS"] if timeouts else []),
             *(["-DLAB_STARTUP"] if startup else []),
             *(["-DLAB_CLOCK"] if clock else []),
             *(["-DLAB_PLATFORM"] if platform else []),
@@ -433,6 +474,17 @@ def build(
         required["_qsort"] = "qsort.o"
         required["_lab_register"] = "machine_routines.o"
         required["_machine_timeout_init"] = "observe.o"
+    if timeouts:
+        required.update(
+            {
+                "_machine_timeout_init": "machine.o",
+                "_machine_timeout_init_with_suffix": "machine.o",
+                "_lab_before_legacy": "machine_routines.o",
+                "_lab_legacy": "machine_routines.o",
+                "_lab_lock_boundary": "observe.o",
+                "_strlcat": "concat.o",
+            }
+        )
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
@@ -457,6 +509,9 @@ def build(
         info["mode"] = "bootcpu-" + bootcpu
     if clock:
         info["mode"] = "startup" if startup else "clock"
+    if timeouts:
+        info["mode"] = "timeouts"
+        info["timeout_source_sha256"] = sha(src / machine)
     for key, value in (("build-info", info), ("manifest", manifest())):
         (folder / (key + ".json")).write_text(json.dumps(value, indent=2) + "\n")
 
@@ -469,6 +524,7 @@ if __name__ == "__main__":
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
     modes.add_argument("--bootcpu", choices=["reference", "tablet"])
+    modes.add_argument("--timeouts", action="store_true")
     modes.add_argument("--startup", action="store_true")
     modes.add_argument("--clock", action="store_true")
     modes.add_argument("--wfe", action="store_true")
@@ -488,6 +544,8 @@ if __name__ == "__main__":
         output = work / "clock"
     if args.startup and not args.output:
         output = work / "startup"
+    if args.timeouts and not args.output:
+        output = work / "timeouts"
     if output.exists():
         p.error("use a fresh output directory")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -504,6 +562,7 @@ if __name__ == "__main__":
             args.bootcpu,
             args.clock,
             args.startup,
+            args.timeouts,
         )
         folder.rename(output)
     print("Created", output)

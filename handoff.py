@@ -189,6 +189,14 @@ def verdict(log, case, kernel_objects=False, osfmk=None):
     }
 
 
+def stream_failure(tail):
+    # A read can split the menu's "0 failed" immediately after "fail".
+    # Only that word needs a following delimiter. Final verdict uses FAILED
+    # on the entire log, where EOF really is a word boundary.
+    hit = FAILED.search(tail)
+    return hit is not None and (hit.end() < len(tail) or hit.group().lower() != "fail")
+
+
 def collect(cmd, case, seconds):
     # The fixture parks in WFE. Terminate only our own QEMU after a terminal marker.
     terminal = BACK if case == "bad-adt" else PASS
@@ -215,7 +223,7 @@ def collect(cmd, case, seconds):
                         stop = "log-limit"
                         break
                     tail = clean(data[-4096:])
-                    if FAILED.search(tail):
+                    if stream_failure(tail):
                         stop = "guest-error"
                         break
                     if terminal in tail or (

@@ -33,8 +33,13 @@ _kernel_debug_string_early:
     b _lab_register
 1:  ret
 .zerofill __DATA,__bss,_lab_registered,4,2
+#ifdef LAB_TIMEOUTS
+.globl _lab_lock_boundary
+_lab_lock_boundary:
+#else
 .globl _machine_timeout_init
 _machine_timeout_init:
+#endif
 #endif
     bl _lab_measure
 #else

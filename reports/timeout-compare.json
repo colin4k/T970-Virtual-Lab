@@ -1,0 +1,62 @@
+{
+  "kernel_machine_sha256": "e0a89b45a40b148ff6526ae57f7bf4f82bef37d88839255b53b0d62500e2e9f6",
+  "guest_machine_sha256": "a6882a129cbcd010ba92d7db314c0b0cebfed7bc1af2d5c0993df5f0b6116c8c",
+  "same_instructions_and_branch26_targets": true,
+  "functions": {
+    "_machine_timeout_init": {
+      "instructions": 4,
+      "code_sha256": "daf62f4addd8c0b4928644cd466cdcc6b4d327515013f969e87a0c9cfe09ce2b",
+      "direct_calls": [
+        "_machine_timeout_init_with_suffix"
+      ]
+    },
+    "_machine_timeout_init_with_suffix": {
+      "instructions": 433,
+      "code_sha256": "182257fb78d464ab3a4e34529dff96f15b4a563faede84b1e60fd2deae444878",
+      "direct_calls": [
+        "_strlen",
+        "_strlen",
+        "_bzero",
+        "_strlcpy",
+        "_strlcat",
+        "_strlen",
+        "_bzero",
+        "_strlcpy",
+        "_strlcat",
+        "_strlcat",
+        "_strlen",
+        "_bzero",
+        "_strlcpy",
+        "_strlcat",
+        "_strlcat",
+        "_strlen",
+        "_strlen",
+        "_bzero",
+        "_strlcpy",
+        "_strlcat",
+        "_strlcat",
+        "_strlcat",
+        "_SecureDTLookupEntry",
+        "_SecureDTLookupEntry",
+        "_SecureDTGetProperty",
+        "_SecureDTGetProperty",
+        "_PE_parse_boot_argn",
+        "_SecureDTGetProperty",
+        "_SecureDTGetProperty",
+        "_PE_parse_boot_argn",
+        "_SecureDTGetProperty",
+        "_SecureDTGetProperty",
+        "_PE_parse_boot_argn",
+        "_nanoseconds_to_absolutetime",
+        "___stack_chk_fail",
+        "_panic",
+        "_panic",
+        "_panic",
+        "_panic",
+        "_panic",
+        "_panic",
+        "_strlen"
+      ]
+    }
+  }
+}
