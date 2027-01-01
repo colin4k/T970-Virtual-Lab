@@ -2,6 +2,8 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+[AI Agent 交接手册 · 2027-01-01](docs/T970_Virtual_Lab_Agent_Handoff_2027-01-01.md) 包含版本索引、构建步骤、当前故障证据和下一轮验收清单。
+
 ## v0.27 · Image4 和 AMFI 注册已返回
 
 云端 QEMU 加载六个 25F71 扩展，启动回调均返回 0。提供完整实验设备树并启用 UniXNU 的早期 AMFI 注册后，XNU 进入静态信任缓存加载，随后在 AMFI 查询链表时发生数据访问异常。尚未启动 macOS 用户空间。
