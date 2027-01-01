@@ -11,6 +11,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import boards
@@ -35,11 +37,15 @@ TRUST_SYMBOLS = (
 )
 KERNEL_SYMBOLS = (
     layout.STORAGE_SYMBOL,
+    "_trust_cache_mut_rt",
     layout.LOCK_SYMBOL,
     "_trust_cache_runtime_init",
     "_load_static_trust_cache",
 )
 CALLBACK_COUNT = 6
+NORMAL_TIMEOUT = 180
+OBSERVE_TIMEOUT = 900
+NORMAL_AFTER_ENTRY = 75
 
 
 class ObservationIncomplete(ValueError):
@@ -55,6 +61,8 @@ def _gate(profile, work, prelink, cache, efi=None):
     ]
     return {
         "schema_version": SCHEMA,
+        "base_sha": None,
+        "experiment_sha": layout.experiment_sha(),
         "stage": profile,
         "status": "not-run",
         "exit_code": layout.EXIT_NOT_RUN,
@@ -63,6 +71,46 @@ def _gate(profile, work, prelink, cache, efi=None):
         "environment": record["environment"],
         "inputs": record["inputs"],
         "unverified": ["no candidate was built or booted"],
+    }
+
+
+def _gates(work, prelink, cache, efi=None):
+    """Both build and boot profiles must be ready before any compile."""
+    records = {
+        profile: layout.check(profile, work, prelink, cache, efi)
+        for profile in ("build", "boot")
+    }
+    if all(record["status"] == "ready" for record in records.values()):
+        return None
+    missing = []
+    for profile in ("build", "boot"):
+        record = records[profile]
+        for entry in record["items"]:
+            if entry["required"] and entry["status"] != "present":
+                missing.append(f"{profile}:{entry['name']}")
+    return {
+        "schema_version": SCHEMA,
+        "base_sha": None,
+        "experiment_sha": layout.experiment_sha(),
+        "stage": "build",
+        "status": "not-run",
+        "exit_code": layout.EXIT_NOT_RUN,
+        "reason": "required inputs or environment unavailable: " + ", ".join(missing),
+        "missing": missing,
+        "profiles": {
+            profile: {
+                "status": records[profile]["status"],
+                "exit_code": records[profile]["exit_code"],
+                "reason": records[profile].get("reason"),
+            }
+            for profile in ("build", "boot")
+        },
+        "environment": layout.environment_record(),
+        "inputs": {},
+        "unverified": [
+            "no candidate was built or booted",
+            "both build and boot profiles are checked before compiling",
+        ],
     }
 
 
@@ -255,29 +303,72 @@ def _write_bundle(bundle, entries, fields):
     return manifest
 
 
-def _link_metadata(work, folder, base):
+def _normalize_link_path(text, work, base, folder):
+    prefix = {
+        str(Path(base).resolve()): "<base>",
+        str(Path(work).resolve()): "<work>",
+        str(Path(folder).resolve()): "<private>",
+    }
+    for root in sorted(prefix, key=len, reverse=True):
+        if text == root:
+            return prefix[root]
+        if text.startswith(root + "/"):
+            return prefix[root] + "/" + text[len(root) + 1 :]
+    return text
+
+
+def _link_metadata(work, folder, base, base_entries=()):
     lines = []
     filelist = Path(folder) / "link.filelist"
     if filelist.is_file():
-        prefix = str(base) + "/"
         lines = [
-            line.removeprefix(prefix) for line in filelist.read_text().splitlines()
+            _normalize_link_path(line, work, base, folder)
+            for line in filelist.read_text().splitlines()
         ]
     ldflags = (base / ".LDFLAGS").read_text().rstrip("\0\n")
-    args = []
-    for token in ldflags.split():
-        if token.startswith(str(work)):
-            args.append("<work>" + token[len(str(work)) :])
-        elif token.startswith(str(base)):
-            args.append("<base>" + token[len(str(base)) :])
-        else:
-            args.append(token)
+    args = [
+        _normalize_link_path(token, work, base, folder) for token in ldflags.split()
+    ]
     order = []
     for token in args:
         if token.startswith("-Wl,-segment_order,"):
             order = token.split(",", 2)[-1].split(":")
             break
-    return {"args": args, "order": order, "filelist": lines, "replaced": []}
+    replaced = []
+    for old, new in base_entries:
+        old_text = _normalize_link_path(str(old), work, base, folder)
+        new_text = _normalize_link_path(str(new), work, base, folder)
+        if old_text != new_text:
+            replaced.append(
+                {
+                    "base_entry": old_text,
+                    "replacement_entry": new_text,
+                    "role": "kern_trustcache_object",
+                }
+            )
+    return {
+        "args": args,
+        "order": order,
+        "filelist": lines,
+        "replaced": replaced,
+    }
+
+
+def _oskext_compile_record(folder):
+    path = Path(folder) / "OSKext.compile.json"
+    if not path.is_file():
+        raise layout.InputInvalid("OSKext compile record missing")
+    info = layout.read_json(path, "OSKext compile record")
+    for key in (
+        "source_relative",
+        "source_sha256",
+        "arguments_sha256",
+        "record_sha256",
+        "object_sha256",
+    ):
+        if not isinstance(info.get(key), str) or not info.get(key):
+            raise layout.InputInvalid("OSKext compile record incomplete")
+    return info
 
 
 def _layout_and_symbols(member_path, prelink, cache, abi, patch_kind=None):
@@ -328,19 +419,30 @@ def _layout_and_symbols(member_path, prelink, cache, abi, patch_kind=None):
     return symbols, table, layout_map, info
 
 
-def _collection_differences(base_bytes, new_bytes, symbols, prelink):
+def _collection_differences(base_bytes, new_bytes, symbols, prelink, base_symbols=None):
     ranges = layout._diff_ranges(base_bytes, new_bytes)
     out = []
     prelink_range = _segment_range(new_bytes, prelink, "__PRELINK_INFO")
-    pointer = symbols.get("_trust_cache_mut_rt")
+    storage_new = (symbols or {}).get(layout.STORAGE_SYMBOL)
+    storage_base = (base_symbols or {}).get(layout.STORAGE_SYMBOL)
+
+    def pointer_related(start, end):
+        for slot in range(start - start % 8, end, 8):
+            for blob, storage in ((new_bytes, storage_new), (base_bytes, storage_base)):
+                if not isinstance(storage, int) or slot + 8 > len(blob):
+                    continue
+                word = int.from_bytes(blob[slot : slot + 8], "little")
+                target = word & 0x3FFFFFFF
+                if storage <= target < storage + layout.OBJECT_SIZE:
+                    return True
+        return False
+
     for diff in ranges:
         start = diff["offset"]
         end = start + diff["length"]
         reason = "unexplained"
-        if isinstance(pointer, int):
-            pointer_file = pointer
-            if pointer_file <= end + 16 and start <= pointer_file + 16:
-                reason = "mutableRT pointer value"
+        if pointer_related(start, end):
+            reason = "mutableRT pointer value"
         if reason == "unexplained" and prelink_range:
             lo, size = prelink_range
             if start <= lo + size and lo <= end:
@@ -350,10 +452,13 @@ def _collection_differences(base_bytes, new_bytes, symbols, prelink):
 
 
 def build_baseline(work, prelink, cache, bundle, efi=None):
-    gate = _gate("build", work, prelink, cache, efi)
-    if gate["status"] != "ready":
-        return gate
+    blocked = _gates(work, prelink, cache, efi)
+    if blocked is not None:
+        return blocked
     work = Path(work).resolve()
+    prelink_pins, prelink_error = layout._read_pinned(prelink)
+    if not prelink_pins:
+        raise layout.InputInvalid(prelink_error or "prelink reader invalid")
     tree_before = _tree_digest(work)
     _record_path, compile_record, kern_obj = _compile_entry(work, "kern_trustcache")
     source = Path(compile_record["file"])
@@ -369,6 +474,10 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
         oskext_compiled = folder / "OSKext.cpo"
         if not oskext_compiled.is_file():
             raise layout.InputInvalid("compiled OSKext object missing")
+        oskext_info = _oskext_compile_record(folder)
+        oskext_sha = layout.file_sha256(oskext_compiled)
+        if oskext_sha != oskext_info["object_sha256"]:
+            raise layout.InputInvalid("OSKext compiled object digest mismatch")
         member_bytes = member.read_bytes()
         temp_member = Path(td) / "member.macho"
         temp_member.write_bytes(member_bytes)
@@ -381,17 +490,6 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
         compile_norm["source_sha256"] = source_sha
         storage_symbol = layout.object_symbol(kern_obj, layout.STORAGE_SYMBOL)
         lock_symbol = layout.object_symbol(kern_obj, layout.LOCK_SYMBOL)
-        oskext_record = (
-            work
-            / "ios-obj-kernel"
-            / verify_provider.TARGET
-            / "libkern/DEVELOPMENT/OSKext.cpo.json"
-        )
-        oskext_norm = {
-            "record_sha256": layout.file_sha256(oskext_record)
-            if oskext_record.is_file()
-            else None
-        }
         tree_after = _tree_digest(work)
         archive = {
             "member_equal": meta["member_sha256"] == layout.ARCHIVED["member_sha256"],
@@ -424,6 +522,7 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
             "inputs": {
                 "input_sha256": meta["input_sha256"],
                 "cache_sha256": layout.ARCHIVED["cache_sha256"],
+                "prelink": prelink_pins,
             },
             "amfi_range": {
                 "source": "25F71 VMA2 original",
@@ -450,7 +549,10 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
                 for address, name in sorted(_points.items())
                 if isinstance(address, int)
             }
-            | {"__interface__": _interface_offset(member_bytes, _points, _interface)},
+            | {
+                "__interface__": _interface_offset(member_bytes, _points, _interface),
+                "__amfi_interface__": meta["amfi_interface_rel"],
+            },
             "segments": segments,
             "loaded_segments": segments,
             "first_diff": None,
@@ -458,9 +560,13 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
                 work, folder, work / "ios-obj-kernel" / verify_provider.TARGET
             ),
             "oskext": {
-                "sha256": layout.file_sha256(oskext_compiled),
+                "sha256": oskext_sha,
                 "reused_from_b0": False,
-                "compile_record_sha256": oskext_norm["record_sha256"],
+                "compile_count": 1,
+                "compile_record_sha256": layout.canonical_sha256(oskext_info),
+                "source_sha256": oskext_info["source_sha256"],
+                "arguments_sha256": oskext_info["arguments_sha256"],
+                "record_sha256": oskext_info["record_sha256"],
             },
             "kern_trustcache": {
                 "filelist_entry": "bsd/DEVELOPMENT/kern_trustcache.o",
@@ -480,6 +586,13 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
                 "integrity_fields_identical": meta["integrity_fields_identical"],
                 "fixups_roundtrip": meta["fixups_roundtrip"],
             },
+            "relocations": {
+                "headers_relocated": True,
+                "fixups_roundtrip": meta["fixups_roundtrip"],
+                "kernel_fixups": meta["kernel_fixups"],
+                "extension_fixups": meta["extension_fixups"],
+                "bridges": meta["bridges"],
+            },
             "archive_comparison": archive,
             "environment": environment,
             "tree_digest_before": tree_before,
@@ -495,6 +608,8 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
         manifest = _write_bundle(bundle, entries, fields)
     return {
         "schema_version": SCHEMA,
+        "base_sha": None,
+        "experiment_sha": layout.experiment_sha(),
         "stage": "build",
         "group": "baseline",
         "status": "ok",
@@ -527,14 +642,31 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
         raise ValueError("candidate group must be rebuild, shift or reserve")
     if from_bundle is None or origin is None:
         raise ValueError("candidate build requires --from B0 and --origin origin.json")
-    gate = _gate("build", work, prelink, cache, efi)
-    if gate["status"] != "ready":
-        return gate
+    blocked = _gates(work, prelink, cache, efi)
+    if blocked is not None:
+        blocked["group"] = group
+        return blocked
     work = Path(work).resolve()
     base_manifest, _ = layout.verify_bundle(from_bundle)
     origin_data = layout.read_json(origin, "origin record")
-    if origin_data.get("origin_verdict") != "supported":
-        raise layout.InputInvalid("origin verdict is not supported; candidates refused")
+    origin_verdict = origin_data.get("origin_verdict")
+    if origin_verdict not in ("supported", "refuted", "inconclusive"):
+        raise layout.InputInvalid("origin record has no valid verdict")
+    if origin_verdict != "supported":
+        return {
+            "schema_version": SCHEMA,
+            "base_sha": origin_data.get("base_sha"),
+            "experiment_sha": layout.experiment_sha(),
+            "stage": "build",
+            "group": group,
+            "status": "skipped",
+            "exit_code": layout.EXIT_NOT_RUN,
+            "skip_reason": "skipped-by-origin",
+            "reason": f"origin verdict is {origin_verdict}; candidates skipped by origin",
+            "environment": layout.environment_record(),
+            "inputs": {},
+            "unverified": ["no candidate was built"],
+        }
     if origin_data.get("exit_code") != layout.EXIT_OK:
         raise layout.InputInvalid("origin record did not complete successfully")
     if (origin_data.get("bundle") or {}).get("manifest_sha256") != base_manifest[
@@ -555,6 +687,11 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
     if source_sha != (base_manifest.get("kern_trustcache") or {}).get("source_sha256"):
         raise layout.InputInvalid("kern_trustcache source differs from B0")
     abi = layout.probe_abi(work)
+    prelink_pins, prelink_error = layout._read_pinned(prelink)
+    if not prelink_pins:
+        raise layout.InputInvalid(prelink_error or "prelink reader invalid")
+    if prelink_pins != (base_manifest.get("inputs") or {}).get("prelink"):
+        raise layout.InputInvalid("prelink reader differs from B0")
     base_oskext = next(
         f for f in base_manifest["files"] if f["role"] == "oskext_object"
     )
@@ -596,8 +733,11 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
         if proc.returncode != 0 or not output_obj.is_file():
             raise layout.InputInvalid("kern_trustcache compile failed")
         base = work / "ios-obj-kernel" / verify_provider.TARGET
-        b0_oskext = Path(td) / "b0_oskext.o"
+        b0_oskext = folder / "OSKext.cpo"
         shutil.copyfile(Path(from_bundle) / base_oskext["relative_name"], b0_oskext)
+        if layout.file_sha256(b0_oskext) != base_oskext["sha256"]:
+            raise layout.InputInvalid("reused OSKext object digest mismatch")
+        base_oskext_info = base_manifest.get("oskext") or {}
         reuse = {
             str(base / "libkern/DEVELOPMENT/OSKext.cpo"): b0_oskext,
             str(base / "bsd/DEVELOPMENT/kern_trustcache.o"): output_obj,
@@ -641,7 +781,13 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
         differences = (
             []
             if collection == base_collection
-            else _collection_differences(base_collection, collection, symbols, prelink)
+            else _collection_differences(
+                base_collection,
+                collection,
+                symbols,
+                prelink,
+                base_symbols=base_manifest.get("symbols"),
+            )
         )
         object_symbol = layout.object_symbol(output_obj, layout.STORAGE_SYMBOL)
         if object_symbol is None:
@@ -676,19 +822,22 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
         else:
             patches = []
         base_link = dict(base_manifest.get("link") or {})
-        link_fields = {
-            "args": base_link.get("args") or [],
-            "order": base_link.get("order") or [],
-            "filelist": base_link.get("filelist") or [],
-            "replaced": [
-                {
-                    "base_entry": (base_manifest.get("kern_trustcache") or {}).get(
-                        "filelist_entry", "bsd/DEVELOPMENT/kern_trustcache.o"
-                    ),
-                    "role": "kern_trustcache_object",
-                }
-            ],
-        }
+        link_fields = _link_metadata(work, folder, base)
+        base_entry = (base_manifest.get("kern_trustcache") or {}).get(
+            "filelist_entry", "bsd/DEVELOPMENT/kern_trustcache.o"
+        )
+        link_fields["replaced"] = [
+            {
+                "base_entry": base_entry,
+                "replacement_entry": _normalize_link_path(
+                    str(output_obj), work, base, folder
+                ),
+                "role": "kern_trustcache_object",
+            }
+        ]
+        for key in ("args", "order"):
+            if not link_fields.get(key):
+                link_fields[key] = base_link.get(key) or []
         environment = dict(base_manifest.get("environment") or {})
         environment["observation_switch"] = "observe"
         if not environment.get("template"):
@@ -725,7 +874,10 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
                 for address, name in sorted(_points.items())
                 if isinstance(address, int)
             }
-            | {"__interface__": _interface_offset(member_bytes, _points, _interface)},
+            | {
+                "__interface__": _interface_offset(member_bytes, _points, _interface),
+                "__amfi_interface__": meta["amfi_interface_rel"],
+            },
             "segments": segments,
             "loaded_segments": segments,
             "first_diff": None,
@@ -733,9 +885,11 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
             "oskext": {
                 "sha256": base_oskext["sha256"],
                 "reused_from_b0": True,
-                "compile_record_sha256": (base_manifest.get("oskext") or {}).get(
-                    "compile_record_sha256"
-                ),
+                "compile_count": 0,
+                "compile_record_sha256": base_oskext_info.get("compile_record_sha256"),
+                "source_sha256": base_oskext_info.get("source_sha256"),
+                "arguments_sha256": base_oskext_info.get("arguments_sha256"),
+                "record_sha256": base_oskext_info.get("record_sha256"),
             },
             "kern_trustcache": {
                 "filelist_entry": "bsd/DEVELOPMENT/kern_trustcache.o",
@@ -755,6 +909,13 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
                 "integrity_fields_identical": meta["integrity_fields_identical"],
                 "fixups_roundtrip": meta["fixups_roundtrip"],
             },
+            "relocations": {
+                "headers_relocated": True,
+                "fixups_roundtrip": meta["fixups_roundtrip"],
+                "kernel_fixups": meta["kernel_fixups"],
+                "extension_fixups": meta["extension_fixups"],
+                "bridges": meta["bridges"],
+            },
             "archive_comparison": base_manifest.get("archive_comparison"),
             "environment": environment,
             "tree_digest_before": tree_before,
@@ -769,6 +930,8 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
         manifest = _write_bundle(bundle, entries, fields)
     return {
         "schema_version": SCHEMA,
+        "base_sha": base_manifest.get("base_sha"),
+        "experiment_sha": layout.experiment_sha(),
         "stage": "build",
         "group": group,
         "status": "ok",
@@ -789,6 +952,566 @@ def build(group, work, prelink, cache, bundle, from_bundle=None, origin=None, ef
     return build_candidate(
         group, work, prelink, cache, bundle, from_bundle, origin, efi
     )
+
+
+def _decode_load(opcode):
+    """Decode an AArch64 LDR immediate (unsigned offset or unscaled imm9)."""
+    if not isinstance(opcode, int):
+        return None
+    width = 1 << ((opcode >> 30) & 0x3)
+    if ((opcode >> 24) & 0x3F) == 0x39 and ((opcode >> 22) & 0x3) == 1:
+        imm12 = (opcode >> 10) & 0xFFF
+        return {
+            "width": width,
+            "disp": imm12 << ((opcode >> 30) & 0x3),
+            "index": None,
+            "rn": (opcode >> 5) & 0x1F,
+            "rt": opcode & 0x1F,
+        }
+    if (
+        ((opcode >> 24) & 0x3F) == 0x38
+        and ((opcode >> 22) & 0x3) == 1
+        and ((opcode >> 10) & 0x3) == 0
+    ):
+        imm9 = (opcode >> 12) & 0x1FF
+        if imm9 & 0x100:
+            imm9 -= 0x200
+        return {
+            "width": width,
+            "disp": imm9,
+            "index": None,
+            "rn": (opcode >> 5) & 0x1F,
+            "rt": opcode & 0x1F,
+        }
+    return None
+
+
+def _fault_operand(opcode, regs, far):
+    """Return (operand dict, base value) derived from the executed registers."""
+    decoded = _decode_load(opcode)
+    if decoded is not None:
+        base = regs.get(f"X{decoded['rn']:02d}")
+        if isinstance(base, int):
+            effective = base + decoded["disp"]
+            return (
+                {
+                    "base_reg": f"X{decoded['rn']:02d}",
+                    "index": None,
+                    "displacement": decoded["disp"],
+                    "width": decoded["width"],
+                    "load": True,
+                    "decoded_from": "opcode",
+                    "effective_matches_far": effective == far,
+                },
+                base,
+            )
+    matches = []
+    for index in range(31):
+        value = regs.get(f"X{index:02d}")
+        if isinstance(value, int) and 0 <= far - value <= 16:
+            matches.append((far - value, index, value))
+    if len(matches) == 1:
+        delta, index, value = matches[0]
+        return (
+            {
+                "base_reg": f"X{index:02d}",
+                "index": None,
+                "displacement": delta,
+                "width": None,
+                "load": True,
+                "decoded_from": "register-delta",
+                "effective_matches_far": True,
+            },
+            value,
+        )
+    return None, None
+
+
+def branch_return_sites(binary, sy, symbol, tag="outer.return"):
+    """Find branch-and-link continuation addresses for a kernel symbol."""
+    target = sy.get(symbol)
+    if not isinstance(target, int):
+        return []
+    data = bytes(binary)
+    sites = []
+    for match in re.finditer(rb"[\x94-\x97]", data):
+        offset = match.start() - 3
+        if offset < 0 or offset % 4:
+            continue
+        word = int.from_bytes(data[offset : offset + 4], "little")
+        if word & 0xFC000000 != 0x94000000:
+            continue
+        immediate = word & 0x03FFFFFF
+        if immediate & 0x02000000:
+            immediate -= 0x04000000
+        if VA + offset + immediate * 4 == target:
+            sites.append((VA + offset + 4, tag))
+    return sites
+
+
+def trace_events(rows, watch, binary, sy, meta, manifest, symbols):
+    """Build evidence events from real trace frames, deriving flags per frame."""
+    checkpoints = manifest.get("checkpoints") or {}
+    interface = (
+        VA + checkpoints["__interface__"]
+        if isinstance(checkpoints.get("__interface__"), int)
+        else None
+    )
+    amfi_interface = (
+        VA + checkpoints["__amfi_interface__"]
+        if isinstance(checkpoints.get("__amfi_interface__"), int)
+        else None
+    )
+    module_return_addr = next(
+        (a for a, n in watch.items() if n == "module.return"), None
+    )
+    image4_return_addr = next(
+        (a for a, n in watch.items() if n == "image4.return"), None
+    )
+    amfi_return_addr = next((a for a, n in watch.items() if n == "amfi.return"), None)
+    by_name = {}
+    for address, name in watch.items():
+        by_name.setdefault(name, address)
+    length = len(binary)
+
+    def mapped(value):
+        return isinstance(value, int) and VA <= value < VA + length
+
+    def offset_for(name):
+        if isinstance(symbols.get(name), int):
+            return symbols[name]
+        if isinstance(checkpoints.get(name), int):
+            return checkpoints[name]
+        if name == layout.SEARCH_SYMBOL and isinstance(
+            symbols.get(layout.SEARCH_SYMBOL), int
+        ):
+            return symbols[layout.SEARCH_SYMBOL]
+        if name.startswith("outer.") and isinstance(by_name.get(name), int):
+            return by_name[name] - VA
+        return None
+
+    events = []
+    results = {}
+    pending_module = None
+    registered = {"image4": False, "amfi": False}
+    for name, regs, _pos in rows:
+        if name in ("_panic", "panic_npx") or name.startswith("vector-"):
+            continue
+        x30, x00 = regs.get("X30"), regs.get("X00")
+        if name in meta["extensions"]:
+            pending_module = name
+            caller_ok = (
+                isinstance(x30, int)
+                and module_return_addr is not None
+                and x30 == module_return_addr
+            )
+            x01 = regs.get("X01")
+            events.append(
+                {
+                    "kind": "module_entry",
+                    "symbol": name,
+                    "offset": offset_for(name),
+                    "caller_ok": caller_ok,
+                    "arg_ok": x01 in (0, 1) if isinstance(x01, int) else None,
+                    "return_value": None,
+                }
+            )
+            continue
+        if name == "module.return":
+            module = pending_module
+            pending_module = None
+            tcreturn = x00 & 0xFFFFFFFF if isinstance(x00, int) else None
+            if module is not None and tcreturn is not None:
+                results[module] = tcreturn
+            events.append(
+                {
+                    "kind": "module_return",
+                    "symbol": "module.return",
+                    "offset": None,
+                    "caller_ok": (
+                        isinstance(x30, int)
+                        and module_return_addr is not None
+                        and x30 == module_return_addr
+                        and module is not None
+                    ),
+                    "arg_ok": module is not None,
+                    "return_value": tcreturn,
+                    "module": module,
+                    "target": module == extension_audit.AMFI,
+                    "decoded": isinstance(tcreturn, int),
+                    "tcreturn": tcreturn,
+                }
+            )
+            continue
+        if name in ("image4.return", "amfi.return"):
+            which = "image4" if name == "image4.return" else "amfi"
+            events.append(
+                {
+                    "kind": "return",
+                    "symbol": name,
+                    "offset": offset_for(name),
+                    "caller_ok": registered[which],
+                    "arg_ok": isinstance(x00, int),
+                    "return_value": x00 & 0xFFFFFFFF if isinstance(x00, int) else None,
+                }
+            )
+            continue
+        if name == "_img4_interface_register":
+            registered["image4"] = True
+            events.append(
+                {
+                    "kind": "entry",
+                    "symbol": name,
+                    "offset": offset_for(name),
+                    "caller_ok": isinstance(x30, int)
+                    and image4_return_addr is not None
+                    and x30 == image4_return_addr,
+                    "arg_ok": interface is not None and x00 == interface,
+                    "return_value": None,
+                }
+            )
+            continue
+        if name == "_amfi_interface_register":
+            registered["amfi"] = True
+            events.append(
+                {
+                    "kind": "entry",
+                    "symbol": name,
+                    "offset": offset_for(name),
+                    "caller_ok": isinstance(x30, int)
+                    and amfi_return_addr is not None
+                    and x30 == amfi_return_addr,
+                    "arg_ok": amfi_interface is not None and x00 == amfi_interface,
+                    "return_value": None,
+                }
+            )
+            continue
+        if name.startswith("outer."):
+            events.append(
+                {
+                    "kind": "outer_return",
+                    "symbol": "_load_static_trust_cache",
+                    "offset": offset_for(name),
+                    "caller_ok": mapped(x30) if isinstance(x30, int) else None,
+                    "arg_ok": None,
+                    "return_value": None,
+                }
+            )
+            continue
+        events.append(
+            {
+                "kind": "entry",
+                "symbol": name,
+                "offset": offset_for(name),
+                "caller_ok": mapped(x30) if isinstance(x30, int) else None,
+                "arg_ok": None,
+                "return_value": None,
+            }
+        )
+    return {
+        "events": events,
+        "results": results,
+        "pending": pending_module,
+        "registered": registered,
+    }
+
+
+def stop_events(stop_reason, fault, rows, binary, symbols):
+    """Build exception and panic evidence events from the trace stop record."""
+    events = []
+    exception_emitted = False
+    if isinstance(fault, dict):
+        pc_rel = fault["elr"] - VA
+        expected = symbols.get(layout.SEARCH_SYMBOL)
+        at_old = isinstance(expected, int) and pc_rel == expected + layout.FAULT_OFFSET
+        opcode = (
+            int.from_bytes(binary[pc_rel : pc_rel + 4], "little")
+            if 0 <= pc_rel and pc_rel + 4 <= len(binary)
+            else None
+        )
+        fault_regs = next(
+            (r for n, r, _ in reversed(rows) if n.startswith("vector-")), {}
+        )
+        operand, base_val = _fault_operand(opcode, fault_regs, fault["far"])
+        far_minus = fault["far"] - base_val if isinstance(base_val, int) else None
+        old_access = bool(
+            at_old
+            and operand is not None
+            and operand.get("load") is True
+            and operand.get("decoded_from") == "opcode"
+            and operand.get("effective_matches_far") is True
+        )
+        events.append(
+            {
+                "kind": "exception",
+                "symbol": layout.SEARCH_SYMBOL if at_old else None,
+                "offset": layout.FAULT_OFFSET
+                if at_old
+                else (pc_rel if pc_rel >= 0 else None),
+                "esr": f"{fault['esr']:#x}"
+                if isinstance(fault.get("esr"), int)
+                else fault.get("esr"),
+                "far_minus_base": far_minus,
+                "old_access": old_access,
+                "in_bounds": None,
+                "fault_operand": operand,
+                "fault_pc_rel": pc_rel,
+                "fault_base": base_val,
+                "reason": stop_reason,
+                "caller_ok": None,
+                "arg_ok": None,
+                "return_value": None,
+            }
+        )
+        exception_emitted = True
+    if stop_reason:
+        old_panic = stop_reason == "static-cache-search-fault" and not exception_emitted
+        events.append(
+            {
+                "kind": "panic",
+                "symbol": layout.SEARCH_SYMBOL if old_panic else "_panic",
+                "offset": layout.FAULT_OFFSET if old_panic else None,
+                "esr": None,
+                "old_fault": old_panic,
+                "return_value": None,
+                "caller_ok": None,
+                "arg_ok": None,
+                "reason": stop_reason,
+            }
+        )
+    return events
+
+
+def observer_events(raw):
+    """Return placeholder events for observer samples in sample order."""
+    events = []
+    for sample in raw.get("samples") or []:
+        kind = "watch" if sample.get("kind") == "watch" else "observation"
+        events.append(
+            {
+                "kind": kind,
+                "symbol": "observer.watch"
+                if kind == "watch"
+                else "observer." + str(sample.get("kind")),
+                "offset": sample["pc"] - VA
+                if isinstance(sample.get("pc"), int)
+                else None,
+                "caller_ok": None,
+                "arg_ok": None,
+                "return_value": None,
+                "observer_only": True,
+            }
+        )
+    return events
+
+
+def observation_evidence(
+    manifest,
+    raw,
+    sample_seq,
+    fault,
+    rows,
+    binary,
+    fault_seq,
+    event_count,
+    branch_complete,
+):
+    """Assemble E2-E5 and coverage from raw read-only gdbstub samples."""
+    abi = manifest.get("abi") or {}
+    symbols = manifest.get("symbols") or {}
+    types = abi.get("types") or {}
+    objects = abi.get("objects") or {}
+    samples = raw.get("samples") or []
+    window = raw.get("window") or {}
+    complete_window = (
+        bool(window.get("complete"))
+        and raw.get("read_only") is True
+        and not raw.get("guest_writes")
+        and not raw.get("interrupted")
+        and not raw.get("timed_out")
+    )
+    out = {
+        "read_only": raw.get("read_only") is True,
+        "guest_writes": list(raw.get("guest_writes") or []),
+        "instrumentation": raw.get("instrumentation")
+        or "gdbstub-breakpoint-watchpoint",
+        "window": window,
+        "time_limit_seconds": raw.get("time_limit_seconds"),
+        "elapsed_seconds": raw.get("elapsed_seconds"),
+    }
+    init_samples = [s for s in samples if s.get("kind") == "load-static"]
+    watch_samples = [s for s in samples if s.get("kind") == "watch"]
+    mutable = None
+    init_bytes = None
+    init_seq = None
+    for sample in init_samples:
+        if mutable is None and isinstance(sample.get("mutableRT"), int):
+            mutable = sample["mutableRT"] - VA
+        if init_bytes is None and isinstance(sample.get("lock_bytes"), str):
+            init_bytes = sample["lock_bytes"]
+            init_seq = sample_seq.get(id(sample))
+    storage_rel = symbols.get(layout.STORAGE_SYMBOL)
+    declared = (types.get("TrustCacheMutableRuntime_t") or {}).get("sizeof")
+    out["E2"] = {
+        "storage_symbol": layout.STORAGE_SYMBOL,
+        "S": storage_rel if isinstance(storage_rel, int) else None,
+        "mutableRT": mutable,
+        "sizeof": declared if isinstance(declared, int) else None,
+        "abi_ref": "bundle.abi",
+    }
+    read = watch_samples[-1] if watch_samples else None
+    in_bounds = None
+    if read is not None and all(
+        isinstance(read.get(key), int)
+        for key in ("pc", "base_abs", "A_rel", "w", "value", "opcode", "disp")
+    ):
+        e3 = {
+            "pc_rel": read["pc"] - VA,
+            "opcode": read["opcode"],
+            "base": read["base_abs"] - VA,
+            "index": read.get("index", 0) if isinstance(read.get("index"), int) else 0,
+            "displacement": read["disp"],
+            "A": read["A_rel"],
+            "w": read["w"],
+            "value": read["value"],
+            "seq": sample_seq.get(id(read)),
+        }
+        out["E3"] = e3
+        if isinstance(storage_rel, int) and isinstance(declared, int) and declared > 0:
+            in_bounds = (
+                storage_rel <= e3["A"] and e3["A"] + e3["w"] <= storage_rel + declared
+            )
+    elif read is not None:
+        out["E3"] = {"seq": sample_seq.get(id(read))}
+    lock_size = (objects.get(layout.LOCK_SYMBOL) or {}).get("size")
+    lock_rel = symbols.get(layout.LOCK_SYMBOL)
+    e4 = {
+        "lock_symbol": layout.LOCK_SYMBOL,
+        "L": lock_rel if isinstance(lock_rel, int) else None,
+        "lock_size": lock_size if isinstance(lock_size, int) else None,
+        "init_seq": init_seq,
+        "read_seq": sample_seq.get(id(read)) if read is not None else None,
+    }
+    raw_init = None
+    if isinstance(init_bytes, str):
+        try:
+            raw_init = bytes.fromhex(init_bytes)
+        except ValueError:
+            raw_init = None
+    if (
+        raw_init is not None
+        and read is not None
+        and isinstance(e4["L"], int)
+        and isinstance(read.get("A_rel"), int)
+        and isinstance(read.get("w"), int)
+    ):
+        offset = read["A_rel"] - e4["L"]
+        if 0 <= offset and offset + read["w"] <= len(raw_init):
+            e4["init_slice"] = raw_init[offset : offset + read["w"]].hex()
+    if read is not None and isinstance(read.get("read_bytes"), str):
+        e4["read_slice"] = read["read_bytes"]
+    out["E4"] = e4
+    e5 = {}
+    if read is not None and isinstance(out.get("E3"), dict) and isinstance(fault, dict):
+        pc_rel = fault["elr"] - VA
+        opcode = (
+            int.from_bytes(binary[pc_rel : pc_rel + 4], "little")
+            if 0 <= pc_rel and pc_rel + 4 <= len(binary)
+            else None
+        )
+        fault_regs = next(
+            (r for n, r, _ in reversed(rows) if n.startswith("vector-")), {}
+        )
+        operand, base_val = _fault_operand(opcode, fault_regs, fault["far"])
+        value = out["E3"].get("value")
+        decoded = _decode_load(opcode)
+        flow = []
+        if (
+            operand is not None
+            and isinstance(base_val, int)
+            and isinstance(value, int)
+            and base_val == value
+            and isinstance(out["E3"].get("seq"), int)
+        ):
+            src = f"X{decoded['rt']:02d}" if decoded is not None else "X00"
+            flow = [
+                {
+                    "seq": out["E3"]["seq"],
+                    "pc_rel": out["E3"]["pc_rel"],
+                    "src": src,
+                    "dst": src,
+                    "transform": "load",
+                    "before": value,
+                    "after": value,
+                },
+                {
+                    "seq": fault_seq
+                    if isinstance(fault_seq, int)
+                    else out["E3"]["seq"],
+                    "pc_rel": pc_rel,
+                    "src": src,
+                    "dst": operand["base_reg"],
+                    "transform": "collect",
+                    "before": value,
+                    "after": base_val,
+                },
+            ]
+        e5 = {
+            "flow": flow,
+            "fault_pc_rel": pc_rel,
+            "fault_base": base_val,
+            "FAR": fault["far"],
+            "ESR": f"{fault['esr']:#x}"
+            if isinstance(fault.get("esr"), int)
+            else fault.get("esr"),
+            "fault_operand": {
+                "base_reg": operand.get("base_reg"),
+                "index": operand.get("index"),
+                "displacement": operand.get("displacement"),
+                "width": operand.get("width"),
+                "load": operand.get("load"),
+            }
+            if operand is not None
+            else None,
+        }
+    out["E5"] = e5
+    accesses = []
+    if (
+        isinstance(out.get("E3"), dict)
+        and isinstance(out["E3"].get("seq"), int)
+        and isinstance(out["E3"].get("A"), int)
+        and isinstance(out["E3"].get("w"), int)
+    ):
+        accesses.append(
+            {
+                "seq": out["E3"]["seq"],
+                "pc_rel": out["E3"]["pc_rel"],
+                "A": out["E3"]["A"],
+                "w": out["E3"]["w"],
+            }
+        )
+    gaps = list(window.get("gaps") or [])
+    if not complete_window:
+        gaps.append("observation window incomplete")
+    out["coverage"] = {
+        "start_seq": 0,
+        "end_seq": max(0, event_count - 1),
+        "branch_paths": [
+            {
+                "path": [
+                    "_trust_cache_runtime_init",
+                    "_load_static_trust_cache",
+                    layout.SEARCH_SYMBOL,
+                ],
+                "complete": bool(branch_complete),
+            }
+        ],
+        "accesses": accesses,
+        "gaps": gaps,
+        "truncated": not complete_window,
+    }
+    out["window_complete"] = complete_window
+    return out, in_bounds
 
 
 def classify_stop(run):
@@ -824,7 +1547,15 @@ def classify_stop(run):
     conflicts = bool(run.get("conflicts"))
     for event in events:
         kind = event.get("kind")
-        if kind in ("entry", "observation", "module_entry", "watch"):
+        if kind in (
+            "entry",
+            "observation",
+            "module_entry",
+            "watch",
+            "return",
+        ):
+            continue
+        if event.get("caller_ok") is False or event.get("arg_ok") is False:
             continue
         if kind == "exception":
             esr = event.get("esr")
@@ -839,7 +1570,6 @@ def classify_stop(run):
                 and event.get("offset") == layout.FAULT_OFFSET
                 and esr == layout.FAULT_ESR
                 and event.get("far_minus_base") == 9
-                and event.get("in_bounds") is False
             )
             cls = "same-fault" if old else "other-fault"
             if first_class is None:
@@ -931,7 +1661,6 @@ def classify_stop(run):
         else:
             first_class = "unclassified"
     if conflicts and first_class not in ("unclassified",):
-        next_stop = next_stop or None
         first_class = "unclassified"
     if first_class == "module-loaded" and cache_source is None:
         first_class = "unclassified"
@@ -974,59 +1703,168 @@ def _stop_summary(event):
 class GdbStubObserver:
     """Read-only QEMU gdbstub observer; never writes registers or memory."""
 
-    READ_ONLY_PACKETS = ("qSupported", "?", "g", "m", "Z0", "Z2", "z0", "z2", "c", "D")
+    READ_ONLY_PACKETS = (
+        "qSupported",
+        "QStartNoAckMode",
+        "?",
+        "g",
+        "m",
+        "Z0",
+        "Z2",
+        "Z3",
+        "Z4",
+        "z0",
+        "z2",
+        "z3",
+        "z4",
+        "c",
+        "D",
+        "H",
+    )
+    WRITE_PACKETS = ("M", "X", "P", "p", "G", "C", "S", "s", "vFlash")
 
-    def __init__(self, manifest):
+    def __init__(self, manifest, *, binary=None, sy=None, watch=None, meta=None):
         self.manifest = manifest
+        self.binary = binary
+        self.sy = sy
+        self.watch = dict(watch or {})
+        self.meta = meta or {}
         self.sock = None
         self.buffer = b""
         self.stops = []
+        self.samples = []
+        self.packets = []
         self.port = None
+        self.no_ack = False
+        self.deadline = None
+        self.breakpoint_names = {}
+        self.read_watchpoints = []
+        self.stopped_cleanly = False
+        self.exception_stops = 0
+        self.raw = None
+        self.connect_timeout = 30.0
 
     def attach(self, cmd):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
-        return [*cmd, "-gdb", f"tcp:127.0.0.1:{self.port}"]
+        return [*cmd, "-gdb", f"tcp:127.0.0.1:{self.port}", "-S"]
+
+    def _check_packet(self, packet):
+        if packet in ("?", "g", "c", "D"):
+            return packet
+        if packet == "QStartNoAckMode":
+            return packet
+        if packet.startswith("qSupported"):
+            return "qSupported"
+        if re.fullmatch(r"m[0-9a-f]+,[0-9a-f]+", packet):
+            return "m"
+        if re.fullmatch(r"[Zz][0-4],[0-9a-f]+,[0-9a-f]+", packet):
+            return packet[:2]
+        if re.fullmatch(r"H[0-9a-z-]+", packet):
+            return "H"
+        raise ObservationIncomplete("observer refused non read-only packet")
+
+    def _send_only(self, packet):
+        self._check_packet(packet)
+        if self.sock is None:
+            raise ObservationIncomplete("gdbstub not connected")
+        body = packet.encode("ascii")
+        checksum = sum(body) & 0xFF
+        self.packets.append(self._check_packet(packet))
+        try:
+            self.sock.sendall(b"$" + body + b"#" + f"{checksum:02x}".encode())
+        except OSError as exc:
+            raise ObservationIncomplete("gdbstub send failed") from exc
 
     def _send(self, packet):
-        name = packet.split(":", 1)[0].split("#", 1)[0]
-        if name not in self.READ_ONLY_PACKETS and not name.startswith(("Z", "z")):
-            raise ObservationIncomplete("observer tried to send non read-only packet")
-        body = packet.encode()
-        checksum = sum(body) & 0xFF
-        self.sock.sendall(b"$" + body + b"#" + f"{checksum:02x}".encode())
+        self._send_only(packet)
         return self._recv()
 
+    def _read_chunk(self, timeout):
+        if self.sock is None:
+            raise ObservationIncomplete("gdbstub not connected")
+        if timeout is not None:
+            try:
+                self.sock.settimeout(timeout)
+            except OSError:
+                return b""
+        try:
+            return self.sock.recv(4096)
+        except TimeoutError as exc:
+            raise TimeoutError from exc
+        except OSError as exc:
+            raise ObservationIncomplete("gdbstub read failed") from exc
+
     def _recv(self):
-        while b"#" not in self.buffer:
-            chunk = self.sock.recv(4096)
-            if not chunk:
-                raise ObservationIncomplete("gdbstub closed")
-            self.buffer += chunk
-        start = self.buffer.find(b"$")
-        if start == -1:
-            raise ObservationIncomplete("gdbstub framing error")
-        end = self.buffer.find(b"#", start)
-        while len(self.buffer) < end + 3:
-            chunk = self.sock.recv(4096)
-            if not chunk:
-                raise ObservationIncomplete("gdbstub truncated reply")
-            self.buffer += chunk
-        body = self.buffer[start + 1 : end]
-        self.buffer = self.buffer[end + 3 :]
-        if body.startswith(b"E"):
-            raise ObservationIncomplete("gdbstub returned error")
-        return body.decode("ascii", "replace")
+        return self._recv_until(self.deadline)
+
+    def _recv_until(self, deadline):
+        while True:
+            while self.buffer[:1] in (b"+", b"-"):
+                self.buffer = self.buffer[1:]
+            start = self.buffer.find(b"$")
+            end = self.buffer.find(b"#", 1) if start != -1 else -1
+            ready = start != -1 and end != -1 and len(self.buffer) >= end + 3
+            if not ready:
+                timeout = None
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError
+                    timeout = min(remaining, 0.5)
+                try:
+                    chunk = self._read_chunk(timeout)
+                except TimeoutError:
+                    if deadline is not None and time.monotonic() >= deadline:
+                        raise
+                    continue
+                if not chunk:
+                    raise ObservationIncomplete("gdbstub closed")
+                self.buffer += chunk
+                continue
+            if start:
+                self.buffer = self.buffer[start:]
+                end -= start
+            body = self.buffer[1:end]
+            given = self.buffer[end + 1 : end + 3]
+            self.buffer = self.buffer[end + 3 :]
+            if not self.no_ack:
+                try:
+                    self.sock.sendall(b"+")
+                except OSError as exc:
+                    raise ObservationIncomplete("gdbstub ack failed") from exc
+            try:
+                valid = int(given, 16) == (sum(body) & 0xFF)
+            except ValueError:
+                valid = False
+            if not valid:
+                raise ObservationIncomplete("gdbstub checksum error")
+            if body.startswith(b"E") and len(body) <= 4:
+                raise ObservationIncomplete("gdbstub returned error")
+            return body.decode("ascii", "replace")
 
     def command(self, packet):
         return self._send(packet)
 
-    def read_register_pc(self):
-        raw = bytes.fromhex(self._send("g"))
+    def read_registers(self):
+        reply = self._send("g")
+        try:
+            raw = bytes.fromhex(reply)
+        except ValueError as exc:
+            raise ObservationIncomplete("g packet invalid") from exc
         if len(raw) < 264:
             raise ObservationIncomplete("g packet too short")
-        return struct.unpack_from("<Q", raw, 256)[0]
+        regs = {
+            f"X{index:02d}": struct.unpack_from("<Q", raw, index * 8)[0]
+            for index in range(31)
+        }
+        regs["SP"] = struct.unpack_from("<Q", raw, 31 * 8)[0]
+        regs["PC"] = struct.unpack_from("<Q", raw, 32 * 8)[0]
+        return regs
+
+    def read_register_pc(self):
+        return self.read_registers()["PC"]
 
     def read_register(self, index):
         raw = bytes.fromhex(self._send("g"))
@@ -1036,18 +1874,383 @@ class GdbStubObserver:
 
     def read_memory(self, address, length):
         reply = self._send(f"m{address:x},{length:x}")
-        if reply.startswith("E"):
-            raise ObservationIncomplete("memory read failed")
-        data = bytes.fromhex(reply)
+        try:
+            data = bytes.fromhex(reply)
+        except ValueError as exc:
+            raise ObservationIncomplete("memory read invalid") from exc
         if len(data) != length:
             raise ObservationIncomplete("short memory read")
         return data
 
-    def capture(self, cmd, watch, seconds, *, through_faults=False):
-        raise ObservationIncomplete(
-            "gdbstub observation needs delivered QEMU and firmware; "
-            "only read-only protocol helpers are enabled"
+    def handshake(self):
+        reply = self._send("qSupported:multiprocess-;swbreak+;hwbreak+;qRelocInsn-")
+        if "QStartNoAckMode" in reply and self._send("QStartNoAckMode") == "OK":
+            self.no_ack = True
+        self._send("?")
+        return reply
+
+    def set_breakpoints(self, watch):
+        self.breakpoint_names = {}
+        for address, name in sorted(watch.items()):
+            reply = self._send(f"Z0,{address:x},4")
+            if reply != "OK":
+                raise ObservationIncomplete("gdbstub refused breakpoint")
+            self.breakpoint_names[address] = name
+
+    def set_read_watchpoints(self):
+        symbols = self.manifest.get("symbols") or {}
+        abi = self.manifest.get("abi") or {}
+        types = abi.get("types") or {}
+        objects = abi.get("objects") or {}
+        ranges = []
+        storage = symbols.get(layout.STORAGE_SYMBOL)
+        size = (types.get("TrustCacheMutableRuntime_t") or {}).get("sizeof")
+        if isinstance(storage, int) and isinstance(size, int) and size > 0:
+            ranges.append((VA + storage, size))
+        lock = symbols.get(layout.LOCK_SYMBOL)
+        lock_size = (objects.get(layout.LOCK_SYMBOL) or {}).get("size")
+        if isinstance(lock, int) and isinstance(lock_size, int) and lock_size > 0:
+            ranges.append((VA + lock, lock_size))
+        self.read_watchpoints = []
+        if not ranges:
+            raise ObservationIncomplete("observation watchpoint ranges unknown")
+        for start, length in ranges:
+            offset = 0
+            while offset < length:
+                placed = False
+                for width in (8, 4, 2, 1):
+                    if offset % width or offset + width > length:
+                        continue
+                    reply = self._send(f"Z3,{start + offset:x},{width:x}")
+                    if reply == "OK":
+                        self.read_watchpoints.append((start + offset, width))
+                        offset += width
+                        placed = True
+                        break
+                if not placed:
+                    raise ObservationIncomplete("gdbstub read watchpoints unavailable")
+
+    def _collect_init_sample(self, pc, regs):
+        symbols = self.manifest.get("symbols") or {}
+        objects = (self.manifest.get("abi") or {}).get("objects") or {}
+        sample = {"kind": "load-static", "seq": len(self.samples), "pc": pc}
+        pointer = symbols.get("_trust_cache_mut_rt")
+        if isinstance(pointer, int):
+            raw = self.read_memory(VA + pointer, 8)
+            sample["mutableRT"] = int.from_bytes(raw, "little")
+        lock = symbols.get(layout.LOCK_SYMBOL)
+        lock_size = (objects.get(layout.LOCK_SYMBOL) or {}).get("size")
+        if isinstance(lock, int) and isinstance(lock_size, int) and lock_size > 0:
+            sample["lock_bytes"] = self.read_memory(VA + lock, lock_size).hex()
+        self.samples.append(sample)
+
+    def _record_watch(self, pc, regs, watch_address):
+        opcode_bytes = self.read_memory(pc, 4)
+        opcode = int.from_bytes(opcode_bytes, "little")
+        sample = {
+            "kind": "watch",
+            "seq": len(self.samples),
+            "pc": pc,
+            "opcode": opcode,
+            "watch_address": watch_address,
+        }
+        decoded = _decode_load(opcode)
+        if decoded is not None:
+            rn, rt = decoded["rn"], decoded["rt"]
+            base = regs.get(f"X{rn:02d}")
+            if isinstance(base, int):
+                effective = base + decoded["disp"]
+                raw = self.read_memory(effective, decoded["width"])
+                sample.update(
+                    {
+                        "rn": rn,
+                        "rt": rt,
+                        "disp": decoded["disp"],
+                        "width": decoded["width"],
+                        "base_abs": base,
+                        "A_abs": effective,
+                        "A_rel": effective - VA,
+                        "w": decoded["width"],
+                        "index": 0,
+                        "read_bytes": raw.hex(),
+                        "value": int.from_bytes(raw, "little"),
+                    }
+                )
+        self.samples.append(sample)
+
+    def _parse_stop(self, reply):
+        fields = {}
+        if not reply.startswith(("T", "S")):
+            return fields
+        if reply.startswith("S"):
+            fields["signal"] = reply[1:3]
+            return fields
+        body = reply[1:]
+        fields["signal"] = body[:2]
+        for part in body[2:].split(";"):
+            if ":" in part:
+                key, value = part.split(":", 1)
+                fields[key] = value
+        return fields
+
+    def _handle_stop(self, packet, deadline):
+        fields = self._parse_stop(packet)
+        regs = self.read_registers()
+        pc = regs["PC"]
+        watch_address = None
+        for key in ("watch", "rwatch", "awatch"):
+            if key in fields:
+                try:
+                    watch_address = int(fields[key], 16)
+                except ValueError:
+                    watch_address = None
+                break
+        if watch_address is not None:
+            self._record_watch(pc, regs, watch_address)
+            return "continue"
+        name = self.breakpoint_names.get(pc)
+        if name == "_load_static_trust_cache":
+            self._collect_init_sample(pc, regs)
+            return "continue"
+        if name in ("_panic", "panic_npx"):
+            self.stopped_cleanly = True
+            self.samples.append(
+                {"kind": "panic", "seq": len(self.samples), "pc": pc, "symbol": name}
+            )
+            return "stop"
+        if name is not None:
+            self.samples.append(
+                {
+                    "kind": "breakpoint",
+                    "seq": len(self.samples),
+                    "pc": pc,
+                    "symbol": name,
+                }
+            )
+            return "continue"
+        self.samples.append(
+            {
+                "kind": "exception",
+                "seq": len(self.samples),
+                "pc": pc,
+                "signal": fields.get("signal"),
+                "regs": {
+                    key: value
+                    for key, value in regs.items()
+                    if key in ("X00", "X01", "X19", "X30", "SP")
+                },
+            }
         )
+        if self.exception_stops < 2:
+            self.exception_stops += 1
+            return "continue"
+        return "stop"
+
+    def _open_process(self, cmd, filt):
+        return subprocess.Popen(
+            [*cmd, "-d", "cpu,nochain,int", "-dfilter", filt],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+
+    def _open_socket(self, deadline):
+        last_error = None
+        while time.monotonic() < deadline:
+            try:
+                return socket.create_connection(("127.0.0.1", self.port), timeout=0.5)
+            except OSError as exc:
+                last_error = exc
+                time.sleep(0.05)
+        raise ObservationIncomplete("gdbstub connection failed") from last_error
+
+    def _interrupt(self):
+        if self.sock is None:
+            return
+        try:
+            self.sock.sendall(b"\x03")
+        except OSError:
+            pass
+
+    def capture(
+        self, cmd, watch, seconds, *, through_faults=False, tolerant=False, status=None
+    ):
+        info = status if status is not None else {}
+        info.update(
+            {
+                "mode": "observe",
+                "total_limit_seconds": seconds,
+                "after_entry_limit_seconds": seconds,
+                "timed_out": False,
+                "entry_timed_out": False,
+                "trace_limit": False,
+                "observer_interrupted": None,
+                "started": False,
+                "elapsed_seconds": None,
+            }
+        )
+        self.watch = dict(watch)
+        self.samples = []
+        self.packets = []
+        self.stopped_cleanly = False
+        self.exception_stops = 0
+        self.buffer = b""
+        watch = self.watch
+        filt = ",".join(hex(pc) + "+4" for pc in watch)
+        started_at = time.monotonic()
+        deadline = started_at + seconds
+        self.deadline = deadline
+        serial, trace = bytearray(), bytearray()
+        lock = threading.Lock()
+        stop_reading = threading.Event()
+        state = {"limit": False}
+        marker_address = next((k for k, v in watch.items() if v == "__start"), None)
+        marker = (
+            f" PC={marker_address:016x} ".encode()
+            if marker_address is not None
+            else None
+        )
+        proc = None
+        sock = None
+        interrupted = None
+        timed_out = False
+        started = False
+        threads = []
+        try:
+            proc = self._open_process(cmd, filt)
+
+            def drain(stream, target):
+                try:
+                    while not stop_reading.is_set():
+                        data = (
+                            stream.read1(65536)
+                            if hasattr(stream, "read1")
+                            else stream.read(4096)
+                        )
+                        if not data:
+                            break
+                        with lock:
+                            if len(serial) + len(trace) + len(data) > (8 << 20):
+                                state["limit"] = True
+                                stop_reading.set()
+                                break
+                            target.extend(data)
+                except (OSError, ValueError):
+                    pass
+
+            threads = [
+                threading.Thread(target=drain, args=(proc.stdout, serial), daemon=True),
+                threading.Thread(target=drain, args=(proc.stderr, trace), daemon=True),
+            ]
+            for thread in threads:
+                thread.start()
+            sock = self._open_socket(min(deadline, started_at + self.connect_timeout))
+            self.sock = sock
+            self.handshake()
+            self.set_breakpoints(watch)
+            self.set_read_watchpoints()
+            self._send_only("c")
+            while True:
+                if time.monotonic() >= deadline:
+                    timed_out = True
+                    self._interrupt()
+                    break
+                if state["limit"]:
+                    break
+                with lock:
+                    snapshot = bytes(trace) + bytes(serial)
+                if marker is not None and marker in snapshot:
+                    started = True
+                    info["started"] = True
+                try:
+                    packet = self._recv_until(deadline)
+                except TimeoutError:
+                    timed_out = True
+                    self._interrupt()
+                    break
+                if self._handle_stop(packet, deadline) == "stop":
+                    break
+                self._send_only("c")
+        except (ObservationIncomplete, OSError) as exc:
+            interrupted = str(exc) or exc.__class__.__name__
+        except TimeoutError:
+            timed_out = True
+        finally:
+            stop_reading.set()
+            if self.sock is not None:
+                try:
+                    self._send_only("D")
+                except (ObservationIncomplete, OSError):
+                    pass
+                try:
+                    self.sock.close()
+                except OSError:
+                    pass
+                self.sock = None
+            if proc is not None:
+                if proc.poll() is None:
+                    proc.kill()
+                try:
+                    proc.wait(timeout=5)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            for thread in threads:
+                thread.join(timeout=2)
+            if proc is not None:
+                for stream in (proc.stdout, proc.stderr):
+                    if stream is not None:
+                        try:
+                            stream.close()
+                        except (OSError, ValueError):
+                            pass
+            self.deadline = None
+        elapsed = round(time.monotonic() - started_at, 3)
+        info["elapsed_seconds"] = elapsed
+        info["timed_out"] = timed_out
+        info["trace_limit"] = state["limit"]
+        if marker is not None and marker not in bytes(trace):
+            info["entry_timed_out"] = True
+        if interrupted:
+            info["observer_interrupted"] = interrupted
+        if interrupted and not tolerant:
+            raise ObservationIncomplete(interrupted)
+        complete = bool(
+            interrupted is None
+            and not timed_out
+            and not state["limit"]
+            and started
+            and self.stopped_cleanly
+        )
+        window = {
+            "start": "reset" if started else None,
+            "end": "panic"
+            if self.stopped_cleanly
+            else (
+                "timeout"
+                if timed_out
+                else ("interrupted" if interrupted else "incomplete")
+            ),
+            "complete": complete,
+            "gaps": [] if complete else ["observation window incomplete"],
+        }
+        self.raw = {
+            "read_only": True,
+            "guest_writes": [],
+            "instrumentation": "gdbstub-breakpoint-watchpoint",
+            "window": window,
+            "samples": list(self.samples),
+            "timed_out": timed_out,
+            "interrupted": interrupted,
+            "trace_limit": state["limit"],
+            "time_limit_seconds": seconds,
+            "elapsed_seconds": elapsed,
+            "packets": sorted(set(self.packets)),
+        }
+        boot = bytes(serial).decode("ascii", "replace")
+        trace_bytes = bytes(trace)
+        if marker is not None and marker in trace_bytes:
+            trace_bytes = trace_bytes[trace_bytes.find(marker) :]
+        return boot, trace_bytes.decode("ascii", "replace"), self.raw
 
 
 def _load_run_meta(manifest, bundle):
@@ -1059,6 +2262,258 @@ def _load_run_meta(manifest, bundle):
     )
 
 
+def _build_run(
+    run_id,
+    manifest,
+    binary,
+    watch,
+    sy,
+    meta,
+    serial,
+    trace,
+    status,
+    observe,
+    observer,
+    launch_error,
+    interface,
+    work,
+):
+    mode = "observed" if observe else "normal"
+    symbols = manifest.get("symbols") or {}
+    environment = manifest["environment"]
+    rows = []
+    if serial and trace:
+        try:
+            rows, _args = boot.read_frames(serial, trace, watch, sy)
+        except ValueError:
+            rows = []
+    row_names = [name for name, _regs, _pos in rows]
+    summary = None
+    stop_reason = None
+    if "_panic" in row_names or "panic_npx" in row_names:
+        try:
+            summary = image4_boot.summarize(rows, watch, binary, interface, meta, trace)
+            stop_reason = summary["stop"]
+        except ValueError:
+            stop_reason = "unclassified"
+    fault = image4_boot.fault_details(trace, rows) if trace else None
+    trace_info = (
+        trace_events(rows, watch, binary, sy, meta, manifest, symbols)
+        if rows
+        else {"events": [], "results": {}, "pending": None, "registered": {}}
+    )
+    raw = observer.raw if observe and observer is not None else None
+    sample_events = observer_events(raw) if raw is not None else []
+    samples = (raw.get("samples") if raw is not None else None) or []
+    stop_list = stop_events(stop_reason, fault, rows, binary, symbols) if rows else []
+    if (
+        observe
+        and not any(event.get("kind") == "panic" for event in stop_list)
+        and any(sample.get("kind") == "panic" for sample in samples)
+    ):
+        stop_list.append(
+            {
+                "kind": "panic",
+                "symbol": "_panic",
+                "offset": None,
+                "esr": None,
+                "old_fault": False,
+                "return_value": None,
+                "caller_ok": None,
+                "arg_ok": None,
+                "reason": "gdbstub-panic",
+            }
+        )
+    events = list(trace_info["events"]) + sample_events + stop_list
+    for index, event in enumerate(events):
+        event["seq"] = index
+    sample_seq = {}
+    cursor = len(trace_info["events"])
+    for sample in samples:
+        if cursor < len(trace_info["events"]) + len(sample_events):
+            sample_seq[id(sample)] = cursor
+            cursor += 1
+    results = dict(trace_info["results"])
+    if summary is not None:
+        results.update(summary["results"])
+    window_complete = bool(
+        status.get("started")
+        and not status.get("timed_out")
+        and not status.get("entry_timed_out")
+        and not status.get("trace_limit")
+        and not launch_error
+        and rows
+    )
+    observation = None
+    in_bounds = None
+    if observe:
+        if raw is not None:
+            fault_seq = None
+            for event in events:
+                if event.get("kind") in ("exception", "panic"):
+                    fault_seq = event["seq"]
+                    break
+            branch_complete = (
+                window_complete
+                and any(
+                    event.get("symbol") == "_load_static_trust_cache"
+                    for event in events
+                )
+                and any(event.get("symbol") == layout.SEARCH_SYMBOL for event in events)
+            )
+            observation, in_bounds = observation_evidence(
+                manifest,
+                raw,
+                sample_seq,
+                fault,
+                rows,
+                binary,
+                fault_seq,
+                len(events),
+                branch_complete,
+            )
+            window_complete = window_complete and bool(
+                observation.get("window_complete")
+            )
+            for event in events:
+                if event.get("kind") == "exception":
+                    event["in_bounds"] = in_bounds
+        else:
+            observation = {
+                "read_only": False,
+                "guest_writes": [],
+                "instrumentation": "gdbstub-breakpoint-watchpoint",
+                "window": {
+                    "start": None,
+                    "end": "incomplete",
+                    "complete": False,
+                    "gaps": ["observation window incomplete"],
+                },
+                "coverage": {
+                    "start_seq": 0,
+                    "end_seq": max(0, len(events) - 1),
+                    "branch_paths": [],
+                    "accesses": [],
+                    "gaps": ["observation window incomplete"],
+                    "truncated": True,
+                },
+                "window_complete": False,
+            }
+    trace_sha = layout.sha256_hex(trace.encode())
+    trace_manifest = {
+        "run_id": run_id,
+        "group": manifest["group"],
+        "bundle_sha256": manifest["manifest_sha256"],
+        "collection_sha256": manifest["collection"]["sha256"],
+        "member_sha256": manifest["members"]["member_sha256"],
+        "amfi_sha256": manifest["amfi_range"]["assembled_sha256"],
+        "input_sha256": manifest["inputs"]["input_sha256"],
+        "qemu": environment["qemu"],
+        "efi_sha256": environment["efi_sha256"],
+        "loader_sha256": environment["loader_sha256"],
+        "args": environment["args"],
+        "cache_sha256": environment["cache_sha256"],
+        "adt_canonical_sha256": environment["adt_canonical_sha256"],
+        "trace_sha256": trace_sha,
+        "trace_ref": f"trace-{run_id}-{trace_sha[:12]}",
+        "observation_switch": "observe" if observe else "normal",
+        "window_complete": window_complete,
+    }
+    timed_out = bool(status.get("timed_out") or status.get("entry_timed_out"))
+    timing = {
+        "mode": mode,
+        "total_limit_seconds": status.get(
+            "total_limit_seconds", OBSERVE_TIMEOUT if observe else NORMAL_TIMEOUT
+        ),
+        "after_entry_limit_seconds": status.get(
+            "after_entry_limit_seconds",
+            OBSERVE_TIMEOUT if observe else NORMAL_AFTER_ENTRY,
+        ),
+        "started": bool(status.get("started")),
+        "elapsed_seconds": status.get("elapsed_seconds"),
+        "timed_out": timed_out,
+        "trace_limit": bool(status.get("trace_limit")),
+        "early_exit": bool(status.get("early_exit")),
+        "launch_error": launch_error,
+    }
+    query_reached = any(
+        event.get("symbol") == layout.SEARCH_SYMBOL and event.get("kind") == "entry"
+        for event in events
+    )
+    old_fault = bool(
+        stop_reason == "static-cache-search-fault"
+        or any(
+            event.get("kind") == "exception" and event.get("old_access") is True
+            for event in events
+        )
+    )
+    last_success = None
+    for event in reversed(events):
+        if event.get("kind") in (
+            "module_return",
+            "return",
+            "entry",
+            "outer_return",
+        ):
+            last_success = {"symbol": event.get("symbol"), "seq": event.get("seq")}
+            break
+    conflicts = bool(
+        launch_error
+        or status.get("trace_limit")
+        or status.get("early_exit")
+        or (observe and raw is not None and raw.get("interrupted"))
+    )
+    run = {
+        "run_id": run_id,
+        "process_launch_id": layout.sha256_hex(os.urandom(16)),
+        "fresh_process": launch_error is None,
+        "fresh_nvram": launch_error is None,
+        "trace_ref": trace_manifest["trace_ref"],
+        "trace_manifest": trace_manifest,
+        "events": events,
+        "callbacks": [
+            {"bundle": bundle_id, "return_value": results.get(bundle_id)}
+            for bundle_id in meta["extensions"]
+        ],
+        "modules": [
+            {"bundle": bundle_id, "return_value": results.get(bundle_id)}
+            for bundle_id in meta["extensions"]
+        ],
+        "last_success": last_success,
+        "query_reached": query_reached,
+        "passed_old_site": query_reached and not old_fault,
+        "old_fault": old_fault,
+        "static_entered": any(
+            event.get("symbol") == "_load_static_trust_cache"
+            and event.get("kind") == "entry"
+            for event in events
+        ),
+        "static_returned": any(event.get("kind") == "outer_return" for event in events),
+        "cache": layout.cache_source(work),
+        "timing": timing,
+        "timed_out": timed_out,
+        "conflicts": conflicts,
+    }
+    if events:
+        classified = classify_stop(run)
+        run["stop_class"] = classified["stop_class"]
+        run["first_stop"] = classified["first_stop"]
+        run["next_stop"] = classified["next_stop"]
+        run["target_tc_return"] = classified["target_tc_return"]
+        run["outer_returned"] = classified["outer_returned"]
+        run["registered_only"] = classified["registered_only"]
+    else:
+        run["stop_class"] = "timeout" if timed_out and not conflicts else "unclassified"
+        run["first_stop"] = None
+        run["next_stop"] = None
+        run["target_tc_return"] = None
+        run["outer_returned"] = False
+        run["registered_only"] = False
+    if observe:
+        run["observation"] = observation
+    return run
+
+
 def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
     if repeat < 2:
         raise ValueError("--repeat must be at least 2 for independent cold boots")
@@ -1067,7 +2522,6 @@ def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
     if gate["status"] != "ready":
         gate.update(
             {
-                "stage": "boot",
                 "kind": "trustcache_runs",
                 "mode": "observed" if observe else "normal",
                 "group": manifest.get("group"),
@@ -1085,6 +2539,7 @@ def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
         "mode": mode,
         "group": manifest["group"],
         "base_sha": manifest.get("base_sha"),
+        "experiment_sha": layout.experiment_sha(),
         "stage": "boot",
         "status": "not-run",
         "exit_code": layout.EXIT_NOT_RUN,
@@ -1094,6 +2549,11 @@ def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
         "unverified": [],
         "bundle_sha256": manifest["manifest_sha256"],
         "runs": [],
+        "time_limits": {
+            "mode": mode,
+            "per_run_seconds": OBSERVE_TIMEOUT if observe else NORMAL_TIMEOUT,
+            "after_entry_seconds": OBSERVE_TIMEOUT if observe else NORMAL_AFTER_ENTRY,
+        },
     }
     if observe:
         record["unverified"].append(
@@ -1108,120 +2568,105 @@ def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
     sy, info = boot.identify(member_path, "chained", extra=KERNEL_SYMBOLS)
     if info["sha256"] != manifest["members"]["member_sha256"]:
         raise layout.InputInvalid("bundle member digest mismatch")
+    symbols = manifest.get("symbols") or {}
     points = {
         VA + offset: name
         for name, offset in manifest["checkpoints"].items()
-        if name != "__interface__"
+        if isinstance(offset, int) and not name.startswith("__")
     }
     interface = VA + manifest["checkpoints"]["__interface__"]
     watch = image4_boot.checkpoints(sy, binary, points)
-    if observe:
-        raise layout.InputInvalid(
-            "observation requires a verified read-only gdbstub session; "
-            "not started before delivered inputs"
-        )
+    extra_points = []
+    search_offset = symbols.get(layout.SEARCH_SYMBOL)
+    if isinstance(search_offset, int):
+        extra_points.append((VA + search_offset, layout.SEARCH_SYMBOL))
+    extra_points.extend(
+        branch_return_sites(binary, sy, "_load_static_trust_cache", "outer.return")
+    )
+    for address, name in extra_points:
+        if not isinstance(address, int):
+            raise layout.InputInvalid("bad observation checkpoint address")
+        if address in watch:
+            if watch[address] == name:
+                continue
+            raise layout.InputInvalid("duplicate observation checkpoint")
+        watch[address] = name
     props = image4_boot.bank(work)
+    seconds = OBSERVE_TIMEOUT if observe else NORMAL_TIMEOUT
     runs = []
     for index in range(repeat):
-        serial, trace, _env = boot.launch(
-            work,
-            "scaled",
-            binary,
-            watch,
-            180,
-            adt_extra=lambda data: image4_boot.extend_tree(data, "model", props),
-            through_faults=True,
-        )
-        rows, _ = boot.read_frames(serial, trace, watch, sy)
-        summary = image4_boot.summarize(rows, watch, binary, interface, meta, trace)
         run_id = f"{manifest['group']}-{mode}-{index + 1}"
-        results = summary["results"]
-        callbacks = [
-            {"bundle": bundle_id, "return_value": results.get(bundle_id)}
-            for bundle_id in meta["extensions"]
-        ]
-        events = [
+        run_observer = (
+            GdbStubObserver(manifest, binary=binary, sy=sy, watch=watch, meta=meta)
+            if observe
+            else None
+        )
+        status = {
+            "total_limit_seconds": seconds,
+            "after_entry_limit_seconds": (
+                OBSERVE_TIMEOUT if observe else NORMAL_AFTER_ENTRY
+            ),
+            "mode": mode,
+        }
+        launch_error = None
+        try:
+            serial, trace, _env = boot.launch(
+                work,
+                "scaled",
+                binary,
+                watch,
+                seconds,
+                adt_extra=lambda data: image4_boot.extend_tree(data, "model", props),
+                through_faults=True,
+                observe=run_observer,
+                tolerant=True,
+                status=status,
+            )
+        except layout.InputInvalid:
+            raise
+        except ValueError as exc:
+            serial, trace = "", ""
+            launch_error = str(exc) or exc.__class__.__name__
+        runs.append(
+            _build_run(
+                run_id,
+                manifest,
+                binary,
+                watch,
+                sy,
+                meta,
+                serial,
+                trace,
+                status,
+                observe,
+                run_observer,
+                launch_error,
+                interface,
+                work,
+            )
+        )
+    launch_errors = [
+        run["timing"]["launch_error"]
+        for run in runs
+        if run["timing"].get("launch_error")
+    ]
+    if launch_errors:
+        record.update(
             {
-                "seq": seq,
-                "symbol": name,
-                "offset": manifest["checkpoints"].get(name),
-                "kind": "return"
-                if name in ("image4.return", "amfi.return")
-                else "entry",
-                "caller_ok": True,
-                "arg_ok": True,
-                "return_value": results.get(name),
+                "status": "error",
+                "exit_code": layout.EXIT_INTERNAL,
+                "reason": "; ".join(launch_errors),
+                "runs": runs,
             }
-            for seq, name in enumerate(summary["events"])
-        ]
-        stop = summary["stop"]
-        old_fault = stop == "static-cache-search-fault"
-        first_stop = {
-            "symbol": layout.SEARCH_SYMBOL if old_fault else None,
-            "offset": layout.FAULT_OFFSET if old_fault else None,
-            "class": "fault" if old_fault else "panic",
-            "esr": f"{layout.FAULT_ESR:#x}" if old_fault else None,
-        }
-        environment = manifest["environment"]
-        trace_manifest = {
-            "run_id": run_id,
-            "group": manifest["group"],
-            "bundle_sha256": manifest["manifest_sha256"],
-            "collection_sha256": manifest["collection"]["sha256"],
-            "member_sha256": manifest["members"]["member_sha256"],
-            "amfi_sha256": manifest["amfi_range"]["assembled_sha256"],
-            "input_sha256": manifest["inputs"]["input_sha256"],
-            "qemu": environment["qemu"],
-            "efi_sha256": environment["efi_sha256"],
-            "loader_sha256": environment["loader_sha256"],
-            "args": environment["args"],
-            "cache_sha256": environment["cache_sha256"],
-            "adt_canonical_sha256": environment["adt_canonical_sha256"],
-            "trace_sha256": layout.sha256_hex(trace.encode()),
-            "trace_ref": f"trace-{run_id}-{layout.sha256_hex(trace.encode())[:12]}",
-            "observation_switch": "observe" if observe else "normal",
-            "window_complete": True,
-        }
-        cache_info = layout.cache_source(work)
-        run = {
-            "run_id": run_id,
-            "process_launch_id": layout.sha256_hex(os.urandom(16)),
-            "fresh_process": True,
-            "fresh_nvram": True,
-            "trace_ref": trace_manifest["trace_ref"],
-            "trace_manifest": trace_manifest,
-            "events": events,
-            "callbacks": callbacks,
-            "last_success": summary["events"][-1] if summary["events"] else None,
-            "first_stop": first_stop,
-            "next_stop": None,
-            "stop_class": "unclassified",
-            "query_reached": "_load_static_trust_cache" in summary["events"],
-            "passed_old_site": False,
-            "old_fault": old_fault,
-            "static_entered": layout.SEARCH_SYMBOL in summary["events"]
-            or "_load_static_trust_cache" in summary["events"],
-            "static_returned": False,
-            "modules": [
-                {
-                    "bundle": bundle_id,
-                    "return_value": results.get(bundle_id),
-                }
-                for bundle_id in meta["extensions"]
-            ],
-            "cache": cache_info,
-        }
-        classified = classify_stop(run)
-        run["stop_class"] = classified["stop_class"]
-        run["next_stop"] = classified["next_stop"]
-        runs.append(run)
-    record.update(
-        {
-            "status": "ok",
-            "exit_code": layout.EXIT_OK,
-            "runs": runs,
-        }
-    )
+        )
+    else:
+        record.update(
+            {
+                "status": "ok",
+                "exit_code": layout.EXIT_OK,
+                "runs": runs,
+            }
+        )
     return record
 
 
@@ -1291,6 +2736,8 @@ def main(argv=None):
             except layout.InputInvalid as exc:
                 result = {
                     "schema_version": SCHEMA,
+                    "base_sha": None,
+                    "experiment_sha": layout.experiment_sha(),
                     "stage": "build",
                     "group": args.group,
                     "status": "not-run",
@@ -1319,7 +2766,12 @@ def main(argv=None):
             except layout.InputInvalid as exc:
                 result = {
                     "schema_version": SCHEMA,
+                    "base_sha": None,
+                    "experiment_sha": layout.experiment_sha(),
+                    "kind": "trustcache_runs",
                     "stage": "boot",
+                    "mode": "observed" if args.observe else "normal",
+                    "group": None,
                     "status": "not-run",
                     "exit_code": layout.EXIT_NOT_RUN,
                     "reason": str(exc),

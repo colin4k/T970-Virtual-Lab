@@ -1,9 +1,11 @@
 {
   "schema_version": "3.0",
+  "base_sha": null,
+  "experiment_sha": null,
   "stage": "check",
   "status": "not-run",
   "exit_code": 3,
-  "reason": "work-tree:missing; work-running:missing; prelink-reader:missing; cache-input:missing; disk-space:missing; linux-elf-toolchain:missing; linux-host:missing; llvm-clang:missing; linker:missing; xnu-source:missing; xnu-version:mismatch; trustcache-headers:missing; compile-records:missing; target-arm64e:mismatch; original-path:mismatch",
+  "reason": "work-tree:missing; work-running:missing; prelink-reader:missing; cache-input:missing; disk-space:missing; linux-host:missing; linux-elf-toolchain:missing; llvm-clang:missing; linker:missing; xnu-source:missing; xnu-version:mismatch; trustcache-headers:missing; compile-records:missing; target-arm64e:mismatch; original-path:mismatch",
   "profile": "build",
   "os": "Darwin",
   "arch": "arm64",
@@ -63,7 +65,7 @@
       "name": "disk-space",
       "required": true,
       "expected": "free >= required increment with measured basis",
-      "actual": "free=38917574656 required=None",
+      "actual": "free=38338469888 required=None",
       "status": "missing",
       "reason": "build tree not present: tree size unknown"
     },
@@ -71,9 +73,17 @@
       "name": "ruff",
       "required": false,
       "expected": "offline lint/format tool",
-      "actual": "ruff 0.17.8",
-      "status": "present",
-      "reason": null
+      "actual": null,
+      "status": "missing",
+      "reason": "ruff not installed; offline delivery check only"
+    },
+    {
+      "name": "linux-host",
+      "required": true,
+      "expected": "Linux x86_64",
+      "actual": "Darwin arm64",
+      "status": "missing",
+      "reason": "build profile requires Linux x86_64; native macOS build is refused"
     },
     {
       "name": "linux-elf-toolchain",
@@ -81,15 +91,7 @@
       "expected": "Linux x86_64 ELF build toolchain",
       "actual": "Darwin arm64 native",
       "status": "missing",
-      "reason": "Linux ELF 工具链在 macOS 原生环境不可用；禁止降级编译，check 不安装软件、不创建虚拟机"
-    },
-    {
-      "name": "linux-host",
-      "required": true,
-      "expected": "Linux (Debian 13 arm64 VM + x86_64 translation)",
-      "actual": "Darwin arm64",
-      "status": "missing",
-      "reason": "build profile requires Linux; native macOS build is refused"
+      "reason": "native Linux ELF toolchain unavailable on macOS; build is refused without downgrade, and check installs nothing and creates no virtual machine"
     },
     {
       "name": "llvm-clang",
@@ -157,7 +159,7 @@
     }
   ],
   "disk": {
-    "volume_free_bytes": 38917775360,
+    "volume_free_bytes": 38338469888,
     "tree_bytes": null,
     "added_full_copies": 3,
     "bundle_estimates": {},

@@ -5,71 +5,102 @@
   "milestone": "v0.28",
   "milestone_status": "not-complete",
   "milestone_complete": false,
-  "private_inputs_delivered": true,
+  "design_revision": 6,
+  "spec_revision": 2,
+  "implementation_revision": 3,
+  "private_inputs_archived_on_machost": true,
+  "private_inputs_extracted": false,
+  "archive_status": "delivered-verified-not-extracted",
   "host_context": {
-    "experiment_host": "user Mac (macOS arm64); environment host change pending later design/spec revision",
-    "offline_checks_recorded": true,
+    "machost": "Mac arm64; offline code, tests, Ruff, link checks, report review only; no VM created",
+    "labhost": "Ubuntu 24.04 x86_64 running KVM only; not connected in this round",
+    "labvm": "Debian 13 x86_64 (Python 3.13, LLVM 19.1.7, QEMU 10.0.13 TCG); not prepared in this round",
+    "remote_host_connected": false,
     "virtual_machine_prepared": false,
-    "environment_change_pending_revision": true,
-    "remote_host_connected": false
+    "offline_checks_recorded": true
   },
   "steps": [
     {
       "step": "step-1",
-      "title": "Mac environment and private input gate",
-      "offline_status": "implemented-and-verified",
+      "title": "Offline corrections, host preflight, VM preparation, input transfer and environment gates",
+      "offline_status": "implemented-and-verified-r3",
       "private_status": "not-run",
       "exit_code": 3,
       "evidence": [
-        "reports/trustcache-0.28/check-boot.json",
-        "reports/trustcache-0.28/check-build.json"
+        "reports/trustcache-0.28/check-build.json",
+        "reports/trustcache-0.28/check-boot.json"
       ],
-      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
+      "reason": "offline platform/profile, disk, cache-source and private-regression fixes are implemented and tested; LABHOST/LABVM and S1-S7 remain not-run"
     },
     {
       "step": "step-2",
-      "title": "Frozen baseline bundle and baseline/observed cold boots",
-      "offline_status": "implemented-and-verified",
+      "title": "Complete observer, build frozen B0, reproduce and observe the v0.27 fault",
+      "offline_status": "implemented-and-verified-r3",
       "private_status": "not-run",
       "exit_code": 3,
       "evidence": [],
-      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
+      "reason": "B0 builds only after both build and boot profiles pass and compiles OSKext once; read-only gdbstub observation, real-shape events, stop classes and 180/75/900 s limits are implemented offline; no cold boot ran"
     },
     {
       "step": "step-3",
       "title": "ABI audit and origin verdict",
-      "offline_status": "implemented-and-verified",
+      "offline_status": "implemented-and-verified-r3",
       "private_status": "not-run",
       "exit_code": 3,
       "evidence": [],
-      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
+      "reason": "E1-E6 statuses distinguish fail from unknown, normal_ref bindings are recomputed and missing evidence yields inconclusive; no ABI probe ran on private inputs"
     },
     {
       "step": "step-4",
       "title": "Controlled layout parity and compare",
-      "offline_status": "implemented-and-verified",
+      "offline_status": "implemented-and-verified-r3",
       "private_status": "not-run",
       "exit_code": 3,
       "evidence": [],
-      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
+      "reason": "C1-C6 gate OSKext reuse, link filelist replacement, segment identity, patch attributes, symbol drift and environment; refuted/inconclusive origins skip candidates by verdict; no candidate built"
     },
     {
       "step": "step-5",
       "title": "Regression, sanitized reports and milestone documents",
-      "offline_status": "implemented-and-verified",
+      "offline_status": "implemented-and-verified-r3",
       "private_status": "blocked",
       "exit_code": 3,
       "evidence": [
         "docs/trustcache-0.28.md",
-        "reports/tests-0.28.txt"
+        "reports/tests-0.28.txt",
+        "README.md"
       ],
-      "reason": "documentation and offline regression complete; private regression and four historical suites remain not-run without their exact samples"
+      "reason": "offline suite, private regression branches, MarkdownLinks and documentation are updated; private regression and four historical suites remain not-run without exact samples"
     }
   ],
+  "test_summary": {
+    "default_discovery": {
+      "ran": 251,
+      "passed": 212,
+      "skipped": 39,
+      "failed": 0,
+      "errors": 0
+    },
+    "test_image4": {
+      "ran": 8,
+      "passed": 8,
+      "skipped": 0,
+      "file_unchanged": true
+    },
+    "test_trustcache": {
+      "ran": 65,
+      "passed": 64,
+      "skipped": 1,
+      "skipped_private_reason": "T970_TEST_TRUSTCACHE unset"
+    },
+    "ruff_check": "exit 0",
+    "ruff_format_check": "exit 0 (135 files)",
+    "git_diff_check": "exit 0"
+  },
   "missing_inputs": [
-    "private input archives are delivered and SHA-256 verified on the Mac, but not yet extracted: original out/xnu tree, 25F71 VMA2 cache (sha256 9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73), prelink reader, EFI firmware",
-    "Debian 13 arm64 virtual machine and x86_64 translation environment not prepared",
-    "experiment host convention change (separate Debian 13 host) pending PLANNING design_revision 3 / BA spec_revision 2; not connected in this round"
+    "private input archives are delivered on MACHOST and SHA-256 verified, but not extracted: original $WORK tree, 25F71 VMA2 cache, $PRELINK reader and EFI firmware",
+    "LABHOST Debian 13 x86_64 LABVM with KVM, qemu-system-x86/qemu-utils/genisoimage, QEMU 10.0.13 and LLVM 19.1.7 not prepared",
+    "host preflight S1 and private stages S2-S7 not executed"
   ],
   "not_run": [
     "trustcache_boot.py build --group baseline",
@@ -87,14 +118,11 @@
   "origin_verdict": null,
   "layout_verdict": null,
   "limitations": [
-    "Offline artifacts are delivered; they do not constitute v0.28 completion (Q3).",
-    "Q2 input archives are delivered and SHA-256 verified on this Mac, but this round does not extract them or run private build, cold boot, observation, ABI audit, parity or compare; all remain not-run / BLOCKED.",
-    "Experiment host convention change is pending later design/spec revision; no remote host was connected and no software was installed in this round.",
-    "macOS native build profile explicitly reports the Linux ELF toolchain unavailable and returns 3 without downgrade.",
-    "Read-only gdbstub observer and local patches are statically reviewed offline only; no real build or VM boot was executed.",
+    "Offline artifacts and corrections are delivered; they do not constitute v0.28 completion (Q3).",
+    "Private inputs remain archived; no build, cold boot, observation, ABI audit, parity or compare was executed.",
+    "Read-only gdbstub observation is verified only offline with simulated transports and interruption; real QEMU/firmware session behaviour is unverified.",
+    "Local patches, OSKext single compile and B0 reuse are reviewed statically; real Clang 24 object layout and link filelist remain unverified.",
+    "macOS native build and boot profiles both return 3 with explicit platform refusal and missing inputs; no downgrade or translation path exists.",
     "Historical nine observations are archive review only; no v0.28 rerun was performed."
-  ],
-  "private_inputs_archive_verified": true,
-  "private_inputs_extracted": false,
-  "archive_status": "delivered-verified-not-extracted"
+  ]
 }

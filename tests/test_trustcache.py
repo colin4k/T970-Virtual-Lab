@@ -1,13 +1,17 @@
+import contextlib
 import copy
 import inspect
 import json
 import os
 import re
+import struct
 import subprocess
 import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import image4_boot
 import image4_collection
@@ -145,6 +149,7 @@ def default_manifest(group, files):
     if patched:
         symbols = {
             tl.STORAGE_SYMBOL: 0x1000,
+            "_trust_cache_mut_rt": 0x1030,
             tl.LOCK_SYMBOL: 0x1040,
             "_other_data": 0x1058,
             tl.SEARCH_SYMBOL: 0x2000,
@@ -152,6 +157,7 @@ def default_manifest(group, files):
     else:
         symbols = {
             tl.STORAGE_SYMBOL: 0x1000,
+            "_trust_cache_mut_rt": 0x1030,
             tl.LOCK_SYMBOL: 0x1008,
             "_other_data": 0x1020,
             tl.SEARCH_SYMBOL: 0x2000,
@@ -176,10 +182,11 @@ def default_manifest(group, files):
         else {
             "args": base_link["args"],
             "order": base_link["order"],
-            "filelist": base_link["filelist"],
+            "filelist": ["a.o", "<private>/kern_trustcache.o", "b.o"],
             "replaced": [
                 {
                     "base_entry": "bsd/DEVELOPMENT/kern_trustcache.o",
+                    "replacement_entry": "<private>/kern_trustcache.o",
                     "role": "kern_trustcache_object",
                 }
             ],
@@ -285,6 +292,7 @@ def default_manifest(group, files):
             "image4.return": 0x3000,
             "amfi.return": 0x3004,
             "__interface__": 0x3010,
+            "__amfi_interface__": 0x3014,
         },
         "segments": segments,
         "loaded_segments": segments,
@@ -293,7 +301,11 @@ def default_manifest(group, files):
         "oskext": {
             "sha256": tl.sha256_hex(oskext_bytes),
             "reused_from_b0": candidate,
+            "compile_count": 0 if candidate else 1,
             "compile_record_sha256": "oskext-record",
+            "source_sha256": "oskext-source",
+            "arguments_sha256": "oskext-args",
+            "record_sha256": "oskext-log",
         },
         "kern_trustcache": {
             "filelist_entry": "bsd/DEVELOPMENT/kern_trustcache.o",
@@ -696,21 +708,160 @@ def in_bounds_observation(manifest, width=4, imm12=1):
     return obs
 
 
+def make_check_tree(root):
+    root = Path(root)
+    work = root / "work"
+    obj_dir = work / "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT"
+    files = {
+        "running/clock.adt": b"adt-template",
+        "running/esp/EFI/UniXNU/Payloads/DarwinBoot.efi": b"loader-bytes",
+        "running/esp/EFI/UniXNU/unixnu.toml": b"args = t970lab=970\n",
+        "local/llvm/bin/clang": (
+            b"\x7fELF\x02\x01\x01" + b"\0" * 11 + struct.pack("<H", 0x3E) + b"\0" * 2
+        ),
+        "local/CommandLineTools/usr/bin/ld": b"ld64",
+        "xnu-kernel/bsd/kern/kern_trustcache.c": b"source\n",
+        "xnu-kernel/EXTERNAL_HEADERS/TrustCache/Types.h": b"types\n",
+        "xnu-kernel/EXTERNAL_HEADERS/TrustCache/API.h": b"api\n",
+        "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/kern_trustcache.o": b"obj",
+        "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo": b"kext",
+        "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped": b"member",
+    }
+    for name, data in files.items():
+        path = work / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    record = obj_dir / "kern_trustcache.o.json"
+    record.write_text(
+        json.dumps(
+            {
+                "directory": str(obj_dir),
+                "file": str(work / "xnu-kernel/bsd/kern/kern_trustcache.c"),
+                "arguments": ["clang", "-c", "-target", "arm64e"],
+                "xnu": "12377.121.6",
+            }
+        )
+    )
+    (
+        work
+        / "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo.json"
+    ).write_text("{}")
+    loader_sha = tl.sha256_hex(files["running/esp/EFI/UniXNU/Payloads/DarwinBoot.efi"])
+    (work / "running/manifest.json").write_text(
+        json.dumps({"EFI/UniXNU/Payloads/DarwinBoot.efi": loader_sha})
+    )
+    (work / "running/build-info.json").write_text(
+        json.dumps(
+            {
+                "trees": {"clock": tl.sha256_hex(files["running/clock.adt"])},
+                "xnu": "12377.121.6",
+            }
+        )
+    )
+    prelink = root / "prelink"
+    prelink.mkdir()
+    (prelink / "kc_image.py").write_text("kc\n")
+    (prelink / "fileset_names.py").write_text("names\n")
+    cache = root / "cache.bin"
+    cache.write_bytes(b"25f71-cache-fixture")
+    efi = root / "efi.fd"
+    efi.write_bytes(b"efi-fixture")
+    return {
+        "work": work,
+        "prelink": prelink,
+        "cache": cache,
+        "efi": efi,
+        "archived": {
+            "cache_sha256": tl.sha256_hex(b"25f71-cache-fixture"),
+            "efi_sha256": tl.sha256_hex(b"efi-fixture"),
+            "loader_sha256": loader_sha,
+        },
+        "qemu": {
+            "present": True,
+            "version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+            "sha256": "0" * 64,
+            "gdbstub": True,
+            "tcg": True,
+        },
+    }
+
+
+def check_patches(tree):
+    stack = contextlib.ExitStack()
+    stack.enter_context(mock.patch.dict(tl.ARCHIVED, tree["archived"]))
+    stack.enter_context(
+        mock.patch.object(
+            tl,
+            "_gnu_tools",
+            return_value={
+                "nproc": True,
+                "sha256sum": True,
+                "sed": True,
+                "chmod": True,
+            },
+        )
+    )
+    stack.enter_context(
+        mock.patch.object(tl, "_first_line", return_value=(0, "GNU fixture version"))
+    )
+    stack.enter_context(mock.patch.object(tl, "_qemu_info", return_value=tree["qemu"]))
+    stack.enter_context(
+        mock.patch.object(
+            tl.shutil, "which", side_effect=lambda name: "/usr/bin/" + name
+        )
+    )
+    stack.enter_context(
+        mock.patch.object(
+            tl.shutil,
+            "disk_usage",
+            return_value=SimpleNamespace(total=10**15, used=10**12, free=10**15),
+        )
+    )
+    stack.enter_context(
+        mock.patch.object(
+            tl,
+            "_read_pinned",
+            return_value=({"kc_image.py": "a", "fileset_names.py": "b"}, None),
+        )
+    )
+    return stack
+
+
 class TrustcacheCheck(unittest.TestCase):
-    def test_host_and_macos_build_refusal(self):
-        record = tl.check("build", None, None, None)
-        self.assertEqual(record["os"], tl.environment_record()["os"])
-        self.assertEqual(record["arch"], tl.environment_record()["arch"])
-        self.assertEqual(record["status"], "not-run")
-        self.assertEqual(record["exit_code"], tl.EXIT_NOT_RUN)
-        items = {i["name"]: i for i in record["items"]}
-        if record["os"] == "Darwin":
-            self.assertEqual(items["linux-host"]["status"], "missing")
-            self.assertIn("linux-elf-toolchain", items)
-            self.assertEqual(items["linux-elf-toolchain"]["status"], "missing")
-            self.assertIn("Linux ELF", items["linux-elf-toolchain"]["reason"])
-            self.assertIn("macOS", items["linux-elf-toolchain"]["reason"])
-        for entry in record["items"]:
+    def _platform_check(self, profile, system, machine, tree=None):
+        with (
+            mock.patch("platform.system", return_value=system),
+            mock.patch("platform.machine", return_value=machine),
+        ):
+            if tree is None:
+                record = tl.check(profile, None, None, None)
+            else:
+                with check_patches(tree):
+                    record = tl.check(
+                        profile,
+                        tree["work"],
+                        tree["prelink"],
+                        tree["cache"],
+                        tree["efi"],
+                    )
+        return record
+
+    def test_build_profile_platform_matrix(self):
+        darwin = self._platform_check("build", "Darwin", "arm64")
+        self.assertEqual(darwin["status"], "not-run")
+        self.assertEqual(darwin["exit_code"], tl.EXIT_NOT_RUN)
+        items = {i["name"]: i for i in darwin["items"]}
+        self.assertEqual(items["linux-host"]["status"], "missing")
+        self.assertEqual(items["linux-elf-toolchain"]["status"], "missing")
+        self.assertIn(
+            "native Linux ELF toolchain unavailable on macOS",
+            items["linux-elf-toolchain"]["reason"],
+        )
+        self.assertIn("without downgrade", items["linux-elf-toolchain"]["reason"])
+        text = json.dumps(darwin, ensure_ascii=False)
+        self.assertNotIn("translation", text)
+        self.assertNotIn("Debian 13 arm64", text)
+        for entry in darwin["items"]:
             self.assertIn(
                 entry["status"], ("present", "missing", "mismatch", "unapproved")
             )
@@ -718,9 +869,62 @@ class TrustcacheCheck(unittest.TestCase):
                 set(entry),
                 {"name", "required", "expected", "actual", "status", "reason"},
             )
-        text = json.dumps(record, ensure_ascii=False)
         self.assertNotIn("/" + "Users/", text)
         self.assertNotIn(str(HERE), text)
+        linux_arm = self._platform_check("build", "Linux", "aarch64")
+        items = {i["name"]: i for i in linux_arm["items"]}
+        self.assertEqual(items["linux-host"]["status"], "mismatch")
+        self.assertEqual(items["linux-elf-toolchain"]["status"], "mismatch")
+        self.assertIn("Linux x86_64", items["linux-host"]["expected"])
+        self.assertEqual(linux_arm["exit_code"], 3)
+
+    def test_ready_tree_on_linux_x86_64_and_macos_refusal(self):
+        with tempfile.TemporaryDirectory() as td:
+            tree = make_check_tree(Path(td))
+            build = self._platform_check("build", "Linux", "x86_64", tree)
+            self.assertEqual(build["status"], "ready", build["reason"])
+            self.assertEqual(build["exit_code"], 0)
+            boot = self._platform_check("boot", "Linux", "x86_64", tree)
+            self.assertEqual(boot["status"], "ready", boot["reason"])
+            self.assertEqual(boot["exit_code"], 0)
+            darwin_build = self._platform_check("build", "Darwin", "arm64", tree)
+            self.assertEqual(darwin_build["exit_code"], 3)
+            items = {i["name"]: i for i in darwin_build["items"]}
+            self.assertEqual(items["linux-elf-toolchain"]["status"], "missing")
+            darwin_boot = self._platform_check("boot", "Darwin", "arm64", tree)
+            self.assertEqual(darwin_boot["exit_code"], 3)
+            self.assertIn("qemu", {i["name"] for i in darwin_boot["items"]})
+            linux_arm = self._platform_check("build", "Linux", "aarch64", tree)
+            self.assertEqual(linux_arm["status"], "not-run")
+            self.assertEqual(
+                {i["name"]: i for i in linux_arm["items"]}["linux-host"]["status"],
+                "mismatch",
+            )
+            out = Path(td) / "check.json"
+            with (
+                mock.patch("platform.system", return_value="Linux"),
+                mock.patch("platform.machine", return_value="x86_64"),
+                check_patches(tree),
+            ):
+                code = tl.main(
+                    [
+                        "check",
+                        "--profile",
+                        "boot",
+                        "--work",
+                        str(tree["work"]),
+                        "--prelink",
+                        str(tree["prelink"]),
+                        "--cache",
+                        str(tree["cache"]),
+                        "--json",
+                        str(out),
+                    ]
+                )
+            self.assertIn(code, (0, 3))
+            saved = json.loads(out.read_text())
+            self.assertEqual(saved["profile"], "boot")
+            self.assertNotIn("runs", saved)
 
     def test_boot_missing_inputs_and_no_observation_record(self):
         with tempfile.TemporaryDirectory() as td:
@@ -1405,6 +1609,50 @@ class TrustcacheAudit(unittest.TestCase):
             self.assertEqual(saved["inputs"]["abi_source"], "bundle-recorded")
             self.assertTrue(saved["unverified"])
 
+    def test_audit_cache_and_prelink_bindings(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache = root / "cache.bin"
+            cache.write_bytes(b"cache-bytes")
+            cache_sha = tl.sha256_hex(b"cache-bytes")
+            pins = {
+                "kc_image.py": "a" * 64,
+                "fileset_names.py": "b" * 64,
+            }
+
+            def bind_inputs(manifest, files):
+                manifest["inputs"].update({"cache_sha256": cache_sha, "prelink": pins})
+
+            bundle, manifest = make_bundle(root, "baseline", mutate=bind_inputs)
+            normal = make_record(manifest, "normal")
+            observed = make_record(manifest, "observed")
+            evidence, _ = write_pair(root / "ev", manifest, normal, observed)
+            with (
+                mock.patch.object(tl, "_read_pinned", return_value=(pins, None)),
+                mock.patch.dict(tl.ARCHIVED, {"cache_sha256": cache_sha}),
+            ):
+                record = tl.audit(bundle, evidence, prelink=root, cache=cache)
+            self.assertEqual(record["exit_code"], 0)
+            self.assertEqual(record["origin_verdict"], "supported")
+            bad_cache = root / "bad-cache.bin"
+            bad_cache.write_bytes(b"other-cache")
+            with (
+                mock.patch.object(tl, "_read_pinned", return_value=(pins, None)),
+                mock.patch.dict(tl.ARCHIVED, {"cache_sha256": cache_sha}),
+            ):
+                record = tl.audit(bundle, evidence, prelink=root, cache=bad_cache)
+            self.assertEqual(record["exit_code"], 3)
+            self.assertIsNone(record["origin_verdict"])
+            with (
+                mock.patch.object(
+                    tl, "_read_pinned", return_value=({"kc_image.py": "c" * 64}, None)
+                ),
+                mock.patch.dict(tl.ARCHIVED, {"cache_sha256": cache_sha}),
+            ):
+                record = tl.audit(bundle, evidence, prelink=root, cache=cache)
+            self.assertEqual(record["exit_code"], 3)
+            self.assertIsNone(record["origin_verdict"])
+
 
 class TrustcacheParity(unittest.TestCase):
     def test_positive_parity(self):
@@ -1465,9 +1713,54 @@ class TrustcacheParity(unittest.TestCase):
                 lambda m, files: m.update(tree_digest_after="changed"),
             ),
             (
+                "C1",
+                "shift",
+                lambda m, files: m["link"].update(
+                    filelist=[
+                        "a.o.changed",
+                        "<private>/kern_trustcache.o",
+                        "b.o",
+                    ]
+                ),
+            ),
+            (
+                "C1",
+                "shift",
+                lambda m, files: m["link"].update(
+                    filelist=["a.o", "bsd/DEVELOPMENT/kern_trustcache.o", "b.o"]
+                ),
+            ),
+            (
+                "C1",
+                "shift",
+                lambda m, files: m["link"].update(
+                    replaced=[
+                        {
+                            "base_entry": "bsd/DEVELOPMENT/kern_trustcache.o",
+                            "role": "other",
+                        }
+                    ]
+                ),
+            ),
+            (
+                "C1",
+                "shift",
+                lambda m, files: m["oskext"].update(compile_count=1),
+            ),
+            (
+                "C1",
+                "rebuild",
+                lambda m, files: m["oskext"].update(compile_record_sha256="other-log"),
+            ),
+            (
                 "C2",
                 "rebuild",
                 lambda m, files: m["loaded_segments"][0].update(sha256="dd" * 32),
+            ),
+            (
+                "C2",
+                "rebuild",
+                lambda m, files: m.update(first_diff={"offset": 0, "length": 1}),
             ),
             (
                 "C3",
@@ -1503,6 +1796,11 @@ class TrustcacheParity(unittest.TestCase):
                 "C3",
                 "shift",
                 lambda m, files: m["patches"][0].update(text_size=0x41),
+            ),
+            (
+                "C3",
+                "shift",
+                lambda m, files: m["patches"][0].update(section="__TEXT,__const"),
             ),
             (
                 "C4",
@@ -1559,6 +1857,13 @@ class TrustcacheParity(unittest.TestCase):
                 lambda m, files: m["layout"].update(max_access_end=None),
             ),
             (
+                "C5",
+                "reserve",
+                lambda m, files: m["layout"].update(
+                    zero_regions=[{"start_rel": 0, "end_rel": 56, "all_zero": True}]
+                ),
+            ),
+            (
                 "C6",
                 "shift",
                 lambda m, files: m["environment"].update(adt_canonical_sha256="f" * 64),
@@ -1572,6 +1877,11 @@ class TrustcacheParity(unittest.TestCase):
                 "C6",
                 "shift",
                 lambda m, files: m["environment"].pop("loader_sha256"),
+            ),
+            (
+                "C6",
+                "shift",
+                lambda m, files: m["environment"].pop("observation_switch"),
             ),
         ]
         for criterion, group, mutate in cases:
@@ -1673,7 +1983,7 @@ class TrustcacheStopClassification(unittest.TestCase):
                 {
                     "kind": "exception",
                     "symbol": tl.SEARCH_SYMBOL,
-                    "offset": 0x20,
+                    "offset": 0x24,
                     "esr": "0x96000005",
                     "old_access": True,
                     "far_minus_base": 9,
@@ -2068,9 +2378,38 @@ class TrustcacheCompare(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root, _paths, manifests, origin, parity = self._prepare(td)
             rec_paths = self._write_records(root, manifests, origin, parity)
+            missing = [
+                root / "absent-parity.json",
+                root / "absent-baseline.json",
+                root / "absent-observed.json",
+                root / "absent-rebuild.json",
+                root / "absent-shift.json",
+                root / "absent-reserve.json",
+            ]
+            for verdict, origin_exit, expected_code in (
+                ("refuted", 0, 0),
+                ("inconclusive", 4, 4),
+            ):
+                adjusted = copy.deepcopy(origin)
+                adjusted["origin_verdict"] = verdict
+                adjusted["exit_code"] = origin_exit
+                origin_path = root / f"origin-{verdict}.json"
+                origin_path.write_text(json.dumps(adjusted, indent=2) + "\n")
+                result = tl.compare(origin_path, *missing)
+                self.assertEqual(result["exit_code"], expected_code, verdict)
+                self.assertEqual(result.get("skip_reason"), "skipped-by-origin")
+                self.assertIsNone(result["layout_verdict"])
+                self.assertEqual(result["origin_verdict"], verdict)
+                self.assertEqual(
+                    set(result["skipped_groups"]),
+                    {"rebuild", "shift", "reserve"},
+                )
+        with tempfile.TemporaryDirectory() as td:
+            root, _paths, manifests, origin, parity = self._prepare(td)
+            rec_paths = self._write_records(root, manifests, origin, parity)
             bad = copy.deepcopy(origin)
             bad["origin_verdict"] = "inconclusive"
-            bad["exit_code"] = 4
+            bad["exit_code"] = 0
             rec_paths["origin"].write_text(json.dumps(bad, indent=2) + "\n")
             result = tl.compare(
                 rec_paths["origin"],
@@ -2082,17 +2421,14 @@ class TrustcacheCompare(unittest.TestCase):
                 rec_paths["reserve"],
             )
             self.assertEqual(result["exit_code"], 3)
+            self.assertEqual(result["status"], "not-run")
             self.assertIsNone(result["layout_verdict"])
         with tempfile.TemporaryDirectory() as td:
             root, _paths, manifests, origin, parity = self._prepare(td)
             rec_paths = self._write_records(root, manifests, origin, parity)
-            refuted = copy.deepcopy(origin)
-            refuted["origin_verdict"] = "refuted"
-            refuted["exit_code"] = 0
-            rec_paths["origin"].write_text(json.dumps(refuted, indent=2) + "\n")
             result = tl.compare(
                 rec_paths["origin"],
-                rec_paths["parity"],
+                root / "missing-parity.json",
                 rec_paths["baseline"],
                 rec_paths["observed"],
                 rec_paths["rebuild"],
@@ -2100,7 +2436,8 @@ class TrustcacheCompare(unittest.TestCase):
                 rec_paths["reserve"],
             )
             self.assertEqual(result["exit_code"], 3)
-            self.assertEqual(result.get("skip_reason"), "skipped-by-origin")
+            self.assertEqual(result["status"], "not-run")
+            self.assertIsNone(result["layout_verdict"])
 
     def test_compare_cli_missing_file_exit_3(self):
         with tempfile.TemporaryDirectory() as td:
@@ -2153,6 +2490,66 @@ class TrustcacheBootGuards(unittest.TestCase):
             self.assertEqual(code, 3)
             self.assertFalse(bundle.exists())
 
+    def test_build_gate_checks_both_profiles_before_compiling(self):
+        cases = {
+            "build": {
+                "status": "ready",
+                "exit_code": 0,
+                "items": [],
+                "environment": tl.environment_record(),
+                "inputs": {},
+            },
+            "boot": {
+                "status": "not-run",
+                "exit_code": 3,
+                "items": [
+                    {
+                        "name": "efi-firmware",
+                        "required": True,
+                        "status": "missing",
+                    }
+                ],
+                "environment": tl.environment_record(),
+                "inputs": {},
+            },
+        }
+        with mock.patch.object(tl, "check", side_effect=lambda p, *a, **k: cases[p]):
+            blocked = tc._gates("work", "prelink", "cache")
+        self.assertIsNotNone(blocked)
+        self.assertEqual(blocked["exit_code"], 3)
+        self.assertEqual(blocked["status"], "not-run")
+        self.assertIn("boot:efi-firmware", blocked["missing"])
+        self.assertEqual(set(blocked["profiles"]), {"build", "boot"})
+        cases["build"] = {
+            **cases["boot"],
+            "status": "ready",
+            "exit_code": 0,
+            "items": [],
+        }
+        cases["boot"] = {**cases["build"]}
+        with mock.patch.object(tl, "check", side_effect=lambda p, *a, **k: cases[p]):
+            self.assertIsNone(tc._gates("work", "prelink", "cache"))
+        with tempfile.TemporaryDirectory() as td:
+            bundle = Path(td) / "B0"
+            with mock.patch.object(tc, "_gates", return_value=blocked):
+                code = tc.main(
+                    [
+                        "build",
+                        "--group",
+                        "baseline",
+                        "--work",
+                        str(Path(td) / "missing-work"),
+                        "--prelink",
+                        str(Path(td) / "missing-prelink"),
+                        "--cache",
+                        str(Path(td) / "missing-cache"),
+                        "--bundle",
+                        str(bundle),
+                    ]
+                )
+            self.assertEqual(code, 3)
+            self.assertFalse(bundle.exists())
+
     def test_build_candidate_requires_from_and_origin(self):
         with tempfile.TemporaryDirectory() as td:
             bundle = Path(td) / "shift"
@@ -2199,6 +2596,148 @@ class TrustcacheBootGuards(unittest.TestCase):
             self.assertEqual(code, 3)
             self.assertFalse(bundle.exists())
 
+    def test_build_candidate_origin_verdicts_and_max_end(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bundle, manifest = make_bundle(root, "baseline")
+            digest = manifest["manifest_sha256"]
+            for verdict, expected in (
+                ("refuted", "skipped"),
+                ("inconclusive", "skipped"),
+            ):
+                origin = root / f"origin-{verdict}.json"
+                origin.write_text(
+                    json.dumps(
+                        {
+                            "origin_verdict": verdict,
+                            "exit_code": 0 if verdict == "refuted" else 4,
+                            "base_sha": BASE_SHA,
+                        }
+                    )
+                )
+                with mock.patch.object(tc, "_gates", return_value=None):
+                    result = tc.build_candidate(
+                        "shift",
+                        root / "work",
+                        root / "prelink",
+                        root / "cache",
+                        root / f"bundle-{verdict}",
+                        bundle,
+                        origin,
+                    )
+                self.assertEqual(result["status"], expected, verdict)
+                self.assertEqual(result.get("skip_reason"), "skipped-by-origin")
+                self.assertEqual(result["exit_code"], 3)
+                self.assertFalse((root / f"bundle-{verdict}").exists())
+            for max_end, message in ((65, "exceeds 64"), (None, "max access end")):
+                origin = root / f"origin-{max_end}.json"
+                origin.write_text(
+                    json.dumps(
+                        {
+                            "origin_verdict": "supported",
+                            "exit_code": 0,
+                            "max_end": max_end,
+                            "bundle": {"manifest_sha256": digest},
+                        }
+                    )
+                )
+                with (
+                    mock.patch.object(tc, "_gates", return_value=None),
+                    self.assertRaisesRegex(tl.InputInvalid, message),
+                ):
+                    tc.build_candidate(
+                        "reserve",
+                        root / "work",
+                        root / "prelink",
+                        root / "cache",
+                        root / "bundle-reserve",
+                        bundle,
+                        origin,
+                    )
+            bad = root / "origin-bad.json"
+            bad.write_text(json.dumps({"origin_verdict": "unsupported"}))
+            with (
+                mock.patch.object(tc, "_gates", return_value=None),
+                self.assertRaisesRegex(tl.InputInvalid, "valid verdict"),
+            ):
+                tc.build_candidate(
+                    "rebuild",
+                    root / "work",
+                    root / "prelink",
+                    root / "cache",
+                    root / "bundle-rebuild",
+                    bundle,
+                    bad,
+                )
+
+    def test_boot_requires_prelink_and_cache(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, _manifest = make_bundle(td, "baseline")
+            for missing in ("prelink", "cache"):
+                out = Path(td) / f"boot-{missing}.json"
+                argv = [
+                    "boot",
+                    "--bundle",
+                    str(bundle),
+                    "--work",
+                    str(Path(td) / "missing-work"),
+                    "--repeat",
+                    "2",
+                    "--json",
+                    str(out),
+                ]
+                if missing != "prelink":
+                    argv += ["--prelink", str(Path(td) / "p")]
+                if missing != "cache":
+                    argv += ["--cache", str(Path(td) / "c")]
+                with mock.patch.object(
+                    tc.boot,
+                    "launch",
+                    side_effect=AssertionError("must not launch"),
+                ):
+                    code = tc.main(argv)
+                self.assertEqual(code, 3)
+                saved = json.loads(out.read_text())
+                self.assertEqual(saved["status"], "not-run")
+                self.assertEqual(saved["runs"], [])
+                self.assertIn("--prelink", saved["reason"])
+                self.assertIn("--cache", saved["reason"])
+
+    def test_boot_gate_failure_never_launches(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+            gate = {
+                "schema_version": tl.SCHEMA,
+                "stage": "boot",
+                "status": "not-run",
+                "exit_code": 3,
+                "reason": "required inputs or environment unavailable: qemu",
+                "missing": ["qemu"],
+                "environment": tl.environment_record(),
+                "inputs": {},
+                "unverified": [],
+            }
+            with (
+                mock.patch.object(tc, "_gate", return_value=gate),
+                mock.patch.object(
+                    tc.boot,
+                    "launch",
+                    side_effect=AssertionError("must not launch"),
+                ),
+            ):
+                record = tc.boot_runs(
+                    bundle,
+                    Path(td) / "missing-work",
+                    Path(td) / "missing-prelink",
+                    Path(td) / "missing-cache",
+                    True,
+                    2,
+                )
+            self.assertEqual(record["status"], "not-run")
+            self.assertEqual(record["exit_code"], 3)
+            self.assertEqual(record["runs"], [])
+            self.assertEqual(record["bundle_sha256"], manifest["manifest_sha256"])
+
     def test_boot_missing_bundle_exit_3(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "boot.json"
@@ -2240,6 +2779,8 @@ class TrustcacheBootGuards(unittest.TestCase):
     def test_default_off_parameters(self):
         sig = inspect.signature(boot.launch)
         self.assertIsNone(sig.parameters["observe"].default)
+        self.assertIs(sig.parameters["tolerant"].default, False)
+        self.assertIsNone(sig.parameters["status"].default)
         self.assertEqual(
             inspect.signature(boot.attach_observer).parameters["observer"].default, None
         )
@@ -2266,6 +2807,623 @@ class TrustcacheBootGuards(unittest.TestCase):
         )
         record = image4_collection.reuse_filelist(["a.o", "b.o"], Path("."), None)
         self.assertEqual(record, ["a.o", "b.o"])
+        self.assertEqual(boot.post_entry_deadline(10.0, True), 85.0)
+        self.assertEqual(boot.post_entry_deadline(10.0, False), 18.0)
+        self.assertEqual(tc.NORMAL_TIMEOUT, 180)
+        self.assertEqual(tc.NORMAL_AFTER_ENTRY, 75)
+        self.assertEqual(tc.OBSERVE_TIMEOUT, 900)
+
+
+LOADED_VALUE = 0x1111111111111111
+
+
+def ldr_unscaled(base_reg, disp, rt=0):
+    return (
+        (2 << 30)
+        | (0b111 << 27)
+        | (1 << 22)
+        | ((disp & 0x1FF) << 12)
+        | (base_reg << 5)
+        | rt
+    )
+
+
+def gdb_packet(body):
+    raw = body.encode()
+    return b"$" + raw + b"#" + f"{sum(raw) & 0xFF:02x}".encode()
+
+
+class FakeSocket:
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+        self.sent = []
+        self.timeout = None
+
+    def recv(self, _size):
+        return self.chunks.pop(0) if self.chunks else b""
+
+    def sendall(self, data):
+        self.sent.append(data)
+
+    def settimeout(self, timeout):
+        self.timeout = timeout
+
+    def close(self):
+        pass
+
+
+class FakeProc:
+    def __init__(self):
+        read_out, write_out = os.pipe()
+        os.close(write_out)
+        read_err, write_err = os.pipe()
+        os.close(write_err)
+        self.stdout = os.fdopen(read_out, "rb", buffering=0)
+        self.stderr = os.fdopen(read_err, "rb", buffering=0)
+        self.killed = False
+
+    def poll(self):
+        return None
+
+    def kill(self):
+        self.killed = True
+
+    def wait(self, timeout=None):
+        return 0
+
+
+class TrustcacheBootFlow(unittest.TestCase):
+    def test_timing_limits_and_observe_wiring(self):
+        for observe, expected_seconds, expected_after in (
+            (False, 180, 75),
+            (True, 900, 900),
+        ):
+            with tempfile.TemporaryDirectory() as td:
+                bundle, manifest = make_bundle(td, "baseline")
+                sy = {"__start": tc.VA, tl.SEARCH_SYMBOL: tc.VA + 0x2000}
+                launched = []
+
+                def fake_launch(
+                    work, case, binary, watch, seconds, _launched=launched, **kwargs
+                ):
+                    kwargs["status"].update(
+                        {
+                            "started": True,
+                            "elapsed_seconds": 1.5,
+                            "timed_out": False,
+                            "trace_limit": False,
+                        }
+                    )
+                    _launched.append({"seconds": seconds, **kwargs})
+                    return "serial", "trace", {}
+
+                with (
+                    mock.patch.object(
+                        tc,
+                        "_gate",
+                        return_value={"status": "ready", "exit_code": 0},
+                    ),
+                    mock.patch.object(
+                        tc,
+                        "_load_run_meta",
+                        return_value=(Path("member"), b"binary"),
+                    ),
+                    mock.patch.object(
+                        tc.boot,
+                        "identify",
+                        return_value=(
+                            sy,
+                            {"sha256": manifest["members"]["member_sha256"]},
+                        ),
+                    ),
+                    mock.patch.object(tc.image4_boot, "checkpoints", return_value={}),
+                    mock.patch.object(tc.image4_boot, "bank", return_value=None),
+                    mock.patch.object(tc, "branch_return_sites", return_value=[]),
+                    mock.patch.object(tc.boot, "launch", side_effect=fake_launch),
+                    mock.patch.object(
+                        tc,
+                        "_build_run",
+                        return_value={"timing": {"launch_error": None}},
+                    ),
+                ):
+                    record = tc.boot_runs(
+                        bundle,
+                        Path(td) / "work",
+                        Path(td) / "prelink",
+                        Path(td) / "cache",
+                        observe,
+                        2,
+                    )
+                self.assertEqual(record["status"], "ok")
+                self.assertEqual(len(launched), 2)
+                self.assertEqual(
+                    record["time_limits"]["mode"], "observed" if observe else "normal"
+                )
+                self.assertEqual(
+                    record["time_limits"]["per_run_seconds"], expected_seconds
+                )
+                for call in launched:
+                    self.assertEqual(call["seconds"], expected_seconds)
+                    self.assertTrue(call["through_faults"])
+                    self.assertTrue(call["tolerant"])
+                    if observe:
+                        self.assertIsInstance(call["observe"], tc.GdbStubObserver)
+                    else:
+                        self.assertIsNone(call["observe"])
+                self.assertEqual(
+                    launched[0]["status"]["after_entry_limit_seconds"],
+                    expected_after,
+                )
+
+    def test_build_run_timeout_and_interrupted_observation(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            watch = {tc.VA: "__start"}
+            meta = {"extensions": EXTENSIONS, "early_amfi": True}
+            run = tc._build_run(
+                "baseline-normal-1",
+                manifest,
+                b"binary",
+                watch,
+                {"__start": tc.VA},
+                meta,
+                "",
+                "",
+                {
+                    "started": False,
+                    "timed_out": True,
+                    "entry_timed_out": True,
+                    "trace_limit": False,
+                    "elapsed_seconds": 5.0,
+                    "total_limit_seconds": 180,
+                    "after_entry_limit_seconds": 75,
+                },
+                False,
+                None,
+                None,
+                tc.VA + 0x3010,
+                Path(td),
+            )
+            self.assertEqual(run["stop_class"], "timeout")
+            self.assertTrue(run["timed_out"])
+            self.assertEqual(run["events"], [])
+            self.assertFalse(run["trace_manifest"]["window_complete"])
+            self.assertEqual(run["timing"]["total_limit_seconds"], 180)
+            self.assertEqual(run["timing"]["after_entry_limit_seconds"], 75)
+            raw = {
+                "read_only": True,
+                "guest_writes": [],
+                "instrumentation": "gdbstub-breakpoint-watchpoint",
+                "window": {
+                    "start": None,
+                    "end": "interrupted",
+                    "complete": False,
+                    "gaps": ["observation window incomplete"],
+                },
+                "samples": [],
+                "timed_out": False,
+                "interrupted": "gdbstub connection failed",
+                "trace_limit": False,
+                "time_limit_seconds": 900,
+                "elapsed_seconds": 0.1,
+                "packets": [],
+            }
+            observer = SimpleNamespace(raw=raw)
+            run2 = tc._build_run(
+                "baseline-observed-1",
+                manifest,
+                b"binary",
+                watch,
+                {"__start": tc.VA},
+                meta,
+                "",
+                "",
+                {
+                    "started": False,
+                    "timed_out": False,
+                    "trace_limit": False,
+                    "elapsed_seconds": 0.1,
+                    "total_limit_seconds": 900,
+                    "after_entry_limit_seconds": 900,
+                },
+                True,
+                observer,
+                None,
+                tc.VA + 0x3010,
+                Path(td),
+            )
+            self.assertFalse(run2["observation"]["window_complete"])
+            self.assertEqual(run2["stop_class"], "unclassified")
+            self.assertFalse(run2["trace_manifest"]["window_complete"])
+            self.assertEqual(run2["timing"]["total_limit_seconds"], 900)
+
+    def _real_shape(self, manifest, *, module_value=LOADED_VALUE, bad_caller=False):
+        binary = bytearray(0x2100)
+        struct.pack_into("<I", binary, 0x2020, ldr_unscaled(19, 9))
+        watch = {
+            tc.VA + 0x3000: "image4.return",
+            tc.VA + 0x3004: "amfi.return",
+            tc.VA + 0x3020: "module.return",
+            tc.VA + 0x150: "_trust_cache_runtime_init",
+            tc.VA + 0x160: "_load_static_trust_cache",
+            tc.VA + 0x2000: tl.SEARCH_SYMBOL,
+            tc.VA + 0x900: "outer.return",
+            tc.VA + 0x999: "_panic",
+        }
+        module_return = tc.VA + 0x3020
+        rows = [
+            (
+                "com.apple.driver.AppleMobileFileIntegrity",
+                {"X30": module_return, "X01": 0},
+                0,
+            ),
+            (
+                "module.return",
+                {"X30": 0 if bad_caller else module_return, "X00": 0},
+                1,
+            ),
+            (
+                "_img4_interface_register",
+                {"X00": tc.VA + 0x3010, "X30": tc.VA + 0x3000},
+                2,
+            ),
+            ("image4.return", {"X00": 0}, 3),
+            (
+                "_amfi_interface_register",
+                {"X00": tc.VA + 0x3014, "X30": tc.VA + 0x3004},
+                4,
+            ),
+            ("amfi.return", {"X00": 0}, 5),
+            ("_trust_cache_runtime_init", {"X30": tc.VA + 0x900}, 6),
+            ("_load_static_trust_cache", {"X30": tc.VA + 0x950}, 7),
+            (tl.SEARCH_SYMBOL, {"X30": tc.VA + 0x960}, 8),
+            ("vector-0", {"X19": module_value}, 9),
+            ("_panic", {"X00": 0}, 10),
+        ]
+        meta = {"extensions": EXTENSIONS, "early_amfi": True}
+        trace_info = tc.trace_events(
+            rows, watch, bytes(binary), {}, meta, manifest, manifest["symbols"]
+        )
+        fault = {
+            "esr": 0x96000005,
+            "far": LOADED_VALUE + 9,
+            "elr": tc.VA + 0x2020,
+        }
+        stop = tc.stop_events(
+            "static-cache-search-fault",
+            fault,
+            rows,
+            bytes(binary),
+            manifest["symbols"],
+        )
+        events = trace_info["events"] + stop
+        for index, event in enumerate(events):
+            event["seq"] = index
+        return events, trace_info, watch, bytes(binary), rows
+
+    def test_real_shape_events_to_first_stop(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            events, info, _watch, _binary, _rows = self._real_shape(manifest)
+            kinds = {event["kind"] for event in events}
+            self.assertTrue(
+                {
+                    "module_entry",
+                    "module_return",
+                    "entry",
+                    "return",
+                    "exception",
+                    "panic",
+                }
+                <= kinds
+            )
+            module_entry = next(
+                event for event in events if event["kind"] == "module_entry"
+            )
+            self.assertTrue(module_entry["caller_ok"])
+            self.assertTrue(module_entry["arg_ok"])
+            module_return = next(
+                event for event in events if event["kind"] == "module_return"
+            )
+            self.assertTrue(module_return["target"])
+            self.assertEqual(module_return["tcreturn"], 0)
+            self.assertTrue(module_return["decoded"])
+            self.assertTrue(module_return["caller_ok"])
+            image4 = next(
+                event
+                for event in events
+                if event["symbol"] == "_img4_interface_register"
+            )
+            self.assertTrue(image4["caller_ok"] and image4["arg_ok"])
+            exception = next(event for event in events if event["kind"] == "exception")
+            self.assertTrue(exception["old_access"])
+            self.assertEqual(exception["far_minus_base"], 9)
+            self.assertEqual(exception["esr"], "0x96000005")
+            self.assertEqual(exception["offset"], tl.FAULT_OFFSET)
+            run = {
+                "events": events,
+                "cache": {"source": "placeholder", "length": 24, "module_count": 1},
+                "timed_out": False,
+                "conflicts": False,
+            }
+            result = tc.classify_stop(run)
+            self.assertEqual(result["stop_class"], "same-fault")
+            self.assertEqual(result["next_stop"]["kind"], "panic")
+            self.assertEqual(result["target_tc_return"], 0)
+            self.assertFalse(result["outer_returned"])
+            self.assertFalse(result["registered_only"])
+            self.assertEqual(
+                info["results"]["com.apple.driver.AppleMobileFileIntegrity"], 0
+            )
+            bad_events, _info, *_ = self._real_shape(
+                manifest, module_value=LOADED_VALUE + 1
+            )
+            bad = tc.classify_stop(
+                {
+                    "events": bad_events,
+                    "cache": {"source": "placeholder", "length": 24, "module_count": 1},
+                    "timed_out": False,
+                    "conflicts": False,
+                }
+            )
+            self.assertEqual(bad["stop_class"], "other-fault")
+            bad_caller_events, *_ = self._real_shape(manifest, bad_caller=True)
+            self.assertFalse(
+                next(
+                    event
+                    for event in bad_caller_events
+                    if event["kind"] == "module_return"
+                )["caller_ok"]
+            )
+
+    def test_outer_return_and_module_loaded_events(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            binary = bytes(0x1000)
+            watch = {
+                tc.VA + 0x160: "_load_static_trust_cache",
+                tc.VA + 0x3020: "module.return",
+                tc.VA + 0x900: "outer.return",
+                tc.VA + 0x3010: "com.apple.driver.AppleMobileFileIntegrity",
+            }
+            meta = {"extensions": EXTENSIONS, "early_amfi": True}
+            rows = [
+                (
+                    "com.apple.driver.AppleMobileFileIntegrity",
+                    {"X30": tc.VA + 0x3020, "X01": 0},
+                    0,
+                ),
+                ("module.return", {"X30": tc.VA + 0x3020, "X00": 0}, 1),
+                ("_load_static_trust_cache", {"X30": tc.VA + 0x900}, 2),
+                ("outer.return", {"X30": tc.VA + 0x920}, 3),
+            ]
+            info = tc.trace_events(
+                rows, watch, binary, {}, meta, manifest, manifest["symbols"]
+            )
+            events = info["events"]
+            for index, event in enumerate(events):
+                event["seq"] = index
+            self.assertIn("outer_return", {event["kind"] for event in events})
+            result = tc.classify_stop(
+                {
+                    "events": events,
+                    "cache": {"source": "placeholder", "length": 24, "module_count": 1},
+                    "timed_out": False,
+                    "conflicts": False,
+                }
+            )
+            self.assertEqual(result["stop_class"], "module-loaded")
+            self.assertTrue(result["outer_returned"])
+            self.assertTrue(result["registered_only"])
+            self.assertEqual(result["wording"], "模块已解析登记")
+
+    def test_observation_evidence_unknown_and_audit_inconclusive(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+            raw = {
+                "read_only": True,
+                "guest_writes": [],
+                "instrumentation": "gdbstub-breakpoint-watchpoint",
+                "window": {
+                    "start": None,
+                    "end": "incomplete",
+                    "complete": False,
+                    "gaps": ["observation window incomplete"],
+                },
+                "samples": [],
+                "timed_out": False,
+                "interrupted": "gdbstub closed",
+                "trace_limit": False,
+                "time_limit_seconds": 900,
+                "elapsed_seconds": 1.0,
+                "packets": [],
+            }
+            evidence, in_bounds = tc.observation_evidence(
+                manifest, raw, {}, None, [], b"", None, 2, False
+            )
+            self.assertFalse(evidence["window_complete"])
+            self.assertIsNone(in_bounds)
+            self.assertIsNone(evidence["E2"]["mutableRT"])
+            self.assertNotIn("init_slice", evidence["E4"])
+            self.assertEqual(evidence["E5"], {})
+            self.assertTrue(evidence["coverage"]["truncated"])
+
+            def mutate(observed):
+                for run in observed["runs"]:
+                    run["observation"] = copy.deepcopy(evidence)
+
+            record = audit_pair(td, manifest, bundle, mutate_obs=mutate)
+            self.assertEqual(record["exit_code"], 4)
+            self.assertEqual(record["origin_verdict"], "inconclusive")
+            for reason in ("pointer-mismatch", "load-unknown", "coverage-gap"):
+                self.assertIn(reason, record["reasons"])
+            self.assertNotEqual(record["origin_verdict"], "supported")
+            self.assertNotEqual(record["origin_verdict"], "refuted")
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+
+            def timeout_mutate(observed):
+                for run in observed["runs"]:
+                    run.pop("observation", None)
+                    run["timed_out"] = True
+                    run["stop_class"] = "timeout"
+
+            record = audit_pair(td, manifest, bundle, mutate_obs=timeout_mutate)
+            self.assertEqual(record["exit_code"], 4)
+            self.assertNotIn(record["origin_verdict"], ("supported", "refuted"))
+
+    def test_observation_evidence_builds_e2_to_e5(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+            value = 0x11223344
+            binary = bytearray(0x2100)
+            struct.pack_into("<I", binary, 0x2020, ldr_unscaled(19, 9, rt=0))
+            init = {
+                "kind": "load-static",
+                "pc": tc.VA + 0x160,
+                "mutableRT": tc.VA + 0x1000,
+                "lock_bytes": (value.to_bytes(4, "little") + b"\0" * 12).hex(),
+            }
+            watch = {
+                "kind": "watch",
+                "pc": tc.VA + 0x2100,
+                "opcode": ldr_unscaled(1, 8, rt=2),
+                "base_abs": tc.VA + 0x1000,
+                "disp": 8,
+                "width": 4,
+                "A_rel": 0x1008,
+                "w": 4,
+                "index": 0,
+                "read_bytes": value.to_bytes(4, "little").hex(),
+                "value": value,
+            }
+            raw = {
+                "read_only": True,
+                "guest_writes": [],
+                "instrumentation": "gdbstub-breakpoint-watchpoint",
+                "window": {
+                    "start": "reset",
+                    "end": "panic",
+                    "complete": True,
+                    "gaps": [],
+                },
+                "samples": [init, watch],
+                "timed_out": False,
+                "interrupted": None,
+                "trace_limit": False,
+                "time_limit_seconds": 900,
+                "elapsed_seconds": 1.2,
+                "packets": ["?", "g", "m", "Z0", "Z3", "c"],
+            }
+            rows = [("vector-0", {"X19": value}, 0)]
+            fault = {"esr": 0x96000005, "far": value + 9, "elr": tc.VA + 0x2020}
+            evidence, in_bounds = tc.observation_evidence(
+                manifest,
+                raw,
+                {id(init): 5, id(watch): 6},
+                fault,
+                rows,
+                bytes(binary),
+                7,
+                8,
+                True,
+            )
+            self.assertTrue(evidence["window_complete"])
+            self.assertFalse(in_bounds)
+            self.assertEqual(evidence["E2"]["S"], 0x1000)
+            self.assertEqual(evidence["E2"]["mutableRT"], 0x1000)
+            self.assertEqual(evidence["E3"]["A"], 0x1008)
+            self.assertEqual(evidence["E3"]["w"], 4)
+            self.assertEqual(evidence["E3"]["value"], value)
+            self.assertEqual(evidence["E3"]["seq"], 6)
+            self.assertEqual(evidence["E4"]["L"], 0x1008)
+            self.assertEqual(evidence["E4"]["lock_size"], 16)
+            self.assertEqual(evidence["E4"]["init_seq"], 5)
+            self.assertEqual(evidence["E4"]["read_seq"], 6)
+            self.assertEqual(
+                evidence["E4"]["read_slice"], value.to_bytes(4, "little").hex()
+            )
+            self.assertEqual(
+                evidence["E4"]["init_slice"], value.to_bytes(4, "little").hex()
+            )
+            self.assertEqual(len(evidence["E5"]["flow"]), 2)
+            self.assertEqual(evidence["E5"]["FAR"], value + 9)
+            self.assertEqual(evidence["coverage"]["accesses"][0]["A"], 0x1008)
+
+            def mutate(observed):
+                for run in observed["runs"]:
+                    run["observation"] = copy.deepcopy(evidence)
+
+            record = audit_pair(td, manifest, bundle, mutate_obs=mutate)
+            self.assertEqual(record["exit_code"], 0, record)
+            self.assertEqual(record["origin_verdict"], "supported")
+            for key in ("E1", "E2", "E3", "E4", "E5", "E6"):
+                self.assertEqual(record[key]["status"], "pass", key)
+
+    def test_observer_protocol_guards_and_interruption(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            observer = tc.GdbStubObserver(manifest)
+            cmd = observer.attach(["qemu-system-aarch64"])
+            self.assertEqual(cmd[0], "qemu-system-aarch64")
+            self.assertIn("-gdb", cmd)
+            self.assertIn("-S", cmd)
+            self.assertTrue(cmd[cmd.index("-gdb") + 1].startswith("tcp:127.0.0.1:"))
+            sock = FakeSocket([b"+" + gdb_packet("OK")])
+            observer.sock = sock
+            self.assertEqual(observer._send("?"), "OK")
+            self.assertIn(b"$?#3f", sock.sent)
+            for bad in ("M0,4:00000000", "X0,4:", "P0=1", "G00", "s", "vFlashDone"):
+                fresh = FakeSocket([gdb_packet("OK")])
+                observer.sock = fresh
+                with self.assertRaises(tc.ObservationIncomplete):
+                    observer._send(bad)
+                self.assertEqual(fresh.sent, [])
+            observer.sock = FakeSocket([gdb_packet("00112233")])
+            self.assertEqual(observer.read_memory(0x1000, 4), b"\x00\x11\x22\x33")
+            observer.sock = FakeSocket([gdb_packet("E01")])
+            with self.assertRaises(tc.ObservationIncomplete):
+                observer.read_memory(0x1000, 4)
+            observer.sock = FakeSocket([b"$OK#00"])
+            with self.assertRaises(tc.ObservationIncomplete):
+                observer._send("?")
+            observer.sock = FakeSocket([])
+            with self.assertRaises(tc.ObservationIncomplete):
+                observer._send("?")
+            observer.sock = FakeSocket([b"$OK#9"])
+            with self.assertRaises(tc.ObservationIncomplete):
+                observer._send("?")
+            interrupted = tc.GdbStubObserver(manifest)
+
+            def no_process(cmd, filt):
+                return FakeProc()
+
+            def no_socket(deadline):
+                raise tc.ObservationIncomplete("gdbstub connection failed")
+
+            interrupted._open_process = no_process
+            interrupted._open_socket = no_socket
+            status = {}
+            _boot, _trace, raw = interrupted.capture(
+                ["qemu"],
+                {tc.VA: "__start"},
+                5,
+                tolerant=True,
+                status=status,
+            )
+            self.assertFalse(raw["window"]["complete"])
+            self.assertEqual(raw["interrupted"], "gdbstub connection failed")
+            self.assertEqual(
+                status["observer_interrupted"], "gdbstub connection failed"
+            )
+            self.assertFalse(status["timed_out"])
+            strict = tc.GdbStubObserver(manifest)
+            strict._open_process = no_process
+            strict._open_socket = no_socket
+            with self.assertRaisesRegex(
+                tc.ObservationIncomplete, "gdbstub connection failed"
+            ):
+                strict.capture(["qemu"], {tc.VA: "__start"}, 5, tolerant=False)
 
 
 class TrustcacheArtifacts(unittest.TestCase):
@@ -2517,32 +3675,193 @@ class MarkdownLinks(unittest.TestCase):
             self.assertIn("escapes repository", [p[2] for p in problems])
 
 
+def private_root():
+    if "T970_TEST_TRUSTCACHE" not in os.environ:
+        raise unittest.SkipTest("requires private trust cache results directory")
+    root = os.environ["T970_TEST_TRUSTCACHE"]
+    if not root:
+        raise AssertionError("T970_TEST_TRUSTCACHE is set but empty")
+    return Path(root)
+
+
+def validate_private_results(root):
+    root = Path(root)
+    if not root.is_dir():
+        raise AssertionError("private results directory missing")
+    required = (
+        "B0/manifest.json",
+        "baseline.json",
+        "baseline-observed.json",
+        "origin.json",
+    )
+    missing = [name for name in required if not (root / name).is_file()]
+    if missing:
+        raise AssertionError("missing private artifacts: " + ", ".join(missing))
+    manifest, _files = tl.verify_bundle(root / "B0")
+    digest = manifest["manifest_sha256"]
+    origin = json.loads((root / "origin.json").read_text())
+    verdict = origin.get("origin_verdict")
+    if verdict not in ("supported", "refuted"):
+        raise AssertionError("origin verdict is not final")
+    if origin.get("exit_code") != 0:
+        raise AssertionError("origin record did not complete")
+    if (origin.get("bundle") or {}).get("manifest_sha256") != digest:
+        raise AssertionError("origin bundle digest mismatch")
+    baseline_path = root / "baseline.json"
+    observed_path = root / "baseline-observed.json"
+    baseline_sha = tl.sha256_hex(baseline_path.read_bytes())
+    observed_sha = tl.sha256_hex(observed_path.read_bytes())
+    if (origin.get("normal") or {}).get("sha256") != baseline_sha:
+        raise AssertionError("baseline digest mismatch")
+    if (origin.get("observed") or {}).get("sha256") != observed_sha:
+        raise AssertionError("observed digest mismatch")
+    for name, role, mode in (
+        ("baseline.json", "normal", "normal"),
+        ("baseline-observed.json", "observed", "observed"),
+    ):
+        data = json.loads((root / name).read_text())
+        if data.get("kind") != "trustcache_runs" or data.get("mode") != mode:
+            raise AssertionError(name + " kind or mode invalid")
+        if data.get("bundle_sha256") != digest:
+            raise AssertionError(name + " bundle digest mismatch")
+        runs = data.get("runs")
+        if not isinstance(runs, list) or len(runs) < 2:
+            raise AssertionError(name + " repeats missing")
+        for run in runs:
+            tl._require_trace_binding(run, manifest, digest)
+        if role == "observed":
+            ref = data.get("normal_ref") or {}
+            if (
+                ref.get("file") != "baseline.json"
+                or ref.get("sha256") != baseline_sha
+                or ref.get("bundle_sha256") != digest
+            ):
+                raise AssertionError("normal_ref binding mismatch")
+    if verdict == "refuted":
+        return {"verdict": verdict, "layout": None}
+    for name in ("parity.json", "layout.json"):
+        if not (root / name).is_file():
+            raise AssertionError("missing private artifact: " + name)
+    parity = json.loads((root / "parity.json").read_text())
+    layout_record = json.loads((root / "layout.json").read_text())
+    if parity.get("exit_code") != 0 or parity.get("ready") is not True:
+        raise AssertionError("parity is not ready")
+    if layout_record.get("origin_verdict") != verdict:
+        raise AssertionError("layout origin verdict mismatch")
+    layout_verdict = layout_record.get("layout_verdict")
+    if layout_verdict not in (
+        "isolated-layout-effect",
+        "no-layout-effect",
+        "not-isolated",
+    ):
+        raise AssertionError("layout verdict invalid")
+    if (
+        layout_verdict
+        in (
+            "isolated-layout-effect",
+            "no-layout-effect",
+        )
+        and layout_record.get("exit_code") != 0
+    ):
+        raise AssertionError("layout verdict disagrees with exit code")
+    return {"verdict": verdict, "layout": layout_verdict}
+
+
 class PrivateTrustcache(unittest.TestCase):
     @unittest.skipUnless(
         "T970_TEST_TRUSTCACHE" in os.environ,
         "requires private trust cache results directory",
     )
     def test_private_artifacts(self):
-        root = os.environ["T970_TEST_TRUSTCACHE"]
-        self.assertTrue(root, "T970_TEST_TRUSTCACHE is set but empty")
-        path = Path(root)
-        required = (
-            "B0/manifest.json",
-            "baseline.json",
-            "baseline-observed.json",
-            "origin.json",
-            "parity.json",
-            "layout.json",
+        result = validate_private_results(private_root())
+        self.assertIn(result["verdict"], ("supported", "refuted"))
+
+    def _supported_root(self, td):
+        root = Path(td)
+        bundle, manifest = make_bundle(root / "src", "baseline")
+        shutil_copytree(bundle, root / "B0")
+        normal = make_record(manifest, "normal")
+        observed = make_record(manifest, "observed")
+        write_pair(root, manifest, normal, observed)
+        origin = tl.audit(root / "B0", root / "baseline-observed.json")
+        self.assertEqual(origin["origin_verdict"], "supported")
+        (root / "origin.json").write_text(json.dumps(origin, indent=2) + "\n")
+        paths = {}
+        for group in ("baseline", "rebuild", "shift", "reserve"):
+            paths[group] = make_bundle(root / "parity-bundles", group)[0]
+        parity = tl.parity(
+            paths["baseline"],
+            paths["rebuild"],
+            paths["shift"],
+            paths["reserve"],
         )
-        missing = [name for name in required if not (path / name).is_file()]
-        self.assertEqual(missing, [], f"missing private artifacts under {path.name}")
-        origin = json.loads((path / "origin.json").read_text())
-        self.assertIn(origin.get("origin_verdict"), ("supported", "refuted"))
-        layout = json.loads((path / "layout.json").read_text())
-        self.assertEqual(layout.get("origin_verdict"), origin["origin_verdict"])
-        # Re-run audit against the frozen bundle without a work tree.
-        data = layout.verify_bundle(path / "B0")[0]
-        self.assertEqual(data["manifest_sha256"], data["manifest_sha256"])
+        (root / "parity.json").write_text(json.dumps(parity, indent=2) + "\n")
+        layout_record = {
+            "origin_verdict": "supported",
+            "layout_verdict": "no-layout-effect",
+            "exit_code": 0,
+        }
+        (root / "layout.json").write_text(json.dumps(layout_record, indent=2) + "\n")
+        return root, origin
+
+    def test_private_supported_branch_requires_parity_and_layout(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, _origin = self._supported_root(td)
+            self.assertEqual(validate_private_results(root)["verdict"], "supported")
+            for name in ("parity.json", "layout.json"):
+                with tempfile.TemporaryDirectory() as td2:
+                    root2, _origin2 = self._supported_root(td2)
+                    (root2 / name).unlink()
+                    with self.assertRaises(AssertionError):
+                        validate_private_results(root2)
+            with tempfile.TemporaryDirectory() as td2:
+                root2, _origin2 = self._supported_root(td2)
+                layout_path = root2 / "layout.json"
+                data = json.loads(layout_path.read_text())
+                data["origin_verdict"] = "refuted"
+                layout_path.write_text(json.dumps(data) + "\n")
+                with self.assertRaisesRegex(AssertionError, "origin verdict"):
+                    validate_private_results(root2)
+
+    def test_private_refuted_branch_skips_parity_and_layout(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, origin = self._supported_root(td)
+            (root / "parity.json").unlink()
+            (root / "layout.json").unlink()
+            refuted = copy.deepcopy(origin)
+            refuted["origin_verdict"] = "refuted"
+            refuted["exit_code"] = 0
+            (root / "origin.json").write_text(json.dumps(refuted, indent=2) + "\n")
+            result = validate_private_results(root)
+            self.assertEqual(result["verdict"], "refuted")
+            self.assertIsNone(result["layout"])
+            (root / "origin.json").write_text(json.dumps(origin, indent=2) + "\n")
+            with self.assertRaisesRegex(AssertionError, "parity.json"):
+                validate_private_results(root)
+
+    def test_private_missing_inputs_and_environment_semantics(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, _origin = self._supported_root(td)
+            (root / "B0/manifest.json").unlink()
+            with self.assertRaisesRegex(AssertionError, "B0/manifest.json"):
+                validate_private_results(root)
+            with self.assertRaisesRegex(AssertionError, "directory missing"):
+                validate_private_results(root / "absent")
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("T970_TEST_TRUSTCACHE", None)
+            with self.assertRaises(unittest.SkipTest):
+                private_root()
+        with (
+            mock.patch.dict(os.environ, {"T970_TEST_TRUSTCACHE": ""}),
+            self.assertRaisesRegex(AssertionError, "set but empty"),
+        ):
+            private_root()
+
+
+def shutil_copytree(source, target):
+    import shutil
+
+    shutil.copytree(source, target)
 
 
 if __name__ == "__main__":

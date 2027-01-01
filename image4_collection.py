@@ -67,6 +67,26 @@ def early_link(work, folder, base):
     cmd[cmd.index(str(src))] = str(copy)
     cmd[cmd.index("-o") + 1] = str(output)
     subprocess.run(cmd, env=env, cwd=obj.parent, check=True)
+
+    def normalized(text):
+        return (
+            text.replace(str(folder.resolve()), "<private>")
+            .replace(str(base), "<base>")
+            .replace(str(work), "<work>")
+        )
+
+    compile_record = {
+        "source_relative": path,
+        "source_sha256": digest(copy.read_bytes()),
+        "arguments_sha256": digest(
+            "\0".join(normalized(str(token)) for token in cmd).encode()
+        ),
+        "record_sha256": digest(Path(str(obj) + ".json").read_bytes()),
+        "object_sha256": digest(output.read_bytes()),
+    }
+    (folder / "OSKext.compile.json").write_text(
+        json.dumps(compile_record, ensure_ascii=False, indent=2) + "\n"
+    )
     lines = (base / "link.filelist").read_text().splitlines()
     require(lines.count(str(obj)) == 1, "unexpected OSKext object count")
     lines[lines.index(str(obj))] = str(output)
@@ -433,6 +453,9 @@ def assemble(reader, source, original, early=False):
             "member_sha256": digest(source),
             "collection_sha256": digest(out),
             "input_sha256": digest(original),
+            "amfi_interface_rel": audit.address(images[audit.AMFI], "_AMFI")
+            + delta
+            - VA,
             "bundles": list(bundles),
             "extensions": list(starts),
             "code_identical": True,

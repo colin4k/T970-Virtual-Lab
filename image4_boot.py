@@ -245,6 +245,30 @@ def summarize(rows, watch, binary, interface, meta, trace, extra_events=()):
     }
 
 
+def fault_details(trace, rows):
+    """Return the last guest fault record before the last parsed frame."""
+    limit = rows[-1][2] if rows else len(trace)
+    window = trace[:limit]
+    match = re.findall(
+        r"with ESR 0x[0-9a-f]+/(0x[0-9a-f]+)\n"
+        r"\.\.\.with FAR (0x[0-9a-f]+)\n"
+        r"\.\.\.with ELR (0x[0-9a-f]+)",
+        window,
+    )
+    if match:
+        esr, far, elr = match[-1]
+        return {"esr": int(esr, 16), "far": int(far, 16), "elr": int(elr, 16)}
+    fallback = re.findall(
+        r"Taking exception[^\n]*with ELR (0x[0-9a-f]+)\s+"
+        r"with ESR 0x[0-9a-f]+/(0x[0-9a-f]+)\s+with FAR (0x[0-9a-f]+)",
+        window,
+    )
+    if fallback:
+        elr, esr, far = fallback[-1]
+        return {"esr": int(esr, 16), "far": int(far, 16), "elr": int(elr, 16)}
+    return None
+
+
 def run(
     work,
     prelink,

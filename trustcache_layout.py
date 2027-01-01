@@ -217,6 +217,12 @@ def environment_record():
     }
 
 
+def experiment_sha():
+    """Return the experiment commit when it has been recorded by the caller."""
+    value = os.environ.get("T970_EXPERIMENT_SHA", "")
+    return value if HEX64.match(value or "") else None
+
+
 def safe_name(name):
     if not isinstance(name, str) or not name or "\\" in name:
         raise InputInvalid("invalid relative file name")
@@ -597,7 +603,19 @@ def check(profile, work=None, prelink=None, cache=None, efi=None):
         )
     efi_digest = None
     if profile == "build":
+        supported_host = host["os"] == "Linux" and host["arch"] in ("x86_64", "amd64")
         if host["os"] != "Linux":
+            items.append(
+                item(
+                    "linux-host",
+                    True,
+                    "Linux x86_64",
+                    f"{host['os']} {host['arch']}",
+                    "missing",
+                    "build profile requires Linux x86_64; native macOS build "
+                    "is refused",
+                )
+            )
             items.append(
                 item(
                     "linux-elf-toolchain",
@@ -605,18 +623,31 @@ def check(profile, work=None, prelink=None, cache=None, efi=None):
                     "Linux x86_64 ELF build toolchain",
                     f"{host['os']} {host['arch']} native",
                     "missing",
-                    "Linux ELF 工具链在 macOS 原生环境不可用；禁止降级编译，"
-                    "check 不安装软件、不创建虚拟机",
+                    "native Linux ELF toolchain unavailable on macOS; build is "
+                    "refused without downgrade, and check installs nothing and "
+                    "creates no virtual machine",
                 )
             )
+        elif not supported_host:
             items.append(
                 item(
                     "linux-host",
                     True,
-                    "Linux (Debian 13 arm64 VM + x86_64 translation)",
+                    "Linux x86_64",
                     f"{host['os']} {host['arch']}",
-                    "missing",
-                    "build profile requires Linux; native macOS build is refused",
+                    "mismatch",
+                    "build profile requires Linux x86_64; other Linux "
+                    "architectures are not supported",
+                )
+            )
+            items.append(
+                item(
+                    "linux-elf-toolchain",
+                    True,
+                    "Linux x86_64 ELF build toolchain",
+                    f"{host['os']} {host['arch']} native",
+                    "mismatch",
+                    "build profile requires an x86_64 Linux host",
                 )
             )
         else:
@@ -624,8 +655,17 @@ def check(profile, work=None, prelink=None, cache=None, efi=None):
                 item(
                     "linux-host",
                     True,
-                    "Linux",
+                    "Linux x86_64",
                     f"{host['os']} {host['arch']}",
+                    "present",
+                )
+            )
+            items.append(
+                item(
+                    "linux-elf-toolchain",
+                    True,
+                    "Linux x86_64 ELF build toolchain",
+                    f"{host['os']} {host['arch']} native",
                     "present",
                 )
             )
@@ -666,6 +706,17 @@ def check(profile, work=None, prelink=None, cache=None, efi=None):
                         "clang binary is not ELF64 x86-64",
                     )
                 )
+            elif not supported_host:
+                items.append(
+                    item(
+                        "llvm-clang",
+                        True,
+                        "ELF x86-64 clang runnable",
+                        magic,
+                        "mismatch",
+                        "host cannot execute an ELF x86-64 clang; build refused",
+                    )
+                )
             else:
                 rc, line = _first_line([str(clang), "--version"])
                 items.append(
@@ -675,7 +726,9 @@ def check(profile, work=None, prelink=None, cache=None, efi=None):
                         "ELF x86-64 clang runnable",
                         "present" if rc == 0 else magic,
                         "present" if rc == 0 else "mismatch",
-                        None if rc == 0 else "x86-64 translation not available",
+                        None
+                        if rc == 0
+                        else "local ELF x86-64 clang is not runnable on this host",
                     )
                 )
         linker = None
@@ -814,6 +867,29 @@ def check(profile, work=None, prelink=None, cache=None, efi=None):
             )
         )
     else:
+        boot_host_ok = host["os"] == "Linux" and host["arch"] in (
+            "x86_64",
+            "amd64",
+        )
+        items.append(
+            item(
+                "linux-host",
+                True,
+                "Linux x86_64",
+                f"{host['os']} {host['arch']}",
+                "present"
+                if boot_host_ok
+                else ("missing" if host["os"] != "Linux" else "mismatch"),
+                None
+                if boot_host_ok
+                else (
+                    "boot profile requires the Debian 13 x86_64 lab VM; "
+                    "native macOS boot is refused"
+                    if host["os"] != "Linux"
+                    else "boot profile requires an x86_64 Linux host"
+                ),
+            )
+        )
         qemu = _qemu_info()
         if not qemu["present"]:
             items.append(
@@ -965,6 +1041,8 @@ def check(profile, work=None, prelink=None, cache=None, efi=None):
     reasons = [f"{i['name']}:{i['status']}" for i in required_bad]
     record = {
         "schema_version": SCHEMA,
+        "base_sha": None,
+        "experiment_sha": experiment_sha(),
         "stage": "check",
         "status": status,
         "exit_code": exit_code,
@@ -1168,6 +1246,30 @@ def _stable_view(run):
     return view
 
 
+VOLATILE_OBSERVATION_KEYS = (
+    "seq",
+    "init_seq",
+    "read_seq",
+    "start_seq",
+    "end_seq",
+    "elapsed_seconds",
+    "time_limit_seconds",
+)
+
+
+def _observation_core(value):
+    """Drop run-local numbering and elapsed time before comparing repeats."""
+    if isinstance(value, dict):
+        return {
+            key: _observation_core(item)
+            for key, item in value.items()
+            if key not in VOLATILE_OBSERVATION_KEYS
+        }
+    if isinstance(value, list):
+        return [_observation_core(item) for item in value]
+    return value
+
+
 def _stop_signature(run):
     stop = run.get("first_stop")
     if not isinstance(stop, dict):
@@ -1288,7 +1390,7 @@ def _e6(manifest, normal_runs, observed_runs, normal_present):
             "single-instruction-trace",
         ):
             reasons.add("observer-drift")
-        observed_cores.add(canonical(obs))
+        observed_cores.add(canonical(_observation_core(obs)))
         if any(
             e.get("observer_only") and e.get("kind") != "observation"
             for e in _events_sequence(run) or []
@@ -1399,14 +1501,18 @@ def _evaluate_observation(run, manifest, abi):
         size = e2.get("sizeof")
         if storage != STORAGE_SYMBOL:
             e2_problem = ("fail", "pointer-mismatch", "wrong storage symbol")
-        elif not isinstance(storage_expected, int) or s_addr != storage_expected:
+        elif not isinstance(storage_expected, int) or not isinstance(s_addr, int):
+            e2_problem = ("unknown", "pointer-mismatch", "storage mapping unknown")
+        elif s_addr != storage_expected:
             e2_problem = ("fail", "pointer-mismatch", "storage mapping mismatch")
-        elif not isinstance(pointer, int) or pointer != s_addr:
+        elif not isinstance(pointer, int):
+            e2_problem = ("unknown", "pointer-mismatch", "mutableRT pointer missing")
+        elif pointer != s_addr:
             e2_problem = ("fail", "pointer-mismatch", "mutableRT does not equal S")
         elif not isinstance(size, int) or size <= 0:
-            e2_problem = ("fail", "size-unknown", "declared size missing")
+            e2_problem = ("unknown", "size-unknown", "declared size missing")
         elif not isinstance(declared, int) or declared <= 0:
-            e2_problem = ("fail", "size-unknown", "ABI sizeof missing")
+            e2_problem = ("unknown", "size-unknown", "ABI sizeof missing")
         elif size != declared:
             e2_problem = ("fail", "size-unknown", "declared size differs from ABI")
     if e2_problem is None:
@@ -1465,18 +1571,25 @@ def _evaluate_observation(run, manifest, abi):
             if any(not isinstance(v, int) for v in values):
                 problem = ("unknown", "load-unknown", "missing load fields")
             elif seq < 0 or seq not in event_seqs:
-                problem = ("fail", "load-unknown", "load seq not in trace")
+                problem = ("unknown", "load-unknown", "load seq not in trace")
             elif any(v < 0 for v in (base, index, disp, a_recorded, w, value)):
                 problem = ("fail", "load-unknown", "negative load operand")
             elif w not in (1, 2, 4, 8):
                 problem = ("fail", "load-unknown", "invalid load width")
-            elif ((opcode >> 24) & 0x3F) != 0x39 or ((opcode >> 22) & 0x3) != 1:
+            elif (
+                ((opcode >> 22) & 0x3) != 1
+                or ((opcode >> 24) & 0x3F) not in (0x38, 0x39)
+                or (((opcode >> 24) & 0x3F) == 0x38 and ((opcode >> 10) & 0x3) != 0)
+            ):
                 problem = ("fail", "load-unknown", "opcode is not an AArch64 load")
             else:
                 size_bits = (opcode >> 30) & 0x3
                 op_w = 1 << size_bits
-                imm12 = (opcode >> 10) & 0xFFF
-                op_disp = imm12 << size_bits
+                if ((opcode >> 24) & 0x3F) == 0x39:
+                    op_disp = ((opcode >> 10) & 0xFFF) << size_bits
+                else:
+                    imm9 = (opcode >> 12) & 0x1FF
+                    op_disp = imm9 - 0x200 if imm9 & 0x100 else imm9
                 if op_w != w or disp != op_disp:
                     problem = ("fail", "load-unknown", "width or displacement mismatch")
                 elif base != pointer:
@@ -1488,7 +1601,7 @@ def _evaluate_observation(run, manifest, abi):
                 elif value >= 1 << (8 * w):
                     problem = ("fail", "load-unknown", "value exceeds width")
                 elif not isinstance(s_addr, int) or not isinstance(size, int):
-                    problem = ("fail", "size-unknown", "object bounds unknown")
+                    problem = ("unknown", "size-unknown", "object bounds unknown")
                 elif a_recorded + w > 1 << 64:
                     problem = ("fail", "load-unknown", "unsigned range wrapped")
                 elif s_addr <= a_recorded and a_recorded + w <= s_addr + size:
@@ -1552,29 +1665,35 @@ def _evaluate_observation(run, manifest, abi):
             problem = None
             if lock_symbol != LOCK_SYMBOL:
                 problem = ("fail", "other-symbol", "target lock is not " + LOCK_SYMBOL)
-            elif not isinstance(expected_lock, int) or l_addr != expected_lock:
+            elif not isinstance(expected_lock, int) or not isinstance(l_addr, int):
+                problem = ("unknown", "other-symbol", "lock mapping unknown")
+            elif l_addr != expected_lock:
                 problem = ("fail", "other-symbol", "lock mapping mismatch")
             elif not isinstance(expected_size, int) or expected_size <= 0:
-                problem = ("fail", "size-unknown", "lock object size unknown")
-            elif not isinstance(lock_size, int) or lock_size != expected_size:
+                problem = ("unknown", "size-unknown", "lock object size unknown")
+            elif not isinstance(lock_size, int):
+                problem = ("unknown", "size-unknown", "lock size missing")
+            elif lock_size != expected_size:
                 problem = ("fail", "size-unknown", "lock size not confirmed by object")
             elif any(
                 not isinstance(v, int)
                 for v in (a_rec, w_rec, value, init_seq, read_seq)
             ):
-                problem = ("fail", "load-unknown", "missing access fields")
+                problem = ("unknown", "load-unknown", "missing access fields")
             elif init_seq >= read_seq:
                 problem = ("fail", "load-unknown", "lock initialization order invalid")
             elif not isinstance(init_slice, str) or not isinstance(read_slice, str):
-                problem = ("fail", "bytes-mismatch", "missing lock byte slices")
+                problem = ("unknown", "bytes-mismatch", "missing lock byte slices")
             else:
                 try:
                     init_bytes = bytes.fromhex(init_slice)
                     read_bytes = bytes.fromhex(read_slice)
                 except ValueError:
-                    init_bytes = read_bytes = b""
+                    init_bytes = read_bytes = None
                 offset = a_rec - l_addr
-                if a_rec >= l_addr:
+                if init_bytes is None or read_bytes is None:
+                    problem = ("unknown", "bytes-mismatch", "invalid lock byte slices")
+                elif a_rec >= l_addr:
                     if a_rec >= l_addr + lock_size:
                         name = _object_contains(ranges, a_rec)
                         problem = (
@@ -1681,7 +1800,7 @@ def _evaluate_observation(run, manifest, abi):
             or not isinstance(step.get("after"), int)
             for step in flow
         ):
-            problem = ("fail", "flow-gap", "missing flow values")
+            problem = ("unknown", "flow-gap", "missing flow values")
         elif any(
             flow[i].get("after") != flow[i + 1].get("before")
             for i in range(len(flow) - 1)
@@ -1689,7 +1808,9 @@ def _evaluate_observation(run, manifest, abi):
             problem = ("fail", "flow-gap", "flow overwritten or discontinuous")
         elif flow[-1].get("after") != fault_base:
             problem = ("fail", "flow-gap", "flow does not reach fault base")
-        elif not isinstance(expected_pc, int) or fault_pc != expected_pc:
+        elif not isinstance(expected_pc, int):
+            problem = ("unknown", "flow-gap", "fault pc mapping missing")
+        elif fault_pc != expected_pc:
             problem = ("fail", "flow-gap", "fault pc is not searchChain+0x20")
         else:
             esr_val = esr
@@ -1700,10 +1821,12 @@ def _evaluate_observation(run, manifest, abi):
                     esr_val = None
             if esr_val != FAULT_ESR:
                 problem = ("fail", "far-unexplained", "unexpected exception syndrome")
-            elif not isinstance(operand, dict) or operand.get("load") is not True:
+            elif not isinstance(operand, dict):
+                problem = ("unknown", "far-unexplained", "fault operand missing")
+            elif operand.get("load") is not True:
                 problem = ("fail", "far-unexplained", "fault operand missing")
             elif not isinstance(fault_base, int) or not isinstance(far, int):
-                problem = ("fail", "far-unexplained", "missing fault base or FAR")
+                problem = ("unknown", "far-unexplained", "missing fault base or FAR")
             else:
                 idx = operand.get("index") or 0
                 disp = operand.get("displacement")
@@ -1713,7 +1836,14 @@ def _evaluate_observation(run, manifest, abi):
                     or not isinstance(idx, int)
                     or width not in (1, 2, 4, 8)
                 ):
-                    problem = ("fail", "far-unexplained", "invalid fault operand")
+                    if isinstance(disp, int) and isinstance(idx, int):
+                        problem = ("fail", "far-unexplained", "invalid fault operand")
+                    else:
+                        problem = (
+                            "unknown",
+                            "far-unexplained",
+                            "invalid fault operand",
+                        )
                 elif fault_base + idx + disp != far:
                     problem = (
                         "fail",
@@ -2124,24 +2254,36 @@ def symbol_table_from_member(member_path, extra_names=()):
 
 
 def _e1(manifest, digest, observed_runs, normal_runs, normal_present):
+    missing = []
     reasons = []
     consistency = manifest.get("consistency") or {}
     for key in ("code_identical", "integrity_fields_identical", "fixups_roundtrip"):
-        if consistency.get(key) is not True:
+        if key not in consistency:
+            missing.append(f"consistency.{key}")
+        elif consistency.get(key) is not True:
             reasons.append(f"consistency.{key}")
     for run in [*observed_runs, *normal_runs]:
         tm = run["trace_manifest"]
-        if tm.get("window_complete") is not True:
+        if "window_complete" not in tm:
+            missing.append("trace window flag: " + str(run.get("run_id")))
+        elif tm.get("window_complete") is not True:
             reasons.append("trace window incomplete: " + str(run.get("run_id")))
-    status = "pass" if not reasons else "fail"
+    if reasons:
+        status = "fail"
+    elif missing:
+        status = "unknown"
+    else:
+        status = "pass"
     if status == "pass" and not normal_present:
         actual = "observed bindings verified; normal group not linked"
     else:
-        actual = "bindings match" if status == "pass" else ", ".join(reasons)
+        actual = "bindings match" if status == "pass" else ", ".join(reasons + missing)
     return {
         "id": "E1",
         "status": status,
-        "reason": None if status == "pass" else "; ".join(reasons),
+        "reason": None
+        if status == "pass"
+        else "; ".join(reasons + [m + " missing" for m in missing]),
         "run_refs": [r.get("run_id") for r in [*observed_runs, *normal_runs]],
         "evidence_refs": ["bundle.manifest", "trace_manifest"],
         "expected": "all digests and trace bindings match the frozen bundle",
@@ -2149,12 +2291,13 @@ def _e1(manifest, digest, observed_runs, normal_runs, normal_present):
     }
 
 
-def audit(bundle, evidence, work=None):
+def audit(bundle, evidence, work=None, prelink=None, cache=None):
     """Recompute digests on the bundle and evidence, then judge E1-E6."""
     env = environment_record()
     base = {
         "schema_version": SCHEMA,
         "base_sha": None,
+        "experiment_sha": experiment_sha(),
         "stage": "audit",
         "status": "not-run",
         "exit_code": EXIT_NOT_RUN,
@@ -2166,6 +2309,20 @@ def audit(bundle, evidence, work=None):
     try:
         manifest, files = _load_manifest(bundle)
         digest = manifest["manifest_sha256"]
+        if cache is not None:
+            cache_digest, cache_state, cache_reason = _cache_identity(cache)
+            if cache_state != "present":
+                raise InputInvalid(
+                    "cache input invalid: " + (cache_reason or cache_state)
+                )
+            if cache_digest != (manifest.get("inputs") or {}).get("cache_sha256"):
+                raise InputInvalid("cache digest differs from bundle inputs")
+        if prelink is not None:
+            pins, pin_reason = _read_pinned(prelink)
+            if not pins:
+                raise InputInvalid(pin_reason or "prelink reader invalid")
+            if pins != (manifest.get("inputs") or {}).get("prelink"):
+                raise InputInvalid("prelink digests differ from bundle inputs")
         base["base_sha"] = manifest.get("base_sha")
         binding = _manifest_binding(manifest, digest)
         evidence_path = Path(evidence)
@@ -2273,6 +2430,13 @@ def audit(bundle, evidence, work=None):
         for run in observed_runs:
             items, run_reasons, cov = _evaluate_observation(run, manifest, abi)
             reasons.update(run_reasons)
+            if cov is None:
+                cov = {
+                    "complete": False,
+                    "all_in_bounds": False,
+                    "problems": {"coverage-gap"},
+                    "max_end": None,
+                }
             for key in ("E2", "E3", "E4", "E5"):
                 criteria.setdefault(key + ":" + str(run.get("run_id")), items[key])
             e2_runs.append(items["E2"])
@@ -2543,6 +2707,7 @@ def parity(base, rebuild, shift, reserve):
     result = {
         "schema_version": SCHEMA,
         "base_sha": None,
+        "experiment_sha": experiment_sha(),
         "stage": "parity",
         "status": "not-run",
         "exit_code": EXIT_NOT_RUN,
@@ -2584,10 +2749,23 @@ def parity(base, rebuild, shift, reserve):
         base_oskext = mbase.get("oskext") or {}
         base_link = mbase.get("link") or {}
         base_kern = mbase.get("kern_trustcache") or {}
+        base_filelist = base_link.get("filelist")
+        expected_entry = base_kern.get("filelist_entry")
         if not base_oskext.get("sha256"):
             c1_problems.append("base OSKext object missing")
-        if base_link.get("filelist") is None:
+        if base_oskext.get("reused_from_b0") is not False:
+            c1_problems.append("base OSKext must record its single compile")
+        if base_oskext.get("compile_count") != 1:
+            c1_problems.append("base OSKext compile count is not 1")
+        for key in ("compile_record_sha256", "source_sha256", "arguments_sha256"):
+            if not base_oskext.get(key):
+                c1_problems.append(f"base OSKext {key} missing")
+        if not isinstance(base_filelist, list) or not base_filelist:
             c1_problems.append("base link filelist missing")
+        if not isinstance(expected_entry, str) or expected_entry not in (
+            base_filelist if isinstance(base_filelist, list) else []
+        ):
+            c1_problems.append("base kern_trustcache filelist entry missing")
         for group in ("rebuild", "shift", "reserve"):
             m = manifests[group]
             link = m.get("link") or {}
@@ -2597,18 +2775,50 @@ def parity(base, rebuild, shift, reserve):
                 c1_problems.append(f"{group} OSKext object differs from B0")
             if oskext.get("reused_from_b0") is not True:
                 c1_problems.append(f"{group} OSKext not reused from B0")
+            if oskext.get("compile_count") != 0:
+                c1_problems.append(f"{group} OSKext was compiled again")
             if link.get("args") != base_link.get("args"):
                 c1_problems.append(f"{group} link args differ")
             if link.get("order") != base_link.get("order"):
                 c1_problems.append(f"{group} link order differs")
-            if link.get("filelist") != base_link.get("filelist"):
-                c1_problems.append(f"{group} normalized filelist differs")
+            filelist = link.get("filelist")
+            if not isinstance(filelist, list):
+                c1_problems.append(f"{group} normalized filelist missing")
+            elif isinstance(base_filelist, list):
+                if len(filelist) != len(base_filelist):
+                    c1_problems.append(f"{group} normalized filelist length differs")
+                else:
+                    diffs = [
+                        (index, old, new)
+                        for index, (old, new) in enumerate(
+                            zip(base_filelist, filelist, strict=False)
+                        )
+                        if old != new
+                    ]
+                    if len(diffs) != 1:
+                        c1_problems.append(
+                            f"{group} link filelist must replace only kern_trustcache"
+                        )
+                    else:
+                        index, old, new = diffs[0]
+                        if (
+                            not isinstance(expected_entry, str)
+                            or old != expected_entry
+                            or base_filelist.index(old) != index
+                            or not isinstance(new, str)
+                            or not new
+                            or new.startswith(("/", "<work>", "<base>", ".."))
+                        ):
+                            c1_problems.append(
+                                f"{group} link filelist replaces the wrong entry"
+                            )
             replaced = link.get("replaced")
-            expected_entry = base_kern.get("filelist_entry")
             if (
                 not isinstance(replaced, list)
                 or len(replaced) != 1
+                or not isinstance(replaced[0], dict)
                 or replaced[0].get("base_entry") != expected_entry
+                or replaced[0].get("role") != "kern_trustcache_object"
             ):
                 c1_problems.append(
                     f"{group} link filelist must replace only kern_trustcache"
@@ -2682,6 +2892,7 @@ def parity(base, rebuild, shift, reserve):
             base_symbol = ((base_kern.get("object_symbol") or {}).get("name")) or (
                 base_kern.get("filelist_entry") and STORAGE_SYMBOL
             )
+            base_object = base_kern.get("object_symbol") or {}
             if p.get("symbol") not in (
                 base_symbol,
                 str(base_symbol).lstrip("_"),
@@ -2689,9 +2900,11 @@ def parity(base, rebuild, shift, reserve):
                 c3_problems.append(f"{group} symbol renamed")
             if p.get("binding") != "external":
                 c3_problems.append(f"{group} linkage not external")
+            if p.get("section") != base_object.get("section"):
+                c3_problems.append(f"{group} section differs from B0")
             if p.get("size") != OBJECT_SIZE:
                 c3_problems.append(f"{group} size is not 64 bytes")
-            if p.get("alignment") != 8:
+            if p.get("alignment") != base_object.get("alignment", 8):
                 c3_problems.append(f"{group} alignment changed")
             before, after = p.get("lines_before"), p.get("lines_after")
             if not isinstance(before, int) or before != after:
@@ -2737,10 +2950,15 @@ def parity(base, rebuild, shift, reserve):
                 c3_problems.append(f"{group} object symbol evidence missing")
                 continue
             base_symbol = (base_kern.get("object_symbol") or {}).get("name")
+            base_object = base_kern.get("object_symbol") or {}
             if not base_symbol or sym.get("name") != base_symbol:
                 c3_problems.append(f"{group} object symbol name mismatch")
             if sym.get("binding") != "external":
                 c3_problems.append(f"{group} object symbol not external")
+            if sym.get("section") != base_object.get("section"):
+                c3_problems.append(f"{group} object symbol section differs")
+            if sym.get("alignment") != base_object.get("alignment", 8):
+                c3_problems.append(f"{group} object symbol alignment differs")
             if sym.get("size") != OBJECT_SIZE:
                 c3_problems.append(f"{group} object symbol size mismatch")
         if len(obj_symbols) == 2 and all(
@@ -2972,6 +3190,7 @@ def compare(
     result = {
         "schema_version": SCHEMA,
         "base_sha": None,
+        "experiment_sha": experiment_sha(),
         "stage": "compare",
         "status": "not-run",
         "exit_code": EXIT_NOT_RUN,
@@ -2984,28 +3203,51 @@ def compare(
     }
     try:
         origin_data = _load_record(origin, "origin record")
-        parity_data = _load_record(parity_path, "parity record")
-        if origin_data.get("exit_code") != EXIT_OK or origin_data.get(
-            "origin_verdict"
-        ) not in (
-            "supported",
-            "refuted",
-        ):
-            raise InputInvalid(
-                "origin record has no supported verdict; controls skipped by origin"
-            )
-        if origin_data.get("origin_verdict") != "supported":
+        verdict = origin_data.get("origin_verdict")
+        origin_exit = origin_data.get("exit_code")
+        if verdict == "refuted" and origin_exit == EXIT_OK:
             result.update(
                 {
-                    "origin_verdict": origin_data.get("origin_verdict"),
+                    "base_sha": origin_data.get("base_sha"),
+                    "origin_verdict": verdict,
                     "layout_verdict": None,
                     "skip_reason": "skipped-by-origin",
-                    "status": "not-run",
-                    "exit_code": EXIT_NOT_RUN,
+                    "status": "skipped",
+                    "exit_code": EXIT_OK,
                     "reason": "origin verdict is refuted; layout controls skipped",
+                    "skipped_groups": {
+                        group: {
+                            "status": "skipped-by-origin",
+                            "reason": "origin verdict is refuted; no candidate ran",
+                        }
+                        for group in ("rebuild", "shift", "reserve")
+                    },
                 }
             )
             return result
+        if verdict == "inconclusive" and origin_exit == EXIT_INCONCLUSIVE:
+            result.update(
+                {
+                    "base_sha": origin_data.get("base_sha"),
+                    "origin_verdict": verdict,
+                    "layout_verdict": None,
+                    "skip_reason": "skipped-by-origin",
+                    "status": "skipped",
+                    "exit_code": EXIT_INCONCLUSIVE,
+                    "reason": "origin verdict is inconclusive; layout controls skipped",
+                    "skipped_groups": {
+                        group: {
+                            "status": "skipped-by-origin",
+                            "reason": "origin verdict is inconclusive; no candidate ran",
+                        }
+                        for group in ("rebuild", "shift", "reserve")
+                    },
+                }
+            )
+            return result
+        if verdict != "supported" or origin_exit != EXIT_OK:
+            raise InputInvalid("origin record has no valid verdict; missing or unbound")
+        parity_data = _load_record(parity_path, "parity record")
         if parity_data.get("stage") != "parity" or not isinstance(
             parity_data.get("bundle_digests"), dict
         ):
@@ -3350,7 +3592,13 @@ def main(argv=None):
                     "reasons": [],
                 }
             else:
-                record = audit(args.bundle, args.evidence, args.work)
+                record = audit(
+                    args.bundle,
+                    args.evidence,
+                    args.work,
+                    args.prelink,
+                    args.cache,
+                )
         else:
             record = parity(args.base, args.rebuild, args.shift, args.reserve)
         _write_record(args.json, record)

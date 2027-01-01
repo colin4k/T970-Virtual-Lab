@@ -181,12 +181,32 @@ def attach_observer(cmd, observer=None):
     return observer.attach(list(cmd))
 
 
-def capture(cmd, watch, seconds, *, through_faults=False):
+def post_entry_deadline(now, verifying):
+    """Post-entry observation budget: 75 s for verified profiles, 8 s otherwise."""
+    return now + (75 if verifying else 8)
+
+
+def capture(cmd, watch, seconds, *, through_faults=False, tolerant=False, status=None):
     filt = ",".join(hex(pc) + "+4" for pc in watch)
-    deadline = time.monotonic() + seconds
+    info = status if status is not None else {}
+    verifying = through_faults or provider_trace.ENTRY in watch.values()
+    started_at = time.monotonic()
+    deadline = started_at + seconds
+    info.update(
+        {
+            "mode": "normal",
+            "total_limit_seconds": seconds,
+            "after_entry_limit_seconds": 75 if verifying else 8,
+            "started": False,
+            "stop_seen": False,
+            "timed_out": False,
+            "entry_timed_out": False,
+            "trace_limit": False,
+            "elapsed_seconds": None,
+        }
+    )
     serial, trace = bytearray(), bytearray()
     marker = f" PC={next(k for k, v in watch.items() if v == '__start'):016x} ".encode()
-    verifying = through_faults or provider_trace.ENTRY in watch.values()
     stops = tuple(
         f" PC={pc:016x} ".encode()
         for pc, name in watch.items()
@@ -211,15 +231,28 @@ def capture(cmd, watch, seconds, *, through_faults=False):
             sel.register(proc.stdout, selectors.EVENT_READ, serial)
             sel.register(proc.stderr, selectors.EVENT_READ, trace)
             while time.monotonic() < deadline:
+                finished = False
                 for key, _ in sel.select(max(0, deadline - time.monotonic())):
                     data = key.fileobj.read1(65536)
-                    require(data, "early QEMU exit")
+                    if not data:
+                        if tolerant:
+                            info["early_exit"] = True
+                            finished = True
+                            break
+                        require(data, "early QEMU exit")
                     key.data.extend(data)
-                    require(len(serial) + len(trace) <= 8 << 20, "trace limit exceeded")
+                    if len(serial) + len(trace) > 8 << 20:
+                        if tolerant:
+                            info["trace_limit"] = True
+                            finished = True
+                            break
+                        require(False, "trace limit exceeded")
                     if not started and marker in trace[-70000:]:
                         started = True
+                        info["started"] = True
                         deadline = min(
-                            deadline, time.monotonic() + (75 if verifying else 8)
+                            deadline,
+                            post_entry_deadline(time.monotonic(), verifying),
                         )
                     if (
                         verifying
@@ -227,8 +260,22 @@ def capture(cmd, watch, seconds, *, through_faults=False):
                         and key.data is trace
                         and any(pattern in trace[-70000:] for pattern in stops)
                     ):
+                        info["stop_seen"] = True
                         deadline = min(deadline, time.monotonic() + 0.25)
-            require(started, "kernel entry timed out")
+                if finished:
+                    break
+            if not started:
+                if tolerant:
+                    info["entry_timed_out"] = True
+                    info["timed_out"] = True
+                else:
+                    require(started, "kernel entry timed out")
+            if not started:
+                info["elapsed_seconds"] = round(time.monotonic() - started_at, 3)
+                return clean(serial), ""
+            info["elapsed_seconds"] = round(time.monotonic() - started_at, 3)
+            if not info["stop_seen"] and not info.get("early_exit"):
+                info["timed_out"] = True
             return clean(serial), trace[trace.index(marker) :].decode(
                 "ascii", "replace"
             )
@@ -588,6 +635,8 @@ def launch(
     adt_extra=None,
     through_faults=False,
     observe=None,
+    tolerant=False,
+    status=None,
 ):
     base = work / "running"
     config = boards()
@@ -635,10 +684,22 @@ def launch(
         cmd = attach_observer(cmd, observe)
         observed = None
         if observe is None:
-            boot, trace = capture(cmd, watch, seconds, through_faults=through_faults)
+            boot, trace = capture(
+                cmd,
+                watch,
+                seconds,
+                through_faults=through_faults,
+                tolerant=tolerant,
+                status=status,
+            )
         else:
             boot, trace, observed = observe.capture(
-                cmd, watch, seconds, through_faults=through_faults
+                cmd,
+                watch,
+                seconds,
+                through_faults=through_faults,
+                tolerant=tolerant,
+                status=status,
             )
         require(
             "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
