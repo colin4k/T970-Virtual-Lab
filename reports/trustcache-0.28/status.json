@@ -7,8 +7,8 @@
   "milestone_complete": true,
   "design_revision": 6,
   "spec_revision": 2,
-  "implementation_revision": 6,
-  "experiment_commit": "7c13ed396a539f8ee5257c676728cfc3088ce315",
+  "implementation_revision": 7,
+  "experiment_commit": "7917288bfb646a4ac3ee2d98a6dff057d8d269d6",
   "base_sha": "95790b12c75b636c093bbf3dd78de8401f680500",
   "private_inputs_archived_on_machost": true,
   "private_inputs_extracted": true,
@@ -26,7 +26,7 @@
     {
       "step": "step-1",
       "title": "Host preflight, private VM preparation, input transfer and environment gates (S1-S7)",
-      "offline_status": "implemented-and-verified-r6",
+      "offline_status": "implemented-and-verified-r7",
       "private_status": "done",
       "exit_code": 0,
       "evidence": [
@@ -41,7 +41,7 @@
     {
       "step": "step-2",
       "title": "Complete observer, build frozen B0, reproduce and observe the v0.27 fault",
-      "offline_status": "implemented-and-verified-r6",
+      "offline_status": "implemented-and-verified-r7",
       "private_status": "done",
       "exit_code": 0,
       "evidence": [
@@ -53,7 +53,7 @@
     {
       "step": "step-3",
       "title": "ABI audit and origin verdict",
-      "offline_status": "implemented-and-verified-r6",
+      "offline_status": "implemented-and-verified-r7",
       "private_status": "done",
       "exit_code": 0,
       "evidence": [
@@ -64,7 +64,7 @@
     {
       "step": "step-4",
       "title": "Controlled layout parity, candidate boots and compare",
-      "offline_status": "implemented-and-verified-r6",
+      "offline_status": "implemented-and-verified-r7",
       "private_status": "done",
       "exit_code": 0,
       "evidence": [
@@ -74,12 +74,12 @@
         "reports/trustcache-0.28/reserve.json",
         "reports/trustcache-0.28/layout.json"
       ],
-      "reason": "parity ready exit 0 with C1-C6 all pass and complete criteria fields (run_refs empty before boot, evidence_refs traceable, unknown distinct from fail); rebuild, shift and reserve all observed with complete sanitized observations; rebuild reproduces baseline fault with identical loaded segments; shift second read lands on lock (A=S+64=L) and reproduces old fault; reserve second read lands in zero reserve region (A=S, value zero, in-bounds) passes old site, static return and target module return 0 then hits a different later exception (ESR 0x9600004f); compare revalidated every observed run against the spec r2 E2-E5 field, type and slice contract (empty objects, nulls, missing keys and partial runs now yield not-isolated) and still reports verdict isolated-layout-effect exit 0 with per-group read landing summaries"
+      "reason": "parity ready exit 0 with C1-C6 all pass and complete criteria fields (run_refs empty before boot, evidence_refs traceable, unknown distinct from fail); rebuild, shift and reserve all observed with complete sanitized observations; rebuild reproduces baseline fault with identical loaded segments; shift second read lands on lock (A=S+64=L) and reproduces old fault; reserve second read lands in zero reserve region (A=S, value zero, in-bounds) passes old site, static return and target module return 0 then hits a different later exception (ESR 0x9600004f); compare revalidated every observed run against the spec r2 E2-E5 field, type and slice contract, and now treats non-dict E2-E4 items and non-dict observation records as control problems with null derived fields instead of aborting, still reporting verdict isolated-layout-effect exit 0 with per-group read landing summaries"
     },
     {
       "step": "step-5",
       "title": "Regression, sanitized reports and milestone documents",
-      "offline_status": "implemented-and-verified-r6",
+      "offline_status": "implemented-and-verified-r7",
       "private_status": "done",
       "exit_code": 0,
       "evidence": [
@@ -87,36 +87,36 @@
         "reports/tests-0.28.txt",
         "README.md"
       ],
-      "reason": "offline and LABVM default suites pass (277 tests OK skipped=39); private trustcache regression passes with real results (91 tests); linked_boot private attempt blocked by missing ios-obj-running tree; fileset/provider/catalogue exact samples absent on LABVM; milestone marked complete by Q3 (origin supported plus valid isolated-layout-effect)"
+      "reason": "offline and LABVM default suites pass (280 tests OK skipped=39); private trustcache regression passes with real results (94 tests); linked_boot private attempt blocked by missing ios-obj-running tree; fileset/provider/catalogue exact samples absent on LABVM; milestone marked complete by Q3 (origin supported plus valid isolated-layout-effect)"
     }
   ],
   "bundle_digests": {
-    "baseline": "9486b3404ca5037367def423aced4dc6f1d151ba67f34763878e2f1354262970",
-    "rebuild": "dc9074eda330b49b74d4ec4e78d1cb8537ae5b91c2854a7f1ac8a002267ef5f3",
-    "shift": "0ff31fbfe7a02ec3fe49713ee73980867376faae59f985e144efdd06e7ba42a0",
-    "reserve": "6298987747b8ed9fb0cb5523a6fc0cb40ed8600d634c40474d1b7afef7634013"
+    "baseline": "7bf1e77f9e4a67634d6dd8fbea728b195fe673d89ab9d5c08b79e64b10e58a0e",
+    "rebuild": "e930a489d6c638c2808a5d4a77de919146125c1d0a2cd7129cb1aad244cc95fc",
+    "shift": "2cfb14bf72dbc2cd693e3a9a04bcea2959888aec2dcd501d7326cf9c30bacd64",
+    "reserve": "8dfcd455f4f3d0a8f51edbaaf835178b64e2b9bebafe58e974105739942411c5"
   },
   "raw_record_digests": {
-    "baseline": "6715801830a5b1dc3fe0c2237757327e2a4b3f166f404872dfbe24186034b6bb",
-    "baseline_observed": "92aac636da419f04c0ad43b29777f44a802d44b8e2c86cd6c7ca7a750ba87175",
-    "origin": "f1a267ca5b1eafdcd308c443022f20e082a3640dab7e9cfe204380fd57618fa1",
-    "parity": "2ce1bc5c0f6d42207c77cc8b6584fda64bd1759b6a222ccdba80391de2322022",
-    "rebuild": "4371fd6590222720973563522e4ca78315216743c9ed53417e8605942b589c73",
-    "shift": "79c09c6c81f6823f62eab24e0b9d134cb15098ed7c8f4a6a72aeb729d3b14d5b",
-    "reserve": "bec402a040ebb1861468c2355552dedbd35bdb84bbc01081065b85bdb7046b9f",
-    "layout": "6fbb57064e672623ee0ba4d5b767cc66f4bf0c2c33bc12390a8102b7f2ee6be1"
+    "baseline": "41b8ed523a81fd8ce5e5478ee884896024bd25ccd07b8e98969eef319cdc7da3",
+    "baseline_observed": "52e94a7ad0797de3cd329215364704f924930393c1561faa0ca6db6d5e8b6d78",
+    "origin": "3d345f77cd8730d2d8c7816641842af6165100d59f1afb4846b122f13e9c3818",
+    "parity": "04a0e5706af0e8eeb20d53c3a20764b3f1081b1f322c3c8a0c30e4e1fcec903d",
+    "rebuild": "27e01fb40724dfbe29a66e39c4618d4b469fcd9e3848e89d74fd60369108e1c6",
+    "shift": "3650ebe12f04f98fd1abedac893e05cb09910d1bd1420f61acf5f1188d440870",
+    "reserve": "4eb450c11f03cd8c8e3351279133ecd1f6f8b8b0c196333e5eef7e8d9e2a5464",
+    "layout": "6727035065ec5fa5669cfb5da4d9ba2fb0aa1b7121ef773a8acf135d784e9f06"
   },
   "test_summary": {
     "default_discovery_machost": {
-      "ran": 277,
-      "passed": 238,
+      "ran": 280,
+      "passed": 241,
       "skipped": 39,
       "failed": 0,
       "errors": 0
     },
     "default_discovery_labvm": {
-      "ran": 277,
-      "passed": 238,
+      "ran": 280,
+      "passed": 241,
       "skipped": 39,
       "failed": 0,
       "errors": 0
@@ -128,15 +128,15 @@
       "file_unchanged": true
     },
     "test_trustcache_machost": {
-      "ran": 91,
-      "passed": 90,
+      "ran": 94,
+      "passed": 93,
       "skipped": 1,
       "skipped_private_reason": "T970_TEST_TRUSTCACHE unset",
       "failed": 0
     },
     "test_trustcache_labvm_private": {
-      "ran": 91,
-      "passed": 91,
+      "ran": 94,
+      "passed": 94,
       "skipped": 0,
       "failed": 0,
       "exit_code": 0
@@ -147,7 +147,7 @@
       "failed": 0
     },
     "private_regression_missing_dir": {
-      "ran": 91,
+      "ran": 94,
       "failed": 1,
       "exit_code": 1,
       "expected_failure": true,
@@ -161,7 +161,7 @@
       "errors": 1,
       "skipped": 0,
       "exit_code": 1,
-      "basis": "LABVM results/r6-tests/linked.log (verbose run at final commit; kernel digest matched archived linked-0.18/scaled)",
+      "basis": "LABVM results/r7-tests/linked.log (verbose run at final commit; kernel digest matched archived linked-0.18/scaled)",
       "reason": "delivered tree lacks ios-obj-running/... timer_call.o for running_compare; 2 offline tests passed and private build test errored"
     },
     "ruff_check": "exit 0",
@@ -239,17 +239,17 @@
   "layout_verdict": "isolated-layout-effect",
   "limitations": [
     "Results apply only to this build and verified input digests; no content-trust validation, OS boot, IOKit matching or real-device claim is made.",
-    "Commit binding: project baseline 95790b12c75b636c093bbf3dd78de8401f680500 is recorded in status base_sha; experiment commit 7c13ed396a539f8ee5257c676728cfc3088ce315 is recorded as base_sha and experiment_sha in the eight core records and as experiment_sha in the two check records; smoke and build-summary records carry neither field and are linked through this summary. T970_EXPERIMENT_SHA accepts a 40-character lowercase hex commit id only and rejects trailing newlines or whitespace.",
+    "Commit binding: project baseline 95790b12c75b636c093bbf3dd78de8401f680500 is recorded in status base_sha; experiment commit 7917288bfb646a4ac3ee2d98a6dff057d8d269d6 is recorded as base_sha and experiment_sha in the eight core records and as experiment_sha in the two check records; smoke and build-summary records carry neither field and are linked through this summary. T970_EXPERIMENT_SHA accepts a 40-character lowercase hex commit id only and rejects trailing newlines or whitespace.",
     "layout.rebuild_identical=false denotes whole-collection byte difference limited to five __LINKEDIT path/string metadata ranges; C2 loaded segments are byte-identical.",
     "Public report JSON files are sanitized projections: raw slices/values are replaced by SHA-256 digests, process launch credentials are omitted and event lists are reduced to invariant digests plus ordered (seq, kind, symbol, relative offset) outlines.",
     "Read-only gdbstub observation is verified on real QEMU/firmware in this build; real devices and other firmware versions remain unverified.",
     "linked_boot private suite cannot complete because the delivered archive omits ios-obj-running (discovered 3, ran 3, passed 2, failed 0, errors 1, skipped 0, exit 1); fileset/provider/catalogue exact samples are absent and their private regression counts are unknown (not-run).",
-    "Test version frozen at experiment commit 7c13ed396a539f8ee5257c676728cfc3088ce315; later commits change only docs, reports and README.",
-    "compare now validates every observed run against the full E2-E5 field, type and slice contract; reserve runs past the old fault keep empty/null E5 flow, fault_base, fault_operand and omit init_slice because no old-fault flow or lock-resident read exists."
+    "Test version frozen at experiment commit 7917288bfb646a4ac3ee2d98a6dff057d8d269d6; later commits change only docs, reports and README.",
+    "compare validates every observed run against the full E2-E5 field, type and slice contract; non-dict E2-E4 items and non-dict observation records are control problems with null derived fields, and reserve runs past the old fault keep empty/null E5 flow, fault_base, fault_operand and omit init_slice because no old-fault flow or lock-resident read exists."
   ],
   "record_binding": {
     "project_base_sha": "95790b12c75b636c093bbf3dd78de8401f680500",
-    "experiment_commit": "7c13ed396a539f8ee5257c676728cfc3088ce315",
+    "experiment_commit": "7917288bfb646a4ac3ee2d98a6dff057d8d269d6",
     "core_records": [
       "baseline.json",
       "baseline-observed.json",
@@ -270,7 +270,7 @@
     ],
     "check_binding": {
       "base_sha": null,
-      "experiment_sha": "7c13ed396a539f8ee5257c676728cfc3088ce315"
+      "experiment_sha": "7917288bfb646a4ac3ee2d98a6dff057d8d269d6"
     },
     "summary_only_records": [
       "smoke-sha384.json",
@@ -323,7 +323,8 @@
       "E4 init_slice is required when the read lands inside the lock object",
       "E5 flow, fault_base and fault_operand are required when the run reproduces the old fault; reserve runs past the old site keep the keys with empty/null values"
     ],
-    "rejected": "empty objects, nulls, missing keys, wrong types (including booleans), truncated/uppercase slices, malformed ESR, partial flow steps",
+    "rejected": "empty objects, nulls, missing keys, wrong types (including booleans), non-dict E2-E4 items (non-empty lists or strings), non-dict observation records, truncated/uppercase slices, malformed ESR, partial flow steps",
+    "non_dict_items": "compare treats non-dict E2-E4 items through observation_item() as absent, sets the derived landing fields to null, keeps control_problems, and still writes structured not-isolated JSON with exit code 5",
     "outcome": "any violation is a control problem and yields only not-isolated (exit 5)",
     "experiment_sha_validator": "HEX40.fullmatch rejects trailing newline and surrounding/embedded whitespace"
   }

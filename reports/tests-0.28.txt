@@ -1,13 +1,13 @@
-v0.28 implementation r6 test record (offline + private lab runs)
+v0.28 implementation r7 test record (offline + private lab runs)
 ===============================================================
 
 Hosts:
-- MACHOST: local Mac (macOS arm64, Darwin 27.2.0), Python 3.13.12, Ruff 0.17.8 in a
-  temporary virtual environment used only for offline checks.
+- MACHOST: local Mac (macOS arm64, Darwin 27.2.0), Python 3.13.12, Ruff 0.17.5
+  invoked from the offline uv tool cache (uvx --offline ruff) for offline checks.
 - LABVM: Debian 13 x86_64 guest on LABHOST (KVM), Python 3.13.5, LLVM/clang/LLD 19.1.7,
   QEMU 10.0.13. No external network; inputs mounted read-only from a verified ISO.
 Project baseline: 95790b12c75b636c093bbf3dd78de8401f680500 (Plan r6 base_sha).
-Experiment commit and frozen test version: 7c13ed396a539f8ee5257c676728cfc3088ce315.
+Experiment commit and frozen test version: 7917288bfb646a4ac3ee2d98a6dff057d8d269d6.
 The test version was fixed at that commit first (trustcache_layout.py and
 tests/test_trustcache.py only); the experiment was rerun in the existing isolated LABVM at
 that commit, and the commits after it change only docs, reports and README. All eight core
@@ -20,7 +20,7 @@ records are linked through status.json. No GitHub Actions were used.
 MACHOST default discovery (pre-existing 186 tests plus trust cache suite)
 Command: python3.13 -B -m unittest discover -s tests -v
 Exit code: 0
-Result: Ran 277 tests; passed 238; skipped 39; failed 0; errors 0
+Result: Ran 280 tests; passed 241; skipped 39; failed 0; errors 0
 Skip accounting: 38 pre-existing environment-gated tests plus 1 private trust cache
 test (T970_TEST_TRUSTCACHE unset; skipped is counted, not passed).
 test_image4.py unchanged from baseline.
@@ -33,7 +33,7 @@ Result: Ran 8 tests; passed 8; skipped 0; failed 0.
 Trust cache offline suite
 Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
 Exit code: 0
-Result: Ran 91 tests; passed 90; skipped 1 (private T970_TEST_TRUSTCACHE); failed 0.
+Result: Ran 94 tests; passed 93; skipped 1 (private T970_TEST_TRUSTCACHE); failed 0.
 
 Markdown relative links
 Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -k MarkdownLinks -v
@@ -43,51 +43,59 @@ Result: Ran 2 tests; passed 2; failed 0.
 Private regression with missing directory (expected failure)
 Command: T970_TEST_TRUSTCACHE="$PWD/results/tc28/absent" python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
 Exit code: 1
-Result: Ran 91 tests; failed 1 (PrivateTrustcache.test_private_artifacts: private results
+Result: Ran 94 tests; failed 1 (PrivateTrustcache.test_private_artifacts: private results
 directory missing); skipped 0. Confirms a set-but-missing private input fails instead of
 skipping, without exposing host paths.
 
 Private regression with empty variable (expected failure)
 Command: T970_TEST_TRUSTCACHE='' python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
 Exit code: 1
-Result: Ran 91 tests; passed 90; failed 1 (PrivateTrustcache.test_private_artifacts:
+Result: Ran 94 tests; passed 93; failed 1 (PrivateTrustcache.test_private_artifacts:
 T970_TEST_TRUSTCACHE is set but empty); skipped 0.
 
-Offline coverage added or corrected across r5 -> r6:
-- trustcache_layout.py compare (observation_problems -> observation_field_problems) now
-  validates every E2-E5 subfield, type and slice completeness for each observed run before
-  any layout verdict: E2 storage_symbol/S/mutableRT/sizeof/abi_ref; E3 pc_rel, 32-bit
-  opcode, base/index/displacement/A/w/value/seq; E4 lock_symbol/L/lock_size/init_seq/
-  read_seq plus complete read_slice (2*w lowercase hex) and init_slice whenever the read
-  lands inside the lock object; E5 fault_pc_rel/FAR/valid ESR/step-complete flow[]/fault_base/
-  fault_operand. Empty objects, nulls, missing keys, wrong types (including booleans) and
-  truncated or uppercase slices are control problems and yield only not-isolated (exit 5).
-  Runs that reproduce the old fault must carry a non-empty flow, fault_base and
-  fault_operand; reserve runs past the old site keep those keys empty/null (no old-fault
-  flow and no lock-resident read) and every other E2-E5 subfield stays mandatory.
-- trustcache_layout.experiment_sha now uses HEX40.fullmatch, so a 40-hex commit id followed
-  by a newline or surrounded/embedded whitespace is rejected (returns null).
-- tests/test_trustcache.py extended from 85 to 91 tests: per-group per-item E2-E5 clearing
-  (empty object, null, missing key, both runs), single incomplete run per group and item,
-  subfield deletion matrix, type/slice/flow/operand negative matrix, complete-observation
-  positive contract, non-old-fault reserve reduced contract, and trailing newline /
-  whitespace commit-id rejection.
+r7 targeted negative cases (code review blocker AC-R2-28)
+Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -k non_dict -v
+Exit code: 0
+Result: Ran 3 tests; passed 3; failed 0. The tests cover three candidates x E2-E4 x
+non-empty list/string (18 cases) asserting not-isolated, exit 5, retained control_problems
+and null/safe derived fields; the same 18 cases through the compare CLI asserting a
+parseable not-isolated JSON file and exit 5; and three candidates x non-dict observation x
+list/string (6 cases). The same new tests failed with AttributeError at the pre-fix
+trustcache_layout.py:4115 line before the fix and pass after it.
+
+Offline coverage added or corrected across r6 -> r7:
+- trustcache_layout.py gained _observation_item(obs, key) and now checks each observation
+  item is a dict before deriving summary fields in the shift second-read lock check, the
+  landing_summary() helper and the read_relative_offset/read_width aggregation. A
+  non-dict E2/E3/E4 item (non-empty list or string) or a non-dict observation is treated
+  as absent while observation_field_problems already records the control problem; derived
+  landing fields become null or safe defaults and control_problems are retained. compare
+  no longer raises AttributeError, writes its structured not-isolated JSON result and
+  exits with code 5.
+- tests/test_trustcache.py extended from 91 to 94 tests: 18 non-dict E2-E4 cases across the
+  three candidates, 18 identical cases through the compare CLI JSON output, and 6 non-dict
+  observation cases; positive healthy fixture remains isolated-layout-effect (exit 0) and
+  the existing empty-object, null, missing-key and subfield negative matrices still reject.
+- Fix validation: before the fix the new tests failed with AttributeError at
+  trustcache_layout.py:4115 and all 18 mutated fixtures crashed; after the fix all 18 plus
+  the 6 non-dict observation cases return not-isolated exit 5.
 
 ----------------------------------------------------------------------
-LABVM private execution results (experiment commit 7c13ed39...)
+LABVM private execution results (experiment commit 7917288b...)
 All private JSON records stayed in the ignored results/tc28 directory on LABVM; the
 repository reports are sanitized projections (raw slices/values replaced by SHA-256
 digests, process launch credentials omitted, event outlines reduced to seq/kind/symbol/
-relative offset plus invariant digests). The previous r5 raw records were kept on LABVM in
-results/tc28-r5 and the r4 raw records remain in results/tc28-r4. The machine stayed
-offline (restrict=on), inputs were mounted read-only, and no sudo was used.
+relative offset plus invariant digests). The previous r6 raw records were kept on LABVM in
+results/tc28-r6 and the r5/r4 raw records remain in results/tc28-r5 and results/tc28-r4.
+The machine stayed offline (restrict=on), inputs were mounted read-only, and no sudo was
+used.
 
-Stage and experiment commands (all exit 0 at the experiment commit, 18:06:01-18:38:49 UTC):
+Stage and experiment commands (all exit 0 at the experiment commit, 18:57:54-19:30:31 UTC):
 - trustcache_layout.py check --profile build  -> ready, exit 0
 - trustcache_layout.py check --profile boot   -> ready, exit 0
 - image4_boot.py --stage sha384               -> exit 0, stop missing-amfi
 - image4_boot.py --early-amfi --stage model   -> exit 0, stop static-cache-search-fault
-- trustcache_boot.py build --group baseline   -> exit 0, manifest 9486b340...
+- trustcache_boot.py build --group baseline   -> exit 0, manifest 7bf1e77f...
 - trustcache_boot.py boot B0 --repeat 2       -> exit 0, 2 x same-fault
 - trustcache_boot.py boot B0 --observe --repeat 2 -> exit 0, 2 x same-fault, E1-E6 pass
 - trustcache_layout.py audit                  -> exit 0, origin_verdict supported
@@ -102,12 +110,12 @@ Stage and experiment commands (all exit 0 at the experiment commit, 18:06:01-18:
 LABVM default suite (final commit, same frozen tests)
 Command: python3 -B -m unittest discover -s tests -v
 Exit code: 0
-Result: Ran 277 tests; passed 238; skipped 39; failed 0; errors 0
+Result: Ran 280 tests; passed 241; skipped 39; failed 0; errors 0
 
 LABVM private trust cache regression with real artifacts (final commit, same frozen tests)
 Command: T970_TEST_TRUSTCACHE="$PWD/results/tc28" python3 -B -m unittest discover -s tests -p test_trustcache.py -v
 Exit code: 0
-Result: Ran 91 tests; passed 91; skipped 0; failed 0; errors 0
+Result: Ran 94 tests; passed 94; skipped 0; failed 0; errors 0
 Validated B0 manifest digest, baseline/observed records and digests, normal_ref binding,
 trace bindings, parity ready and complete criteria fields, layout origin verdict
 consistency, layout verdict value and per-group observation summaries.
@@ -116,10 +124,10 @@ LABVM historical private regression suites (per-suite statistics: discovered, ra
 passed, failed, errors, skipped, exit code, basis):
 | Suite | Discovered | Ran | Passed | Failed | Errors | Skipped | Exit code | Basis |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| test_linked_boot.py (T970_TEST_LINKED=$WORK) | 3 | 3 | 2 | 0 | 1 | 0 | 1 | LABVM results/r6-tests/linked.log: test_control and test_iokit ok; test_build errors in running_compare because the delivered archive lacks ios-obj-running/.../timer_call.o (FileNotFoundError); kernel digest matches archived linked-0.18/scaled |
-| test_fileset.py (T970_TEST_FILESET/T970_TEST_EXTENSIONS) | unknown | unknown | unknown | unknown | unknown | unknown | not-run | exact private sample (ordered/member.macho, lab.macho) absent on LABVM; not executed per AC-R2-35; offline subset (no private env): ran 6, passed 5, skipped 1, exit 0 (LABVM results/r6-tests/fileset-offline.log) |
-| test_provider.py (T970_TEST_PROVIDER) | unknown | unknown | unknown | unknown | unknown | unknown | not-run | exact private sample (expected image sha 75e0f359... not present) absent on LABVM; not executed per AC-R2-35; offline subset (no private env): ran 10, passed 9, skipped 1, exit 0 (LABVM results/r6-tests/provider-offline.log) |
-| test_catalogue.py (T970_TEST_CATALOGUE/T970_TEST_EXTENSIONS) | unknown | unknown | unknown | unknown | unknown | unknown | not-run | exact private sample (linked/source.o and attempt objects) absent on LABVM; not executed per AC-R2-35; offline subset (no private env): ran 6, passed 5, skipped 1, exit 0 (LABVM results/r6-tests/catalogue-offline.log) |
+| test_linked_boot.py (T970_TEST_LINKED=$WORK) | 3 | 3 | 2 | 0 | 1 | 0 | 1 | LABVM results/r7-tests/linked.log: test_control and test_iokit ok; test_build errors in running_compare because the delivered archive lacks ios-obj-running/.../timer_call.o (FileNotFoundError); kernel digest matches archived linked-0.18/scaled |
+| test_fileset.py (T970_TEST_FILESET/T970_TEST_EXTENSIONS) | unknown | unknown | unknown | unknown | unknown | unknown | not-run | exact private sample (ordered/member.macho, lab.macho) absent on LABVM; not executed per AC-R2-35; offline subset (no private env): ran 6, passed 5, skipped 1, exit 0 (LABVM results/r7-tests/fileset-offline.log) |
+| test_provider.py (T970_TEST_PROVIDER) | unknown | unknown | unknown | unknown | unknown | unknown | not-run | exact private sample (expected image sha 75e0f359... not present) absent on LABVM; not executed per AC-R2-35; offline subset (no private env): ran 10, passed 9, skipped 1, exit 0 (LABVM results/r7-tests/provider-offline.log) |
+| test_catalogue.py (T970_TEST_CATALOGUE/T970_TEST_EXTENSIONS) | unknown | unknown | unknown | unknown | unknown | unknown | not-run | exact private sample (linked/source.o and attempt objects) absent on LABVM; not executed per AC-R2-35; offline subset (no private env): ran 6, passed 5, skipped 1, exit 0 (LABVM results/r7-tests/catalogue-offline.log) |
 
 The four historical suites' private cases are also skipped in the default discovery run and
 are counted in the 39 default skips. Linked_boot is not counted as passed.
@@ -131,22 +139,28 @@ Historical nine v0.27 observations:
 
 ----------------------------------------------------------------------
 Static checks (MACHOST)
-Command: /tmp/.../bin/ruff check --no-cache .
+Command: uvx --offline ruff check --no-cache .
 Exit code: 0
 Result: All checks passed!
-Command: /tmp/.../bin/ruff format --check --no-cache .
+Command: uvx --offline ruff format --check --no-cache .
 Exit code: 0
 Result: 135 files already formatted
 Command: git diff --check
 Exit code: 0
 Result: no whitespace errors
-Command: bash redact_selftest.sh
+Command: zsh redact_selftest.sh (macOS bash 3.2 misparses the helper's fullwidth punctuation)
 Exit code: 0
 Result: OK 30
+Command: scan_commit.sh HEAD (C locale, grep-based F1 gate)
+Exit code: 0
+Result: CLEAN diff; CLEAN commits
+Command: redact_scan.sh on 16 published files (14 report JSON, tests record, document)
+Exit code: 0
+Result: 16 files CLEAN
 
 ----------------------------------------------------------------------
 Tracked files changed since baseline 95790b12c75b636c093bbf3dd78de8401f680500
-Code/tests/tools (committed before the experiment commit 7c13ed39...):
+Code/tests/tools (committed before the experiment commit 7917288b...):
   image4_boot.py, image4_collection.py, linked_boot.py, tests/test_trustcache.py,
   trustcache_boot.py, trustcache_layout.py, tools/xnu/trustcache-reserve.patch,
   tools/xnu/trustcache-shift.patch, tools/xnu/trustcache_abi.c
@@ -156,7 +170,7 @@ Documents/reports (commits after the experiment commit):
   origin,parity,layout,check-build,check-boot,smoke-sha384,smoke-model,
   build-summary}.json
 README.md keeps the r4 completion wording (milestone complete, isolated-layout-effect).
-The diff from the experiment commit 7c13ed39... to the final commit touches only docs,
+The diff from the experiment commit 7917288b... to the final commit touches only docs,
 reports and README; tests do not change after the frozen test version.
 All inside allowed paths. results/tc28 remains ignored and untracked; no firmware,
 combined kernel, cache, SDK, raw register/memory dump or host path is committed.

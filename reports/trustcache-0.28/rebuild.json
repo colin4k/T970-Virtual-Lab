@@ -3,8 +3,8 @@
   "kind": "trustcache_runs",
   "mode": "observed",
   "group": "rebuild",
-  "base_sha": "7c13ed396a539f8ee5257c676728cfc3088ce315",
-  "experiment_sha": "7c13ed396a539f8ee5257c676728cfc3088ce315",
+  "base_sha": "7917288bfb646a4ac3ee2d98a6dff057d8d269d6",
+  "experiment_sha": "7917288bfb646a4ac3ee2d98a6dff057d8d269d6",
   "stage": "boot",
   "status": "ok",
   "exit_code": 0,
@@ -15,9 +15,9 @@
     "python": "3.13.5"
   },
   "inputs": {
-    "bundle_manifest_sha256": "dc9074eda330b49b74d4ec4e78d1cb8537ae5b91c2854a7f1ac8a002267ef5f3"
+    "bundle_manifest_sha256": "e930a489d6c638c2808a5d4a77de919146125c1d0a2cd7129cb1aad244cc95fc"
   },
-  "bundle_sha256": "dc9074eda330b49b74d4ec4e78d1cb8537ae5b91c2854a7f1ac8a002267ef5f3",
+  "bundle_sha256": "e930a489d6c638c2808a5d4a77de919146125c1d0a2cd7129cb1aad244cc95fc",
   "time_limits": {
     "mode": "observed",
     "per_run_seconds": 900,
@@ -54,13 +54,13 @@
       "fresh_nvram": true,
       "conflicts": false,
       "timed_out": false,
-      "trace_ref": "trace-rebuild-observed-1-c232dd5a7f62",
+      "trace_ref": "trace-rebuild-observed-1-63690532a288",
       "timing": {
         "mode": "observed",
         "total_limit_seconds": 900,
         "after_entry_limit_seconds": 900,
         "started": true,
-        "elapsed_seconds": 154.647,
+        "elapsed_seconds": 156.76,
         "timed_out": false,
         "trace_limit": false,
         "early_exit": false,
@@ -132,10 +132,10 @@
       "trace_manifest": {
         "run_id": "rebuild-observed-1",
         "group": "rebuild",
-        "bundle_sha256": "dc9074eda330b49b74d4ec4e78d1cb8537ae5b91c2854a7f1ac8a002267ef5f3",
-        "collection_sha256": "747288977e7424480800d2e7723ef2511852589952402de840d9fd9fd30cc0e9",
-        "member_sha256": "a16b970394424d31ee1ee9a58b0672cab51202ec8b02356ce548708decb3dc34",
-        "amfi_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
+        "bundle_sha256": "e930a489d6c638c2808a5d4a77de919146125c1d0a2cd7129cb1aad244cc95fc",
+        "collection_sha256": "3a35ef98f4b15eea9e77a1a49c668405aa1f379a1b8bd1b12e15e0d9cdc37e97",
+        "member_sha256": "cd384acfded25e0352aaaeaedbb58ba9e24fcfb706780cef16d076fb20e62055",
+        "amfi_sha256": "ed2cc5b215807622dc1314a60177335aeded8584e76be2c6f585de7ddd9ef7bf",
         "input_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
         "qemu": {
           "version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
@@ -146,8 +146,8 @@
         "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
         "cache_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
         "adt_canonical_sha256": "7b6f881b0bff03c300dbd1c6258481e027ca48f832c517112f6068d4a89f99a4",
-        "trace_sha256": "c232dd5a7f62bb07a0622a368b210f18a3ac5dcd2482407eff67e3741b2deb45",
-        "trace_ref": "trace-rebuild-observed-1-c232dd5a7f62",
+        "trace_sha256": "63690532a2882abb78f295e3c8881f75b3e918410a18aed9f881f7eea9933006",
+        "trace_ref": "trace-rebuild-observed-1-63690532a288",
         "observation_switch": "observe",
         "window_complete": true
       },
@@ -3488,7 +3488,7 @@
         },
         "window_complete": true,
         "time_limit_seconds": 900,
-        "elapsed_seconds": 154.647,
+        "elapsed_seconds": 156.76,
         "E2": {
           "storage_symbol": "_trust_cache_mut_rt_storage",
           "S": 56833416,
@@ -3615,13 +3615,13 @@
       "fresh_nvram": true,
       "conflicts": false,
       "timed_out": false,
-      "trace_ref": "trace-rebuild-observed-2-c82040af45e0",
+      "trace_ref": "trace-rebuild-observed-2-2fb11af2ca44",
       "timing": {
         "mode": "observed",
         "total_limit_seconds": 900,
         "after_entry_limit_seconds": 900,
         "started": true,
-        "elapsed_seconds": 147.76,
+        "elapsed_seconds": 151.458,
         "timed_out": false,
         "trace_limit": false,
         "early_exit": false,
@@ -3693,10 +3693,10 @@
       "trace_manifest": {
         "run_id": "rebuild-observed-2",
         "group": "rebuild",
-        "bundle_sha256": "dc9074eda330b49b74d4ec4e78d1cb8537ae5b91c2854a7f1ac8a002267ef5f3",
-        "collection_sha256": "747288977e7424480800d2e7723ef2511852589952402de840d9fd9fd30cc0e9",
-        "member_sha256": "a16b970394424d31ee1ee9a58b0672cab51202ec8b02356ce548708decb3dc34",
-        "amfi_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
+        "bundle_sha256": "e930a489d6c638c2808a5d4a77de919146125c1d0a2cd7129cb1aad244cc95fc",
+        "collection_sha256": "3a35ef98f4b15eea9e77a1a49c668405aa1f379a1b8bd1b12e15e0d9cdc37e97",
+        "member_sha256": "cd384acfded25e0352aaaeaedbb58ba9e24fcfb706780cef16d076fb20e62055",
+        "amfi_sha256": "ed2cc5b215807622dc1314a60177335aeded8584e76be2c6f585de7ddd9ef7bf",
         "input_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
         "qemu": {
           "version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
@@ -3707,8 +3707,8 @@
         "args": "t970lab=970 -noprogress ml-timeout-global-scale=100",
         "cache_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
         "adt_canonical_sha256": "7b6f881b0bff03c300dbd1c6258481e027ca48f832c517112f6068d4a89f99a4",
-        "trace_sha256": "c82040af45e0f7566964e2d0232f11c4a735f9e6c2fa5249cf30c1cfe20cf670",
-        "trace_ref": "trace-rebuild-observed-2-c82040af45e0",
+        "trace_sha256": "2fb11af2ca44ec2e07cbf678c4daa93bdd3be2a8f4e0f584f79a5540079ac57d",
+        "trace_ref": "trace-rebuild-observed-2-2fb11af2ca44",
         "observation_switch": "observe",
         "window_complete": true
       },
@@ -7049,7 +7049,7 @@
         },
         "window_complete": true,
         "time_limit_seconds": 900,
-        "elapsed_seconds": 147.76,
+        "elapsed_seconds": 151.458,
         "E2": {
           "storage_symbol": "_trust_cache_mut_rt_storage",
           "S": 56833416,

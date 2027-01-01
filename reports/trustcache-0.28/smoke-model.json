@@ -1,8 +1,8 @@
 {
   "build": {
     "early_amfi": true,
-    "member_sha256": "6327abd8f135cefee0b1826159e2cbc147de9c2712b01193d61f98df41591b24",
-    "collection_sha256": "cf8dc9870693631d402a02ca9d9ff2f9db77c85db502404f292b2f459f236a00",
+    "member_sha256": "583536a064ac349a5fb5443ac94b1d6bc9223f1b3e7a02d6c4865fcc89dd337d",
+    "collection_sha256": "6a3510aef15c1f958325869a7805da509aa4f8f9d6ca2b89a2b2df92bed6146f",
     "input_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
     "amfi_interface_rel": 10919728,
     "bundles": [

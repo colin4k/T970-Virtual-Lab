@@ -1,7 +1,7 @@
 {
   "schema_version": "3.0",
   "base_sha": null,
-  "experiment_sha": "7c13ed396a539f8ee5257c676728cfc3088ce315",
+  "experiment_sha": "7917288bfb646a4ac3ee2d98a6dff057d8d269d6",
   "stage": "check",
   "status": "ready",
   "exit_code": 0,
@@ -65,7 +65,7 @@
       "name": "disk-space",
       "required": true,
       "expected": "free >= required increment with measured basis",
-      "actual": "free=115396632576 required=3753443671",
+      "actual": "free=114753449984 required=3753443671",
       "status": "present",
       "reason": null
     },
@@ -151,7 +151,7 @@
     }
   ],
   "disk": {
-    "volume_free_bytes": 115396632576,
+    "volume_free_bytes": 114753449984,
     "tree_bytes": 1067252709,
     "added_full_copies": 3,
     "bundle_estimates": {
