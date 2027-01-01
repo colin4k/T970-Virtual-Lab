@@ -4008,13 +4008,15 @@ class TrustcacheArtifacts(unittest.TestCase):
         self.assertLess(v28, v27)
         top = readme[v28:v27]
         self.assertIn("docs/trustcache-0.28.md", top)
-        self.assertIn("未完成", top)
-        self.assertNotIn("里程碑完成", top)
+        self.assertIn("里程碑已完成", top)
+        self.assertIn("isolated-layout-effect", top)
         reports = HERE / "reports/trustcache-0.28"
         self.assertTrue(reports.is_dir())
         status = json.loads((reports / "status.json").read_text())
-        self.assertEqual(status["milestone_status"], "not-complete")
-        self.assertIs(status["milestone_complete"], False)
+        self.assertEqual(status["milestone_status"], "complete")
+        self.assertIs(status["milestone_complete"], True)
+        self.assertEqual(status["origin_verdict"], "supported")
+        self.assertEqual(status["layout_verdict"], "isolated-layout-effect")
         self.assertTrue(status["missing_inputs"])
         for path in reports.glob("*.json"):
             text = path.read_text()
@@ -4036,8 +4038,20 @@ class TrustcacheArtifacts(unittest.TestCase):
             "exit",
         ):
             self.assertIn(token, tests_log)
-        self.assertTrue((reports / "check-boot.json").is_file())
-        self.assertTrue((reports / "check-build.json").is_file())
+        for name in (
+            "check-boot.json",
+            "check-build.json",
+            "origin.json",
+            "parity.json",
+            "layout.json",
+            "baseline.json",
+            "baseline-observed.json",
+            "rebuild.json",
+            "shift.json",
+            "reserve.json",
+            "build-summary.json",
+        ):
+            self.assertTrue((reports / name).is_file(), name)
 
 
 class MarkdownLinks(unittest.TestCase):

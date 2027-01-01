@@ -1,201 +1,145 @@
-v0.28 offline correction r3 test record
-=======================================
+v0.28 implementation r4 test record (offline + private lab runs)
+===============================================================
 
-Host: MACHOST (local Mac, macOS arm64, Darwin 27.2.0), Python 3.13.12, Ruff 0.17.8
-Scope: offline code, tests, documents and sanitized reports only. No remote host was
-connected, no software was installed, no VM was created, and no private archive was
-extracted or executed. No GitHub Actions were added or used.
-
-Environment and tools:
-- Ruff 0.17.8 was installed only in a temporary virtual environment for offline checks:
-  python3.13 -m venv <temp-venv>; <temp-venv>/bin/pip install ruff==0.17.8
-  <temp-venv>/bin/ruff --version -> ruff 0.17.8
-- Ruff is not added to the repository or to PATH persistently.
-- test_image4.py was not modified; git diff for that file is empty.
+Hosts:
+- MACHOST: local Mac (macOS arm64, Darwin 27.2.0), Python 3.13.12, Ruff 0.17.8 in a
+  temporary virtual environment used only for offline checks.
+- LABVM: Debian 13 x86_64 guest on LABHOST (KVM), Python 3.13.5, LLVM/clang/LLD 19.1.7,
+  QEMU 10.0.13. No external network; inputs mounted read-only from a verified ISO.
+Experiment commit: 5c069dcf77159d7b775656fed915ebc4a7c355dc (recorded as base_sha in
+run records; experiment_sha override stayed null). No GitHub Actions were used.
 
 ----------------------------------------------------------------------
-Default discovery (pre-existing 186 tests plus new trust cache suite)
+MACHOST default discovery (pre-existing 186 tests plus trust cache suite)
 Command: python3.13 -B -m unittest discover -s tests -v
-Host: MACHOST (macOS arm64), Python 3.13.12
 Exit code: 0
-Result: Ran 251 tests; passed 212; skipped 39; failed 0; errors 0
-Skip accounting: 38 pre-existing environment-gated tests (unchanged from baseline)
-plus 1 private trust cache test (T970_TEST_TRUSTCACHE unset; skip is counted, not passed).
-No pre-existing test was deleted or skipped; baseline discovery remains 186 tests.
-New suite: tests/test_trustcache.py (65 tests, 64 passed, 1 skipped).
-Overlap: the new suite is included in the default discovery total; per-suite counts
-below are not summed into the default total.
+Result: Ran 264 tests; passed 225; skipped 39; failed 0; errors 0
+Skip accounting: 38 pre-existing environment-gated tests plus 1 private trust cache
+test (T970_TEST_TRUSTCACHE unset; skipped is counted, not passed).
+test_image4.py unchanged from baseline.
 
-----------------------------------------------------------------------
 Image4 regression (file unchanged)
 Command: python3.13 -B -m unittest discover -s tests -p test_image4.py -v
-Host: MACHOST (macOS arm64), Python 3.13.12
 Exit code: 0
-Result: Ran 8 tests; passed 8; skipped 0; failed 0
-Evidence: test_image4.py unchanged from baseline; default-off hooks preserved.
+Result: Ran 8 tests; passed 8; skipped 0; failed 0.
 
-----------------------------------------------------------------------
 Trust cache offline suite
 Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
-Host: MACHOST (macOS arm64), Python 3.13.12
 Exit code: 0
-Result: Ran 65 tests; passed 64; skipped 1 (private T970_TEST_TRUSTCACHE); failed 0
-Coverage added or corrected in this round:
-- check build/boot platform matrix (Darwin arm64, Linux aarch64, Linux x86_64), synthetic
-  ready tree on Linux x86_64 (both profiles ready/0), macOS both profiles 3 with explicit
-  Linux ELF toolchain unavailable refusal and old translation hint removed, disk formula,
-  cache source, no host paths in records, check writes no boot record.
-- audit E1-E6 unknown versus fail statuses, missing/incomplete observation and timeout
-  records yield inconclusive (4), digest tampering and normal_ref binding exit 3,
-  cache/prelink input binding exit 3, and assembled E2-E5 evidence from real-shape
-  read-only samples reaches supported.
-- parity C1 OSKext single compile/reuse and filelist replacement of only kern_trustcache,
-  C2 rebuild segment identity and first_diff, C3 patch attribute preservation against B0,
-  C4 drift/segments/collection differences, C5 reserve max access end and zero regions,
-  C6 environment and observation switch; positive shift pre-zero and reserve end-64.
-- compare isolated-layout-effect, no-layout-effect, not-isolated controls, conflicts,
-  digest mismatch exit 3, origin refuted skip-by-origin (exit 0, three candidates marked
-  skipped-by-origin, parity/layout not required), origin inconclusive skip-by-origin
-  (exit 4), invalid origin exit 3, supported missing parity exit 3.
-- boot gates: build and boot profiles both checked before compiling, missing prelink or
-  cache exit 3 with no launch, gate failure never launches, candidate origin verdicts and
-  64/65-byte boundaries, timing wiring 180 s normal / 75 s after entry and 900 s observe,
-  observer wiring to launch, timeout and interrupted-observation runs.
-- real-shape event extraction to first stop (module entry/return, registration and return,
-  entries, outer return, exception with decoded LDUR imm9 operand and ESR 0x96000005,
-  panic), caller/arg pairing, seven stop classes, outer-return module-loaded wording.
-- read-only gdbstub protocol: refusal of write packets, checksum/frame/closed errors,
-  memory read, attach args (-gdb/-S), simulated connection interruption tolerant and strict.
-- private regression: T970_TEST_TRUSTCACHE unset skip, empty value failure, missing
-  directory/sample failure, refuted branch exempt from parity.json/layout.json, supported
-  branch requiring both and cross-checking digests/origin verdict; fixed module shadowing.
-- Markdown relative links (tracked and new Markdown files) positive and broken-link cases.
+Result: Ran 78 tests; passed 77; skipped 1 (private T970_TEST_TRUSTCACHE); failed 0.
 
-----------------------------------------------------------------------
-Private trust cache regression (expected failure without inputs)
-Command: T970_TEST_TRUSTCACHE="$PWD/results/tc28/absent" python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
-Host: MACHOST (macOS arm64), Python 3.13.12
-Exit code: 1
-Result: Ran 65 tests; failed 1 (PrivateTrustcache.test_private_artifacts: missing
-private artifacts); skipped 0.
-Confirms a set but missing T970_TEST_TRUSTCACHE input fails instead of skipping; the
-failure message names only relative artifact names.
-
-----------------------------------------------------------------------
 Markdown relative links
 Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -k MarkdownLinks -v
-Host: MACHOST (macOS arm64), Python 3.13.12
 Exit code: 0
-Result: Ran 2 tests; passed 2; failed 0
-Checks tracked and new Markdown files (inline links and images, query/fragment stripped,
-URL decoded, outside-repository targets rejected, external URLs and pure anchors skipped)
-plus a constructed broken-link negative case.
+Result: Ran 2 tests; passed 2; failed 0.
+
+Private regression with missing directory (expected failure)
+Command: T970_TEST_TRUSTCACHE="$PWD/results/tc28/absent" python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
+Exit code: 1
+Result: Ran 78 tests; failed 1 (PrivateTrustcache.test_private_artifacts: private results
+directory missing); skipped 0. Confirms a set-but-missing private input fails instead of
+skipping, without exposing host paths.
+
+Offline coverage added or corrected across r3 -> r4:
+- trustcache_boot.py: QEMU -accel/-help full output parsing; XNU version from restored
+  compile profile; read_json tolerant of one trailing comma; LLVM 19 objdump table text
+  size parsing; object size from Mach-O DWARF (llvm-nm -S reports zero); gdbstub
+  observer step-over for hit breakpoints/watchpoints using single-step with reply read,
+  LDAPR decode and derived-base acceptance, serial clean; QEMU 10 fault line with SPSR;
+  panic-frame truncation for cross-mode common events; observed stop_reason fallback;
+  normal_ref binding; observer_only events kind observation; E4 lock size fallback;
+  candidate archived-path debug remap and path-length alignment; traceable collection
+  difference classifier (mutableRT pointer, shifted-symbol pointer/reference, linker
+  metadata); baseline filelist entry normalization.
+- trustcache_layout.py: C4 compares segment boundaries (name/relative start/size) and
+  requires shift and reserve boundaries equal while collection differences are checked
+  entry by entry with mutableRT/derived-identity/pointer reasons.
+- tests/test_trustcache.py extended accordingly (78 tests total; default discovery 264);
+  its docs/reports consistency test was updated from the r3 offline expectations to the
+  r4 completion state (README milestone complete wording, status origin/layout verdicts
+  and presence of the sanitized report files). This test-only change does not touch
+  experiment tools or private regression validation.
 
 ----------------------------------------------------------------------
-Offline CLI gates (real runs, missing inputs, no host paths)
-Command: python3.13 -B trustcache_layout.py check --profile boot --work out/xnu --prelink out/extension-review/prelink --cache out/pairing-0.21/verify/vma2/kernelcache.decompressed --json reports/trustcache-0.28/check-boot.json
-Host: MACHOST (macOS arm64), Python 3.13.12
-Exit code: 3
-Result: status not-run; required items missing/mismatch for work, prelink, cache, disk,
-linux-host (Linux x86_64 lab VM required), qemu, EFI, loader, ADT and boot args;
-cache_source unknown; no QEMU started; no launch record created.
-Evidence: reports/trustcache-0.28/check-boot.json
+LABVM private execution results (experiment commit 5c069dcf...)
+All private JSON records stayed in the ignored results/tc28 directory on LABVM; the
+repository reports are sanitized projections (raw slices/values replaced by SHA-256
+digests, process launch credentials omitted, event outlines reduced to seq/kind/symbol/
+relative offset plus invariant digests).
 
-Command: python3.13 -B trustcache_layout.py check --profile build --work out/xnu --prelink out/extension-review/prelink --cache out/pairing-0.21/verify/vma2/kernelcache.decompressed --json reports/trustcache-0.28/check-build.json
-Host: MACHOST (macOS arm64), Python 3.13.12
-Exit code: 3
-Result: status not-run; reports native Linux ELF toolchain unavailable on macOS and
-refuses downgrade (no translation hint); no tool installed and no VM created.
-Evidence: reports/trustcache-0.28/check-build.json
+Gate and smoke commands (final commit):
+- trustcache_layout.py check --profile build  -> ready, exit 0
+- trustcache_layout.py check --profile boot   -> ready, exit 0
+- image4_boot.py --stage sha384               -> exit 0, stop missing-amfi
+- image4_boot.py --early-amfi --stage model   -> exit 0, stop static-cache-search-fault
+- trustcache_boot.py build --group baseline   -> exit 0, manifest 42deb71d...
+- trustcache_boot.py boot B0 --repeat 2       -> exit 0, 2 x same-fault
+- trustcache_boot.py boot B0 --observe --repeat 2 -> exit 0, 2 x same-fault, E1-E6 pass
+- trustcache_layout.py audit                  -> exit 0, origin_verdict supported
+- trustcache_boot.py build rebuild|shift|reserve -> exit 0 each
+- trustcache_layout.py parity                 -> ready, exit 0, C1-C6 pass
+- trustcache_boot.py boot rebuild --observe --repeat 2 -> exit 0, 2 x same-fault
+- trustcache_boot.py boot shift --observe --repeat 2   -> exit 0, 2 x same-fault, E4 lock
+- trustcache_boot.py boot reserve --observe --repeat 2 -> exit 0, 2 x other-fault
+- trustcache_boot.py compare                  -> exit 0, layout_verdict isolated-layout-effect
 
-Not-run private commands (inputs/environment absent, exit 3 expected):
-trustcache_boot.py build --group baseline (also requires boot profile: QEMU/EFI)
-trustcache_boot.py boot --bundle B0 --work --prelink --cache --repeat 2
-trustcache_boot.py boot --bundle B0 --work --prelink --cache --observe --repeat 2
-trustcache_layout.py audit
-trustcache_boot.py build --group rebuild|shift|reserve --from B0 --origin origin.json
-trustcache_layout.py parity
-trustcache_boot.py boot --bundle <group> --work --prelink --cache --observe --repeat 2
-trustcache_boot.py compare
-image4_boot.py history controls and early replays
+LABVM default suite (same branch and commit):
+Command: python3 -B -m unittest discover -s tests
+Exit code: 0
+Result: Ran 264 tests; passed 225; skipped 39; failed 0; errors 0
+
+LABVM private trust cache regression with real artifacts:
+Command: T970_TEST_TRUSTCACHE="$PWD/results/tc28" python3 -B -m unittest discover -s tests -p test_trustcache.py
+Exit code: 0
+Result: Ran 78 tests; passed 78; skipped 0; failed 0
+Validated B0 manifest digest, baseline/observed records and digests, normal_ref binding,
+trace bindings, parity ready, layout origin verdict consistency and layout verdict value.
+
+LABVM historical private suites:
+| Suite | Private sample on LABVM | Command result |
+| --- | --- | --- |
+| test_linked_boot.py (T970_TEST_LINKED=$WORK) | partial: linked kernel digest 95d2e377... matches archived linked-0.18/scaled, but delivery lacks ios-obj-running | Ran 3; errors 1; exit 1: running_compare reads missing ios-obj-running/.../timer_call.o (FileNotFoundError) |
+| test_fileset.py (T970_TEST_FILESET/EXTENSIONS) | absent (no ordered/member.macho or lab.macho) | not-run |
+| test_provider.py (T970_TEST_PROVIDER) | absent (expected image sha 75e0f359... not present) | not-run |
+| test_catalogue.py (T970_TEST_CATALOGUE/EXTENSIONS) | absent (no linked/source.o/attempt objects) | not-run |
+
+Offline-default runs of the four historical suites keep their private cases skipped and
+exit 0 (skip counts are part of the 39 default skips).
+
+Historical nine v0.27 observations:
+- Rerun at the final experiment commit: controls-6 style sha384 smoke (no early AMFI) and
+  early-2 model smoke (early AMFI) both reproduced their v0.27 stop classes.
+- Archive review only (not rerun): controls 1-5, controls 7, early 1.
 
 ----------------------------------------------------------------------
-Historical private suites (not-run for private samples; default-off tests counted)
-Commands: python3.13 -B -m unittest discover -s tests -p <suite>.py
-Host: MACHOST (macOS arm64), Python 3.13.12
-T970_TEST_LINKED / T970_TEST_FILESET / T970_TEST_PROVIDER / T970_TEST_CATALOGUE unset.
-
-| Suite | Discovered | Passed | Failed | Skipped | Exit | Private sample status |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| test_linked_boot.py | 3 | 2 | 0 | 1 | 0 | not-run (T970_TEST_LINKED unset) |
-| test_fileset.py | 6 | 5 | 0 | 1 | 0 | not-run (T970_TEST_FILESET/T970_TEST_EXTENSIONS unset) |
-| test_provider.py | 10 | 9 | 0 | 1 | 0 | not-run (T970_TEST_PROVIDER unset) |
-| test_catalogue.py | 6 | 5 | 0 | 1 | 0 | not-run (T970_TEST_CATALOGUE/T970_TEST_EXTENSIONS unset) |
-
-Each command exited 0 with its private test skipped; archival reruns require exact
-samples in $VMROOT/history and remain not-run for v0.28. Overlap with default discovery
-is not summed into the default total.
-
-----------------------------------------------------------------------
-Static checks
-Command: <temp-venv>/bin/ruff check --no-cache .
+Static checks (MACHOST)
+Command: /tmp/.../bin/ruff check --no-cache .
 Exit code: 0
 Result: All checks passed!
-
-Command: <temp-venv>/bin/ruff format --check --no-cache .
+Command: /tmp/.../bin/ruff format --check --no-cache .
 Exit code: 0
 Result: 135 files already formatted
-
 Command: git diff --check
 Exit code: 0
-Result: no whitespace errors, no output
+Result: no whitespace errors
 
 ----------------------------------------------------------------------
-Scope and commit exclusion checks (executed on the new branch commit)
-Command: git diff --name-only 95790b12c75b636c093bbf3dd78de8401f680500 HEAD
-Host: MACHOST (macOS arm64)
-Exit code: 0
-Result (15 files total since baseline, all inside the 13 allowed path entries):
-  README.md
-  docs/trustcache-0.28.md
-  image4_boot.py
-  image4_collection.py
-  linked_boot.py
-  reports/tests-0.28.txt
-  reports/trustcache-0.28/check-boot.json
-  reports/trustcache-0.28/check-build.json
-  reports/trustcache-0.28/status.json
-  tests/test_trustcache.py
-  tools/xnu/trustcache-reserve.patch
-  tools/xnu/trustcache-shift.patch
-  tools/xnu/trustcache_abi.c
-  trustcache_boot.py
-  trustcache_layout.py
-Of these 15, the three tools/xnu files are unchanged from the earlier round;
-the 12 files modified in this round are listed in the comparison below.
-
-Command: git diff --name-only d22e87c7546bed35300ce2c1748301d2bf58c72c HEAD
-Host: MACHOST (macOS arm64)
-Exit code: 0
-Result (12 files changed in this round, all inside the allowed paths):
-  README.md, docs/trustcache-0.28.md, image4_boot.py, image4_collection.py,
-  linked_boot.py, reports/tests-0.28.txt, reports/trustcache-0.28/check-boot.json,
-  reports/trustcache-0.28/check-build.json, reports/trustcache-0.28/status.json,
-  tests/test_trustcache.py, trustcache_boot.py, trustcache_layout.py
-
-Command: git check-ignore results/tc28/B0
-Exit code: 0
-Result: results/tc28/B0 (ignored); git ls-files results/tc28 prints no tracked files.
-Forbidden files not modified: tests/test_image4.py, docs/T970_Virtual_Lab_Agent_Handoff_2027-01-01.md,
-docs/image4-0.27.md and other historical documents.
+Tracked files changed since baseline 95790b12c75b636c093bbf3dd78de8401f680500
+Code/tests/tools (committed before the final report commit):
+  image4_boot.py, image4_collection.py, linked_boot.py, tests/test_trustcache.py,
+  trustcache_boot.py, trustcache_layout.py, tools/xnu/trustcache-reserve.patch,
+  tools/xnu/trustcache-shift.patch, tools/xnu/trustcache_abi.c
+Documents/reports (final commit):
+  README.md, docs/trustcache-0.28.md, reports/tests-0.28.txt,
+  reports/trustcache-0.28/{status,baseline,baseline-observed,rebuild,shift,reserve,
+  origin,parity,layout,check-build,check-boot,smoke-sha384,smoke-model,
+  build-summary}.json
+All inside allowed paths. results/tc28 remains ignored and untracked; no firmware,
+combined kernel, cache, SDK, raw register/memory dump or host path is committed.
 
 ----------------------------------------------------------------------
 Not verified in this round
-- Private build, cold boot, observation, ABI audit, parity and compare on delivered
-  private inputs (archives delivered and SHA-256 verified, not extracted).
-- LABHOST Debian 13 x86_64 LABVM, outer KVM, qemu-system-x86/qemu-utils/genisoimage,
-  restricted network, input ISO and restore layers; no remote host was connected.
-- Real QEMU/firmware read-only gdbstub session: breakpoint/read-watchpoint support,
-  event pairing and E2-E5 values are only tested with simulated transports offline.
-- Real Clang 24 OSKext single compile, B0 reuse link filelist and patch object layout.
-- Historical private suites with exact samples and the real nine-observation rerun.
+- Historical private suites fileset/provider/catalogue and the full linked_boot suite
+  (delivered archive lacks their exact samples / ios-obj-running subtree).
+- v0.27 controls 1-5, controls 7 and early 1 were not rerun.
+- Content trust validation, OS boot, IOKit matching and real-device behaviour.

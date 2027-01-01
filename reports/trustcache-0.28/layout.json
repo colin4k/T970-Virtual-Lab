@@ -1,0 +1,915 @@
+{
+  "schema_version": "3.0",
+  "base_sha": "5c069dcf77159d7b775656fed915ebc4a7c355dc",
+  "experiment_sha": null,
+  "stage": "compare",
+  "status": "ok",
+  "exit_code": 0,
+  "reason": null,
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.13.5"
+  },
+  "inputs": {
+    "origin_sha256": "b53cc2bdee3e1cb115f8552ac4e8ee8673ead5ac834268253f693357a07056b5",
+    "parity_sha256": "17e85bda9382c16370034ca32262e0dc12607555efeef75e88b1f658e164b361",
+    "group_records": {
+      "baseline": "38da2aafdd0be1a3ae9ec149d74476c04b8f6c9b130dfc11f93ef812f11566d6",
+      "observed": "c7ece6a7ebf153ebe13ad00fd515ff3e6ef887f69f4c49793eff9d2f87cc244d",
+      "rebuild": "39ad33b50da6c7eea3ed8c3772e3f44862b8fabd42fe0fa03f99270ecc87e2c9",
+      "shift": "5d51874de4448bd48ad12d1e0f05ef08939500c129ccb179109f6c75b32e2d7f",
+      "reserve": "430d36887290ccec4ddc23fdc00ec55018d5ac8ad100ba3b9bdcae2c77dce0b6"
+    }
+  },
+  "unverified": [],
+  "origin_verdict": "supported",
+  "layout_verdict": "isolated-layout-effect",
+  "parity_ready": true,
+  "conflicts": [],
+  "control_problems": [],
+  "skip_reasons": [],
+  "retained_observations": true,
+  "groups": {
+    "baseline": {
+      "runs": [
+        {
+          "run_id": "baseline-normal-1",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": null,
+          "read_width": null,
+          "observation": null
+        },
+        {
+          "run_id": "baseline-normal-2",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": null,
+          "read_width": null,
+          "observation": null
+        }
+      ]
+    },
+    "baseline-observed": {
+      "runs": [
+        {
+          "run_id": "baseline-observed-1",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": 8,
+          "read_width": 8,
+          "observation": {
+            "read_only": true,
+            "instrumentation": "gdbstub-breakpoint-watchpoint",
+            "guest_writes": [],
+            "window": {
+              "start": "reset",
+              "end": "panic",
+              "complete": true,
+              "gaps": []
+            },
+            "window_complete": true,
+            "time_limit_seconds": 900,
+            "elapsed_seconds": 155.925,
+            "E2": {
+              "storage_symbol": "_trust_cache_mut_rt_storage",
+              "S": 56833416,
+              "mutableRT": 56833416,
+              "sizeof": 8,
+              "abi_ref": "bundle.abi",
+              "mutableRT_eq_S": true
+            },
+            "E3": {
+              "pc_rel": 21393816,
+              "base": 56833424,
+              "index": 0,
+              "displacement": 0,
+              "A": 56833424,
+              "w": 8,
+              "seq": 545,
+              "A_minus_S": 8,
+              "value_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "opcode_sha256": "f5205cf4a1660cf691fc4a9f0353fa645725f80d8a447e101778d408449e6761"
+            },
+            "E4": {
+              "lock_symbol": "_trust_cache_rt_lock",
+              "L": 56833424,
+              "lock_size": 16,
+              "init_seq": 539,
+              "read_seq": 545,
+              "A_minus_L": 0,
+              "init_slice_bytes": 8,
+              "init_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "read_slice_bytes": 8,
+              "read_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "init_equals_read": true
+            },
+            "E5": {
+              "fault_pc_rel": 21394940,
+              "ESR": "0x96000005",
+              "fault_operand": {
+                "base_reg": "X19",
+                "index": null,
+                "displacement": 9,
+                "width": 1,
+                "load": true
+              },
+              "FAR_minus_fault_base": 9,
+              "fault_base_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "flow": [
+                {
+                  "seq": 545,
+                  "pc_rel": 21393816,
+                  "src": "X08",
+                  "dst": "X08",
+                  "transform": "load",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                },
+                {
+                  "seq": 549,
+                  "pc_rel": 21394940,
+                  "src": "X08",
+                  "dst": "X19",
+                  "transform": "collect",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                }
+              ]
+            },
+            "coverage": {
+              "start_seq": 0,
+              "end_seq": 550,
+              "branch_paths": [
+                {
+                  "path": [
+                    "_trust_cache_runtime_init",
+                    "_load_static_trust_cache",
+                    "_searchChainForUUID"
+                  ],
+                  "complete": true
+                }
+              ],
+              "accesses": [
+                {
+                  "seq": 545,
+                  "pc_rel": 21393816,
+                  "A": 56833424,
+                  "w": 8
+                }
+              ],
+              "gaps": [],
+              "truncated": false
+            },
+            "consistency": {
+              "mutableRT_eq_S": true,
+              "read_lands_on_lock": true,
+              "read_within_declared_object": false,
+              "read_value_equals_fault_base": true,
+              "init_slice_equals_read_slice": true
+            }
+          }
+        },
+        {
+          "run_id": "baseline-observed-2",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": 8,
+          "read_width": 8,
+          "observation": {
+            "read_only": true,
+            "instrumentation": "gdbstub-breakpoint-watchpoint",
+            "guest_writes": [],
+            "window": {
+              "start": "reset",
+              "end": "panic",
+              "complete": true,
+              "gaps": []
+            },
+            "window_complete": true,
+            "time_limit_seconds": 900,
+            "elapsed_seconds": 151.545,
+            "E2": {
+              "storage_symbol": "_trust_cache_mut_rt_storage",
+              "S": 56833416,
+              "mutableRT": 56833416,
+              "sizeof": 8,
+              "abi_ref": "bundle.abi",
+              "mutableRT_eq_S": true
+            },
+            "E3": {
+              "pc_rel": 21393816,
+              "base": 56833424,
+              "index": 0,
+              "displacement": 0,
+              "A": 56833424,
+              "w": 8,
+              "seq": 545,
+              "A_minus_S": 8,
+              "value_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "opcode_sha256": "f5205cf4a1660cf691fc4a9f0353fa645725f80d8a447e101778d408449e6761"
+            },
+            "E4": {
+              "lock_symbol": "_trust_cache_rt_lock",
+              "L": 56833424,
+              "lock_size": 16,
+              "init_seq": 539,
+              "read_seq": 545,
+              "A_minus_L": 0,
+              "init_slice_bytes": 8,
+              "init_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "read_slice_bytes": 8,
+              "read_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "init_equals_read": true
+            },
+            "E5": {
+              "fault_pc_rel": 21394940,
+              "ESR": "0x96000005",
+              "fault_operand": {
+                "base_reg": "X19",
+                "index": null,
+                "displacement": 9,
+                "width": 1,
+                "load": true
+              },
+              "FAR_minus_fault_base": 9,
+              "fault_base_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "flow": [
+                {
+                  "seq": 545,
+                  "pc_rel": 21393816,
+                  "src": "X08",
+                  "dst": "X08",
+                  "transform": "load",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                },
+                {
+                  "seq": 549,
+                  "pc_rel": 21394940,
+                  "src": "X08",
+                  "dst": "X19",
+                  "transform": "collect",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                }
+              ]
+            },
+            "coverage": {
+              "start_seq": 0,
+              "end_seq": 550,
+              "branch_paths": [
+                {
+                  "path": [
+                    "_trust_cache_runtime_init",
+                    "_load_static_trust_cache",
+                    "_searchChainForUUID"
+                  ],
+                  "complete": true
+                }
+              ],
+              "accesses": [
+                {
+                  "seq": 545,
+                  "pc_rel": 21393816,
+                  "A": 56833424,
+                  "w": 8
+                }
+              ],
+              "gaps": [],
+              "truncated": false
+            },
+            "consistency": {
+              "mutableRT_eq_S": true,
+              "read_lands_on_lock": true,
+              "read_within_declared_object": false,
+              "read_value_equals_fault_base": true,
+              "init_slice_equals_read_slice": true
+            }
+          }
+        }
+      ]
+    },
+    "rebuild": {
+      "runs": [
+        {
+          "run_id": "rebuild-observed-1",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": null,
+          "read_width": null,
+          "observation": null
+        },
+        {
+          "run_id": "rebuild-observed-2",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": null,
+          "read_width": null,
+          "observation": null
+        }
+      ]
+    },
+    "shift": {
+      "runs": [
+        {
+          "run_id": "shift-observed-1",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": 64,
+          "read_width": 8,
+          "observation": {
+            "read_only": true,
+            "instrumentation": "gdbstub-breakpoint-watchpoint",
+            "guest_writes": [],
+            "window": {
+              "start": "reset",
+              "end": "panic",
+              "complete": true,
+              "gaps": []
+            },
+            "window_complete": true,
+            "time_limit_seconds": 900,
+            "elapsed_seconds": 156.028,
+            "E2": {
+              "storage_symbol": "_trust_cache_mut_rt_storage",
+              "S": 56833416,
+              "mutableRT": 56833472,
+              "sizeof": 8,
+              "abi_ref": "bundle.abi",
+              "mutableRT_eq_S": false
+            },
+            "E3": {
+              "pc_rel": 21393816,
+              "base": 56833480,
+              "index": 0,
+              "displacement": 0,
+              "A": 56833480,
+              "w": 8,
+              "seq": 544,
+              "A_minus_S": 64,
+              "value_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "opcode_sha256": "f5205cf4a1660cf691fc4a9f0353fa645725f80d8a447e101778d408449e6761"
+            },
+            "E4": {
+              "lock_symbol": "_trust_cache_rt_lock",
+              "L": 56833480,
+              "lock_size": 16,
+              "init_seq": 539,
+              "read_seq": 544,
+              "A_minus_L": 0,
+              "init_slice_bytes": 8,
+              "init_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "read_slice_bytes": 8,
+              "read_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "init_equals_read": true
+            },
+            "E5": {
+              "fault_pc_rel": 21394940,
+              "ESR": "0x96000005",
+              "fault_operand": {
+                "base_reg": "X19",
+                "index": null,
+                "displacement": 9,
+                "width": 1,
+                "load": true
+              },
+              "FAR_minus_fault_base": 9,
+              "fault_base_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "flow": [
+                {
+                  "seq": 544,
+                  "pc_rel": 21393816,
+                  "src": "X08",
+                  "dst": "X08",
+                  "transform": "load",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                },
+                {
+                  "seq": 548,
+                  "pc_rel": 21394940,
+                  "src": "X08",
+                  "dst": "X19",
+                  "transform": "collect",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                }
+              ]
+            },
+            "coverage": {
+              "start_seq": 0,
+              "end_seq": 549,
+              "branch_paths": [
+                {
+                  "path": [
+                    "_trust_cache_runtime_init",
+                    "_load_static_trust_cache",
+                    "_searchChainForUUID"
+                  ],
+                  "complete": true
+                }
+              ],
+              "accesses": [
+                {
+                  "seq": 544,
+                  "pc_rel": 21393816,
+                  "A": 56833480,
+                  "w": 8
+                }
+              ],
+              "gaps": [],
+              "truncated": false
+            },
+            "consistency": {
+              "mutableRT_eq_S": false,
+              "read_lands_on_lock": true,
+              "read_within_declared_object": false,
+              "read_value_equals_fault_base": true,
+              "init_slice_equals_read_slice": true
+            }
+          }
+        },
+        {
+          "run_id": "shift-observed-2",
+          "first_stop": {
+            "symbol": "_searchChainForUUID",
+            "offset": 32,
+            "class": "exception",
+            "esr": "0x96000005"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "same-fault",
+          "query_reached": true,
+          "passed_old_site": false,
+          "old_fault": true,
+          "static_returned": false,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": 64,
+          "read_width": 8,
+          "observation": {
+            "read_only": true,
+            "instrumentation": "gdbstub-breakpoint-watchpoint",
+            "guest_writes": [],
+            "window": {
+              "start": "reset",
+              "end": "panic",
+              "complete": true,
+              "gaps": []
+            },
+            "window_complete": true,
+            "time_limit_seconds": 900,
+            "elapsed_seconds": 159.956,
+            "E2": {
+              "storage_symbol": "_trust_cache_mut_rt_storage",
+              "S": 56833416,
+              "mutableRT": 56833472,
+              "sizeof": 8,
+              "abi_ref": "bundle.abi",
+              "mutableRT_eq_S": false
+            },
+            "E3": {
+              "pc_rel": 21393816,
+              "base": 56833480,
+              "index": 0,
+              "displacement": 0,
+              "A": 56833480,
+              "w": 8,
+              "seq": 544,
+              "A_minus_S": 64,
+              "value_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "opcode_sha256": "f5205cf4a1660cf691fc4a9f0353fa645725f80d8a447e101778d408449e6761"
+            },
+            "E4": {
+              "lock_symbol": "_trust_cache_rt_lock",
+              "L": 56833480,
+              "lock_size": 16,
+              "init_seq": 539,
+              "read_seq": 544,
+              "A_minus_L": 0,
+              "init_slice_bytes": 8,
+              "init_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "read_slice_bytes": 8,
+              "read_slice_sha256": "fc9daf30e9c4fe4cd38c9dab9ca13076ff15b02519d26dc61bfb7173508ecb10",
+              "init_equals_read": true
+            },
+            "E5": {
+              "fault_pc_rel": 21394940,
+              "ESR": "0x96000005",
+              "fault_operand": {
+                "base_reg": "X19",
+                "index": null,
+                "displacement": 9,
+                "width": 1,
+                "load": true
+              },
+              "FAR_minus_fault_base": 9,
+              "fault_base_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+              "flow": [
+                {
+                  "seq": 544,
+                  "pc_rel": 21393816,
+                  "src": "X08",
+                  "dst": "X08",
+                  "transform": "load",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                },
+                {
+                  "seq": 548,
+                  "pc_rel": 21394940,
+                  "src": "X08",
+                  "dst": "X19",
+                  "transform": "collect",
+                  "before_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa",
+                  "after_sha256": "dd7ad13c024fb4d063ae5d4ce055c7a009ebe278c8ae7ff27bcbc5f5a89706aa"
+                }
+              ]
+            },
+            "coverage": {
+              "start_seq": 0,
+              "end_seq": 549,
+              "branch_paths": [
+                {
+                  "path": [
+                    "_trust_cache_runtime_init",
+                    "_load_static_trust_cache",
+                    "_searchChainForUUID"
+                  ],
+                  "complete": true
+                }
+              ],
+              "accesses": [
+                {
+                  "seq": 544,
+                  "pc_rel": 21393816,
+                  "A": 56833480,
+                  "w": 8
+                }
+              ],
+              "gaps": [],
+              "truncated": false
+            },
+            "consistency": {
+              "mutableRT_eq_S": false,
+              "read_lands_on_lock": true,
+              "read_within_declared_object": false,
+              "read_value_equals_fault_base": true,
+              "init_slice_equals_read_slice": true
+            }
+          }
+        }
+      ]
+    },
+    "reserve": {
+      "runs": [
+        {
+          "run_id": "reserve-observed-1",
+          "first_stop": {
+            "symbol": null,
+            "offset": 43884136,
+            "class": "exception",
+            "esr": "0x9600004f"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "other-fault",
+          "query_reached": true,
+          "passed_old_site": true,
+          "old_fault": false,
+          "static_returned": true,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": 0,
+          "read_width": 8,
+          "observation": {
+            "read_only": true,
+            "instrumentation": "gdbstub-breakpoint-watchpoint",
+            "guest_writes": [],
+            "window": {
+              "start": "reset",
+              "end": "panic",
+              "complete": true,
+              "gaps": []
+            },
+            "window_complete": true,
+            "time_limit_seconds": 900,
+            "elapsed_seconds": 159.374,
+            "E2": {
+              "storage_symbol": "_trust_cache_mut_rt_storage",
+              "S": 56833416,
+              "mutableRT": 56833416,
+              "sizeof": 8,
+              "abi_ref": "bundle.abi",
+              "mutableRT_eq_S": true
+            },
+            "E3": {
+              "pc_rel": 21393816,
+              "base": 56833416,
+              "index": 0,
+              "displacement": 0,
+              "A": 56833416,
+              "w": 8,
+              "seq": 544,
+              "A_minus_S": 0,
+              "value_sha256": "669b4c24c93570eb1df6701e382789cb22aeb1d5b23911779997f87e898dcb5c",
+              "opcode_sha256": "f5205cf4a1660cf691fc4a9f0353fa645725f80d8a447e101778d408449e6761"
+            },
+            "E4": {
+              "lock_symbol": "_trust_cache_rt_lock",
+              "L": 56833480,
+              "lock_size": 16,
+              "init_seq": 540,
+              "read_seq": 544,
+              "A_minus_L": -64,
+              "read_slice_bytes": 8,
+              "read_slice_sha256": "739d3ed83346f58908906a84b2c0dc822e16b19955efbf7edbac31e0c9faf1ca"
+            },
+            "E5": {
+              "fault_pc_rel": 43884136,
+              "ESR": "0x9600004f",
+              "fault_operand": null,
+              "flow": []
+            },
+            "coverage": {
+              "start_seq": 0,
+              "end_seq": 551,
+              "branch_paths": [
+                {
+                  "path": [
+                    "_trust_cache_runtime_init",
+                    "_load_static_trust_cache",
+                    "_searchChainForUUID"
+                  ],
+                  "complete": true
+                }
+              ],
+              "accesses": [
+                {
+                  "seq": 544,
+                  "pc_rel": 21393816,
+                  "A": 56833416,
+                  "w": 8
+                }
+              ],
+              "gaps": [],
+              "truncated": false
+            },
+            "consistency": {
+              "mutableRT_eq_S": true,
+              "read_lands_on_lock": false,
+              "read_within_declared_object": true,
+              "read_value_equals_fault_base": false,
+              "init_slice_equals_read_slice": false
+            }
+          }
+        },
+        {
+          "run_id": "reserve-observed-2",
+          "first_stop": {
+            "symbol": null,
+            "offset": 43884136,
+            "class": "exception",
+            "esr": "0x9600004f"
+          },
+          "next_stop": {
+            "kind": "panic",
+            "symbol": "_panic",
+            "offset": null,
+            "class": "other-fault"
+          },
+          "stop_class": "other-fault",
+          "query_reached": true,
+          "passed_old_site": true,
+          "old_fault": false,
+          "static_returned": true,
+          "target_tc_return": 0,
+          "cache_source": "unknown",
+          "read_landing": null,
+          "read_relative_offset": 0,
+          "read_width": 8,
+          "observation": {
+            "read_only": true,
+            "instrumentation": "gdbstub-breakpoint-watchpoint",
+            "guest_writes": [],
+            "window": {
+              "start": "reset",
+              "end": "panic",
+              "complete": true,
+              "gaps": []
+            },
+            "window_complete": true,
+            "time_limit_seconds": 900,
+            "elapsed_seconds": 149.89,
+            "E2": {
+              "storage_symbol": "_trust_cache_mut_rt_storage",
+              "S": 56833416,
+              "mutableRT": 56833416,
+              "sizeof": 8,
+              "abi_ref": "bundle.abi",
+              "mutableRT_eq_S": true
+            },
+            "E3": {
+              "pc_rel": 21393816,
+              "base": 56833416,
+              "index": 0,
+              "displacement": 0,
+              "A": 56833416,
+              "w": 8,
+              "seq": 544,
+              "A_minus_S": 0,
+              "value_sha256": "669b4c24c93570eb1df6701e382789cb22aeb1d5b23911779997f87e898dcb5c",
+              "opcode_sha256": "f5205cf4a1660cf691fc4a9f0353fa645725f80d8a447e101778d408449e6761"
+            },
+            "E4": {
+              "lock_symbol": "_trust_cache_rt_lock",
+              "L": 56833480,
+              "lock_size": 16,
+              "init_seq": 540,
+              "read_seq": 544,
+              "A_minus_L": -64,
+              "read_slice_bytes": 8,
+              "read_slice_sha256": "739d3ed83346f58908906a84b2c0dc822e16b19955efbf7edbac31e0c9faf1ca"
+            },
+            "E5": {
+              "fault_pc_rel": 43884136,
+              "ESR": "0x9600004f",
+              "fault_operand": null,
+              "flow": []
+            },
+            "coverage": {
+              "start_seq": 0,
+              "end_seq": 551,
+              "branch_paths": [
+                {
+                  "path": [
+                    "_trust_cache_runtime_init",
+                    "_load_static_trust_cache",
+                    "_searchChainForUUID"
+                  ],
+                  "complete": true
+                }
+              ],
+              "accesses": [
+                {
+                  "seq": 544,
+                  "pc_rel": 21393816,
+                  "A": 56833416,
+                  "w": 8
+                }
+              ],
+              "gaps": [],
+              "truncated": false
+            },
+            "consistency": {
+              "mutableRT_eq_S": true,
+              "read_lands_on_lock": false,
+              "read_within_declared_object": true,
+              "read_value_equals_fault_base": false,
+              "init_slice_equals_read_slice": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

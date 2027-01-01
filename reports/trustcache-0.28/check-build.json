@@ -3,29 +3,29 @@
   "base_sha": null,
   "experiment_sha": null,
   "stage": "check",
-  "status": "not-run",
-  "exit_code": 3,
-  "reason": "work-tree:missing; work-running:missing; prelink-reader:missing; cache-input:missing; disk-space:missing; linux-host:missing; linux-elf-toolchain:missing; llvm-clang:missing; linker:missing; xnu-source:missing; xnu-version:mismatch; trustcache-headers:missing; compile-records:missing; target-arm64e:mismatch; original-path:mismatch",
+  "status": "ready",
+  "exit_code": 0,
+  "reason": null,
   "profile": "build",
-  "os": "Darwin",
-  "arch": "arm64",
+  "os": "Linux",
+  "arch": "x86_64",
   "environment": {
-    "os": "Darwin",
-    "arch": "arm64",
-    "python": "3.13.12"
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.13.5"
   },
   "inputs": {
-    "work": "out/xnu",
-    "prelink": "out/extension-review/prelink",
-    "cache": "out/pairing-0.21/verify/vma2/kernelcache.decompressed",
-    "efi": null
+    "work": "<absolute>/xnu",
+    "prelink": "<absolute>/prelink",
+    "cache": "<absolute>/kernelcache.decompressed",
+    "efi": "<absolute>/QEMU_EFI.fd"
   },
   "items": [
     {
       "name": "python",
       "required": true,
       "expected": ">=3.11",
-      "actual": "3.13.12",
+      "actual": "3.13.5",
       "status": "present",
       "reason": null
     },
@@ -33,41 +33,41 @@
       "name": "work-tree",
       "required": true,
       "expected": "readable directory",
-      "actual": "out/xnu",
-      "status": "missing",
-      "reason": "work tree missing"
+      "actual": "<absolute>/xnu",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "work-running",
       "required": true,
-      "expected": "running directory",
-      "actual": null,
-      "status": "missing",
-      "reason": "missing"
+      "expected": "manifest.json, build-info.json, clock.adt",
+      "actual": "present",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "prelink-reader",
       "required": true,
       "expected": "pinned kc_image.py and fileset_names.py",
-      "actual": "out/extension-review/prelink",
-      "status": "missing",
-      "reason": "prelink directory missing"
+      "actual": "present",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "cache-input",
       "required": true,
       "expected": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
-      "actual": "out/pairing-0.21/verify/vma2/kernelcache.decompressed",
-      "status": "missing",
-      "reason": "25F71 cache missing"
+      "actual": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "disk-space",
       "required": true,
       "expected": "free >= required increment with measured basis",
-      "actual": "free=38338469888 required=None",
-      "status": "missing",
-      "reason": "build tree not present: tree size unknown"
+      "actual": "free=116686880768 required=3753443671",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "ruff",
@@ -81,105 +81,121 @@
       "name": "linux-host",
       "required": true,
       "expected": "Linux x86_64",
-      "actual": "Darwin arm64",
-      "status": "missing",
-      "reason": "build profile requires Linux x86_64; native macOS build is refused"
+      "actual": "Linux x86_64",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "linux-elf-toolchain",
       "required": true,
       "expected": "Linux x86_64 ELF build toolchain",
-      "actual": "Darwin arm64 native",
-      "status": "missing",
-      "reason": "native Linux ELF toolchain unavailable on macOS; build is refused without downgrade, and check installs nothing and creates no virtual machine"
+      "actual": "Linux x86_64 native",
+      "status": "present",
+      "reason": null
+    },
+    {
+      "name": "gnu-tools",
+      "required": true,
+      "expected": "nproc, sha256sum, sed, chmod",
+      "actual": "present",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "llvm-clang",
       "required": true,
-      "expected": "ELF x86-64 clang",
-      "actual": null,
-      "status": "missing",
-      "reason": "local clang toolchain missing"
+      "expected": "ELF x86-64 clang runnable",
+      "actual": "present",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "linker",
       "required": true,
       "expected": "Apple ld64 toolchain",
-      "actual": null,
-      "status": "missing",
-      "reason": "linker missing"
+      "actual": "local/CommandLineTools/usr/bin/ld",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "xnu-source",
       "required": true,
       "expected": "xnu-kernel/bsd/kern/kern_trustcache.c",
-      "actual": "out/xnu/xnu-kernel/bsd/kern/kern_trustcache.c",
-      "status": "missing",
-      "reason": "XNU source missing"
+      "actual": "<absolute>/kern_trustcache.c",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "xnu-version",
       "required": true,
       "expected": "12377.121.6",
-      "actual": null,
-      "status": "mismatch",
-      "reason": "required XNU version not confirmed in build records"
+      "actual": "12377.121.6",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "trustcache-headers",
       "required": true,
       "expected": "EXTERNAL_HEADERS/TrustCache/Types.h and API.h",
-      "actual": null,
-      "status": "missing",
-      "reason": "TrustCache headers missing"
+      "actual": "present",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "compile-records",
       "required": true,
       "expected": "kern_trustcache and OSKext compile records",
-      "actual": null,
-      "status": "missing",
-      "reason": "compile records missing"
+      "actual": "present",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "target-arm64e",
       "required": true,
       "expected": "arm64e compile arguments",
-      "actual": null,
-      "status": "mismatch",
-      "reason": "arm64e target not confirmed in compile record"
+      "actual": "present",
+      "status": "present",
+      "reason": null
     },
     {
       "name": "original-path",
       "required": true,
       "expected": "recorded compile directory resolvable",
-      "actual": null,
-      "status": "mismatch",
-      "reason": "recorded compile directory not resolvable"
+      "actual": "present",
+      "status": "present",
+      "reason": null
     }
   ],
   "disk": {
-    "volume_free_bytes": 38338469888,
-    "tree_bytes": null,
+    "volume_free_bytes": 116686880768,
+    "tree_bytes": 1067252709,
     "added_full_copies": 3,
-    "bundle_estimates": {},
+    "bundle_estimates": {
+      "baseline": 96915336,
+      "rebuild": 96915336,
+      "shift": 96915336,
+      "reserve": 96915336
+    },
     "trace_budget_bytes": 67108864,
     "trace_budget_basis": "8 cold boots x 8 MiB trace capture limit",
-    "temp_peak_bytes": null,
+    "temp_peak_bytes": 96915336,
     "reused_bytes": 0,
-    "required_increment_bytes": null,
+    "required_increment_bytes": 3753443671,
     "formula": "tree_bytes * added_full_copies + sum(kept_bundles) + trace_budget + temp_peak - reused_bytes",
-    "basis": [],
-    "gaps": [
-      "build tree not present: tree size unknown"
-    ]
+    "basis": [
+      "tree_bytes measured from <absolute>/xnu",
+      "member size measured from local kernel image",
+      "object sizes measured from local object files",
+      "collection sample bytes from v0.27 handoff section 6.3 (73,334,784)"
+    ],
+    "gaps": []
   },
   "cache_source": {
     "source": "unknown",
-    "length": null,
+    "length": 56,
     "module_count": null,
-    "sha256": null,
-    "reason": "loader trust cache sidecar not found"
+    "sha256": "fa827722272f3e031ae12046836b744973774ecb665dcaada4d8d61ff5c00cf5",
+    "reason": "truncated trust cache module"
   },
   "unverified": []
 }

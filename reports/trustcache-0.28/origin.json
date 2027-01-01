@@ -1,0 +1,401 @@
+{
+  "schema_version": "3.0",
+  "base_sha": "5c069dcf77159d7b775656fed915ebc4a7c355dc",
+  "experiment_sha": null,
+  "stage": "audit",
+  "status": "supported",
+  "exit_code": 0,
+  "reason": null,
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.13.5"
+  },
+  "inputs": {
+    "bundle_manifest_sha256": "42deb71d4435f121ef33f5855b71c0e0adad8288cc66ee32a956e8c07b87f7e2",
+    "bundle_files_verified": 4,
+    "observed_sha256": "c7ece6a7ebf153ebe13ad00fd515ff3e6ef887f69f4c49793eff9d2f87cc244d",
+    "observed_run_ids": [
+      "baseline-observed-1",
+      "baseline-observed-2"
+    ],
+    "normal_sha256": "38da2aafdd0be1a3ae9ec149d74476c04b8f6c9b130dfc11f93ef812f11566d6",
+    "normal_run_ids": [
+      "baseline-normal-1",
+      "baseline-normal-2"
+    ],
+    "normal_ref_present": true,
+    "abi_source": "work-probe"
+  },
+  "unverified": [],
+  "abi": {
+    "types": {
+      "TrustCacheMutableRuntime_t": {
+        "sizeof": 8,
+        "alignof": 8,
+        "offsetof": {
+          "loadableTCHead": 0
+        }
+      },
+      "TrustCacheRuntime_t": {
+        "sizeof": 40,
+        "alignof": 8,
+        "offsetof": {
+          "image4RT": 0,
+          "allowSecondStaticTC": 8,
+          "allowEngineeringTC": 9,
+          "allowLegacyTC": 10,
+          "staticTCHead": 16,
+          "engineeringTCHead": 24,
+          "mutableRT": 32
+        }
+      },
+      "TrustCache_t": {
+        "sizeof": 40,
+        "alignof": 8,
+        "offsetof": {
+          "next": 0,
+          "prev": 8,
+          "type": 16,
+          "moduleSize": 24,
+          "module": 32
+        }
+      }
+    },
+    "has_types": true,
+    "headers": [
+      {
+        "root": "work",
+        "path": "TrustCache/API.h"
+      },
+      {
+        "root": "work",
+        "path": "TrustCache/RawTypes.h"
+      },
+      {
+        "root": "work",
+        "path": "TrustCache/Return.h"
+      },
+      {
+        "root": "work",
+        "path": "TrustCache/Types.h"
+      },
+      {
+        "root": "work",
+        "path": "TrustCache/TypesConfig.h"
+      }
+    ],
+    "branch": "storage-declared",
+    "objects": {
+      "_trust_cache_mut_rt_storage": {
+        "name": "_trust_cache_mut_rt_storage",
+        "size": 8,
+        "binding": "external",
+        "section": "__DATA,__common",
+        "address": 72752
+      },
+      "_trust_cache_rt_lock": {
+        "name": "_trust_cache_rt_lock",
+        "size": 16,
+        "binding": "external",
+        "section": "__DATA,__common",
+        "address": 72760
+      }
+    },
+    "compile_record_sha256": "04f38acc65cafbf8cdbce83aaec6018699db8227221af9fb0342e084f674e3dd"
+  },
+  "bundle": {
+    "manifest_sha256": "42deb71d4435f121ef33f5855b71c0e0adad8288cc66ee32a956e8c07b87f7e2",
+    "group": "baseline",
+    "collection_sha256": "7d770ccf900bc39d4ab73ca259179015a32d3288ed11c3c626d340cdc0a2ce0f",
+    "member_sha256": "d0c2755a3ac873b15c17c5ed8d68fd410e9dae67cb4b0bb4686e401fca8bdc67",
+    "amfi_sha256": "d0c2755a3ac873b15c17c5ed8d68fd410e9dae67cb4b0bb4686e401fca8bdc67",
+    "input_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+    "files_verified": 4
+  },
+  "normal": {
+    "sha256": "38da2aafdd0be1a3ae9ec149d74476c04b8f6c9b130dfc11f93ef812f11566d6",
+    "run_ids": [
+      "baseline-normal-1",
+      "baseline-normal-2"
+    ],
+    "present": true
+  },
+  "observed": {
+    "sha256": "c7ece6a7ebf153ebe13ad00fd515ff3e6ef887f69f4c49793eff9d2f87cc244d",
+    "run_ids": [
+      "baseline-observed-1",
+      "baseline-observed-2"
+    ]
+  },
+  "E1": {
+    "id": "E1",
+    "status": "pass",
+    "reason": null,
+    "run_refs": [
+      "baseline-observed-1",
+      "baseline-observed-2",
+      "baseline-normal-1",
+      "baseline-normal-2"
+    ],
+    "evidence_refs": [
+      "bundle.manifest",
+      "trace_manifest"
+    ],
+    "expected": "all digests and trace bindings match the frozen bundle",
+    "actual": "bindings match"
+  },
+  "E2": {
+    "id": "E2",
+    "status": "pass",
+    "reason": null,
+    "run_refs": [
+      "baseline-observed-1",
+      "baseline-observed-2"
+    ],
+    "evidence_refs": [
+      "observation.E2"
+    ],
+    "expected": "mutableRT == S == storage symbol, sizeof matches ABI",
+    "actual": [
+      {
+        "storage_symbol": "_trust_cache_mut_rt_storage",
+        "sizeof": 8,
+        "mutableRT_eq_S": true
+      },
+      {
+        "storage_symbol": "_trust_cache_mut_rt_storage",
+        "sizeof": 8,
+        "mutableRT_eq_S": true
+      }
+    ]
+  },
+  "E3": {
+    "id": "E3",
+    "status": "pass",
+    "reason": null,
+    "run_refs": [
+      "baseline-observed-1",
+      "baseline-observed-2"
+    ],
+    "evidence_refs": [
+      "observation.E3"
+    ],
+    "expected": "load from mutableRT outside [S, S+sizeof)",
+    "actual": [
+      "out-of-bounds",
+      "out-of-bounds"
+    ]
+  },
+  "E4": {
+    "id": "E4",
+    "status": "pass",
+    "reason": null,
+    "run_refs": [
+      "baseline-observed-1",
+      "baseline-observed-2"
+    ],
+    "evidence_refs": [
+      "observation.E4"
+    ],
+    "expected": "load lands inside _trust_cache_rt_lock with matching bytes",
+    "actual": [
+      "_trust_cache_rt_lock",
+      "_trust_cache_rt_lock"
+    ]
+  },
+  "E5": {
+    "id": "E5",
+    "status": "pass",
+    "reason": null,
+    "run_refs": [
+      "baseline-observed-1",
+      "baseline-observed-2"
+    ],
+    "evidence_refs": [
+      "observation.E5"
+    ],
+    "expected": "loaded value reaches fault base and explains FAR-base=9",
+    "actual": [
+      "ok",
+      "ok"
+    ]
+  },
+  "E6": {
+    "id": "E6",
+    "status": "pass",
+    "reason": null,
+    "run_refs": [
+      "baseline-normal-1",
+      "baseline-normal-2",
+      "baseline-observed-1",
+      "baseline-observed-2"
+    ],
+    "evidence_refs": [
+      "observed.runs",
+      "normal.runs"
+    ],
+    "expected": "independent repeats, stable evidence and matching common sequence",
+    "actual": "consistent"
+  },
+  "coverage": {
+    "runs": [
+      {
+        "run_id": "baseline-observed-1",
+        "complete": true,
+        "all_in_bounds": false,
+        "max_end": 16,
+        "problems": []
+      },
+      {
+        "run_id": "baseline-observed-2",
+        "complete": true,
+        "all_in_bounds": false,
+        "max_end": 16,
+        "problems": []
+      }
+    ],
+    "complete": true,
+    "all_in_bounds": false,
+    "max_end": 16
+  },
+  "max_end": 16,
+  "run_details": [
+    {
+      "run_id": "baseline-observed-1",
+      "criteria": {
+        "E2": {
+          "id": "E2",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-1"
+          ],
+          "evidence_refs": [
+            "observation.E2",
+            "abi"
+          ],
+          "expected": "mutableRT == S == storage symbol, sizeof matches ABI",
+          "actual": {
+            "storage_symbol": "_trust_cache_mut_rt_storage",
+            "sizeof": 8,
+            "mutableRT_eq_S": true
+          }
+        },
+        "E3": {
+          "id": "E3",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-1"
+          ],
+          "evidence_refs": [
+            "observation.E3"
+          ],
+          "expected": "load from mutableRT outside [S, S+sizeof)",
+          "actual": "out-of-bounds"
+        },
+        "E4": {
+          "id": "E4",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-1"
+          ],
+          "evidence_refs": [
+            "observation.E4"
+          ],
+          "expected": "load lands inside _trust_cache_rt_lock with matching bytes",
+          "actual": "_trust_cache_rt_lock"
+        },
+        "E5": {
+          "id": "E5",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-1"
+          ],
+          "evidence_refs": [
+            "observation.E5"
+          ],
+          "expected": "loaded value reaches fault base and explains FAR-base=9",
+          "actual": "ok"
+        }
+      },
+      "coverage": {
+        "complete": true,
+        "all_in_bounds": false,
+        "max_end": 16
+      }
+    },
+    {
+      "run_id": "baseline-observed-2",
+      "criteria": {
+        "E2": {
+          "id": "E2",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-2"
+          ],
+          "evidence_refs": [
+            "observation.E2",
+            "abi"
+          ],
+          "expected": "mutableRT == S == storage symbol, sizeof matches ABI",
+          "actual": {
+            "storage_symbol": "_trust_cache_mut_rt_storage",
+            "sizeof": 8,
+            "mutableRT_eq_S": true
+          }
+        },
+        "E3": {
+          "id": "E3",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-2"
+          ],
+          "evidence_refs": [
+            "observation.E3"
+          ],
+          "expected": "load from mutableRT outside [S, S+sizeof)",
+          "actual": "out-of-bounds"
+        },
+        "E4": {
+          "id": "E4",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-2"
+          ],
+          "evidence_refs": [
+            "observation.E4"
+          ],
+          "expected": "load lands inside _trust_cache_rt_lock with matching bytes",
+          "actual": "_trust_cache_rt_lock"
+        },
+        "E5": {
+          "id": "E5",
+          "status": "pass",
+          "reason": null,
+          "run_refs": [
+            "baseline-observed-2"
+          ],
+          "evidence_refs": [
+            "observation.E5"
+          ],
+          "expected": "loaded value reaches fault base and explains FAR-base=9",
+          "actual": "ok"
+        }
+      },
+      "coverage": {
+        "complete": true,
+        "all_in_bounds": false,
+        "max_end": 16
+      }
+    }
+  ],
+  "origin_verdict": "supported",
+  "reasons": []
+}

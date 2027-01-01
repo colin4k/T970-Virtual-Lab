@@ -1,0 +1,134 @@
+{
+  "schema_version": "3.0",
+  "base_sha": "5c069dcf77159d7b775656fed915ebc4a7c355dc",
+  "experiment_sha": null,
+  "stage": "parity",
+  "status": "ready",
+  "exit_code": 0,
+  "reason": null,
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "python": "3.13.5"
+  },
+  "inputs": {
+    "bundles": {
+      "baseline": "42deb71d4435f121ef33f5855b71c0e0adad8288cc66ee32a956e8c07b87f7e2",
+      "rebuild": "3c1b0d8abb27c9764a549d218fe958098eafffb6234c9273978b15d599cdbe2a",
+      "shift": "b7ace9940422edb0539a9caddb6f4c1dd33d6bf57ed95f87b939a0eee664d476",
+      "reserve": "536c02bdd0cefaf66a94589ffd6ba0245740cecde396cb8dc5a6754121c32b74"
+    },
+    "patches": {
+      "shift": "trustcache-shift.patch",
+      "reserve": "trustcache-reserve.patch"
+    }
+  },
+  "unverified": [],
+  "ready": true,
+  "bundle_digests": {
+    "baseline": "42deb71d4435f121ef33f5855b71c0e0adad8288cc66ee32a956e8c07b87f7e2",
+    "rebuild": "3c1b0d8abb27c9764a549d218fe958098eafffb6234c9273978b15d599cdbe2a",
+    "shift": "b7ace9940422edb0539a9caddb6f4c1dd33d6bf57ed95f87b939a0eee664d476",
+    "reserve": "536c02bdd0cefaf66a94589ffd6ba0245740cecde396cb8dc5a6754121c32b74"
+  },
+  "patches": {
+    "shift": {
+      "name": "trustcache-shift.patch",
+      "source_sha256": "3d33000984455d22459401bfae80f0d61d4847e0c403a62a44d1b662cb544ae2",
+      "patch_sha256": "ffba8d9e1e264c73c4d7051a7486964bdc33647f6f2ad38708c5ecd96700c97b",
+      "lines_before": 1350,
+      "lines_after": 1350,
+      "symbol": "_trust_cache_mut_rt_storage",
+      "binding": "external",
+      "section": "__DATA,__common",
+      "size": 64,
+      "alignment": 8,
+      "payload_offset": 56,
+      "zero_range": [
+        0,
+        56
+      ],
+      "text_size": 4304,
+      "object_sha256": "e2a26fc89008c22014eb5e546203007df9a80467838bcdf0e0070454c9b64ebe"
+    },
+    "reserve": {
+      "name": "trustcache-reserve.patch",
+      "source_sha256": "3d33000984455d22459401bfae80f0d61d4847e0c403a62a44d1b662cb544ae2",
+      "patch_sha256": "53aff7c9acc01b2c77407ca16b1f15ca762151c57a365123fc6ffc545543fb6b",
+      "lines_before": 1350,
+      "lines_after": 1350,
+      "symbol": "_trust_cache_mut_rt_storage",
+      "binding": "external",
+      "section": "__DATA,__common",
+      "size": 64,
+      "alignment": 8,
+      "payload_offset": 0,
+      "zero_range": [
+        8,
+        64
+      ],
+      "text_size": 4304,
+      "object_sha256": "ddfc04b392b3a606fa8d3ef79372d5cf6daf36d4b56c55763f9db6bc21b54f8a"
+    }
+  },
+  "C1": {
+    "id": "C1",
+    "status": "pass",
+    "reason": null,
+    "expected": "OSKext compiled once and reused; only kern_trustcache link entry may differ",
+    "actual": "all groups reuse B0 objects",
+    "evidence_refs": [
+      "C1"
+    ]
+  },
+  "C2": {
+    "id": "C2",
+    "status": "pass",
+    "reason": null,
+    "expected": "rebuild loaded segments equal B0 byte for byte, including zero fill",
+    "actual": "identical segment digests",
+    "evidence_refs": [
+      "C2"
+    ]
+  },
+  "C3": {
+    "id": "C3",
+    "status": "pass",
+    "reason": null,
+    "expected": "paired patches keep symbol, external linkage, section, alignment, lines and 64 bytes",
+    "actual": "patch attributes match",
+    "evidence_refs": [
+      "C3"
+    ]
+  },
+  "C4": {
+    "id": "C4",
+    "status": "pass",
+    "reason": null,
+    "expected": "symbol and segment boundaries pinned; only listed mutableRT pointer diffs",
+    "actual": "symbol drift explained by 56 bytes and alignment",
+    "evidence_refs": [
+      "C4"
+    ]
+  },
+  "C5": {
+    "id": "C5",
+    "status": "pass",
+    "reason": null,
+    "expected": "lock follows 64-byte object, zero region covers reserve access end",
+    "actual": "layout verified; reserve coverage within 64",
+    "evidence_refs": [
+      "C5"
+    ]
+  },
+  "C6": {
+    "id": "C6",
+    "status": "pass",
+    "reason": null,
+    "expected": "QEMU, firmware, loader, args, cache and canonical ADT match across groups",
+    "actual": "environment identical; observation switch separate",
+    "evidence_refs": [
+      "C6"
+    ]
+  }
+}

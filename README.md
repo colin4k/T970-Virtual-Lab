@@ -4,11 +4,11 @@
 
 [AI Agent 交接手册 · 2027-01-01](docs/T970_Virtual_Lab_Agent_Handoff_2027-01-01.md) 包含版本索引、构建步骤、当前故障证据和下一轮验收清单。
 
-## v0.28 · TrustCache 可变运行时 ABI 诊断（离线修正，私有实验未运行）
+## v0.28 · TrustCache 可变运行时 ABI 诊断与隔离布局对照（私有实验完成）
 
-按已批准架构 r6 与规格 r2 修正并自测离线工具：双 profile 平台门禁（build 仅 Linux x86_64；macOS 原生两个 profile 均拒绝并报 Linux ELF 工具链不可用）、编译前双 profile 同验、OSKext 单次编译并跨组复用 B0、真实跟踪事件与七类停止、只读 gdbstub 观测接入与 180/75/900 秒时限、来源判定（E1–E6）、布局配平（C1–C6）、四组对照与私有回归分支。Q2 私有输入归档已由用户交付到本机且 SHA-256 清单只读核对通过，但归档尚未解压、实验主机与虚拟机尚未准备；本轮仅完成仓库内离线修正，私有构建、冷启动、观测和对照均为 `not-run` / BLOCKED，v0.28 里程碑尚未完成。
+在隔离的 Debian 13 实验虚拟机中完成主机/虚拟机准备、冻结 B0、普通/观测冷启动、来源审计、三候选构建/配平/观测与布局对照。来源判定 `supported`：AMFI 在静态信任缓存查询时以 `mutableRT`（8 字节声明）与 `mutableRT+8` 两次读取，第二次越界读到相邻的 `_trust_cache_rt_lock` 初值，随后以该值加 9 触发数据中止并 panic。启动前配平 C1–C6 全部通过；`rebuild` 已加载段与 B0 逐字节一致并复现相同故障；`shift` 第二读仍命中锁并复现旧故障；`reserve` 第二读落入零值预留区（对象内），越过旧故障点后静态加载返回、目标模块返回 0，随后在另一相对偏移发生不同异常。布局判定 `isolated-layout-effect`。按 Q3 决定，v0.28 里程碑已完成。
 
-[研究与复现](docs/trustcache-0.28.md) · [状态](reports/trustcache-0.28/status.json) · [测试结果](reports/tests-0.28.txt)
+[研究与复现](docs/trustcache-0.28.md) · [状态](reports/trustcache-0.28/status.json) · [来源判定](reports/trustcache-0.28/origin.json) · [布局对照](reports/trustcache-0.28/layout.json) · [测试结果](reports/tests-0.28.txt)
 
 ## v0.27 · Image4 和 AMFI 注册已返回
 

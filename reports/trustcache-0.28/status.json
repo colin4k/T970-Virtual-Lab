@@ -3,80 +3,120 @@
   "kind": "trustcache_status",
   "task_id": "T970-001",
   "milestone": "v0.28",
-  "milestone_status": "not-complete",
-  "milestone_complete": false,
+  "milestone_status": "complete",
+  "milestone_complete": true,
   "design_revision": 6,
   "spec_revision": 2,
-  "implementation_revision": 3,
+  "implementation_revision": 4,
+  "experiment_commit": "5c069dcf77159d7b775656fed915ebc4a7c355dc",
+  "base_sha": "95790b12c75b636c093bbf3dd78de8401f680500",
   "private_inputs_archived_on_machost": true,
-  "private_inputs_extracted": false,
-  "archive_status": "delivered-verified-not-extracted",
+  "private_inputs_extracted": true,
+  "archive_status": "extracted-verified-and-executed-on-labvm",
   "host_context": {
-    "machost": "Mac arm64; offline code, tests, Ruff, link checks, report review only; no VM created",
-    "labhost": "Ubuntu 24.04 x86_64 running KVM only; not connected in this round",
-    "labvm": "Debian 13 x86_64 (Python 3.13, LLVM 19.1.7, QEMU 10.0.13 TCG); not prepared in this round",
-    "remote_host_connected": false,
-    "virtual_machine_prepared": false,
+    "machost": "Mac arm64; code, offline tests, Ruff, link checks, sanitized report review and commits only; no VM created",
+    "labhost": "x86_64 KVM host; hosted the isolated Debian 13 LABVM and read-only input image",
+    "labvm": "Debian 13 x86_64; Python 3.13.5, LLVM/clang/LLD 19.1.7, QEMU 10.0.13 (outer KVM build host; inner TCG 8 vCPU / 8192 MiB per boot)",
+    "remote_host_connected": true,
+    "virtual_machine_prepared": true,
+    "network_isolated": true,
     "offline_checks_recorded": true
   },
   "steps": [
     {
       "step": "step-1",
-      "title": "Offline corrections, host preflight, VM preparation, input transfer and environment gates",
-      "offline_status": "implemented-and-verified-r3",
-      "private_status": "not-run",
-      "exit_code": 3,
+      "title": "Host preflight, private VM preparation, input transfer and environment gates (S1-S7)",
+      "offline_status": "implemented-and-verified-r4",
+      "private_status": "done",
+      "exit_code": 0,
       "evidence": [
         "reports/trustcache-0.28/check-build.json",
-        "reports/trustcache-0.28/check-boot.json"
+        "reports/trustcache-0.28/check-boot.json",
+        "reports/trustcache-0.28/smoke-sha384.json",
+        "reports/trustcache-0.28/smoke-model.json",
+        "reports/trustcache-0.28/build-summary.json"
       ],
-      "reason": "offline platform/profile, disk, cache-source and private-regression fixes are implemented and tested; LABHOST/LABVM and S1-S7 remain not-run"
+      "reason": "S1 preflight ready; S2-S3 Debian 13 LABVM prepared, packages held and cloud-init/auto-updates disabled, prep layer frozen 0400; S4 nine inputs verified and packed into a read-only ISO; S5 restore layer with lab-restore > prep > base, network closed, ISO read-only and verify-exact OK; S6 git bundle restored base tree with relocation and no leftover old paths; S7 smoke sha384 stop missing-amfi and early model stop static-cache-search-fault"
     },
     {
       "step": "step-2",
       "title": "Complete observer, build frozen B0, reproduce and observe the v0.27 fault",
-      "offline_status": "implemented-and-verified-r3",
-      "private_status": "not-run",
-      "exit_code": 3,
-      "evidence": [],
-      "reason": "B0 builds only after both build and boot profiles pass and compiles OSKext once; read-only gdbstub observation, real-shape events, stop classes and 180/75/900 s limits are implemented offline; no cold boot ran"
+      "offline_status": "implemented-and-verified-r4",
+      "private_status": "done",
+      "exit_code": 0,
+      "evidence": [
+        "reports/trustcache-0.28/baseline.json",
+        "reports/trustcache-0.28/baseline-observed.json"
+      ],
+      "reason": "B0 build ok with OSKext compiled once and reused; two normal cold boots and two observed cold boots all reproduce same-fault (_searchChainForUUID+0x20, ESR 0x96000005); observation window complete; E2-E5 evidence recorded"
     },
     {
       "step": "step-3",
       "title": "ABI audit and origin verdict",
-      "offline_status": "implemented-and-verified-r3",
-      "private_status": "not-run",
-      "exit_code": 3,
-      "evidence": [],
-      "reason": "E1-E6 statuses distinguish fail from unknown, normal_ref bindings are recomputed and missing evidence yields inconclusive; no ABI probe ran on private inputs"
+      "offline_status": "implemented-and-verified-r4",
+      "private_status": "done",
+      "exit_code": 0,
+      "evidence": [
+        "reports/trustcache-0.28/origin.json"
+      ],
+      "reason": "origin verdict supported (exit 0); E1-E6 all pass; max_end 16 <= 64; mutableRT == S == storage symbol sizeof 8; out-of-bounds read lands on _trust_cache_rt_lock with matching init/read bytes; loaded value equals fault base with FAR-base 9"
     },
     {
       "step": "step-4",
-      "title": "Controlled layout parity and compare",
-      "offline_status": "implemented-and-verified-r3",
-      "private_status": "not-run",
-      "exit_code": 3,
-      "evidence": [],
-      "reason": "C1-C6 gate OSKext reuse, link filelist replacement, segment identity, patch attributes, symbol drift and environment; refuted/inconclusive origins skip candidates by verdict; no candidate built"
+      "title": "Controlled layout parity, candidate boots and compare",
+      "offline_status": "implemented-and-verified-r4",
+      "private_status": "done",
+      "exit_code": 0,
+      "evidence": [
+        "reports/trustcache-0.28/parity.json",
+        "reports/trustcache-0.28/rebuild.json",
+        "reports/trustcache-0.28/shift.json",
+        "reports/trustcache-0.28/reserve.json",
+        "reports/trustcache-0.28/layout.json"
+      ],
+      "reason": "parity ready exit 0 with C1-C6 all pass; rebuild reproduces baseline fault with identical loaded segments; shift second read lands on lock (A=S+64=L) and reproduces old fault; reserve second read lands in zero reserve region (A=S, value zero, in-bounds) passes old site, static return and target module return 0 then hits a different later exception (ESR 0x9600004f); compare verdict isolated-layout-effect exit 0"
     },
     {
       "step": "step-5",
       "title": "Regression, sanitized reports and milestone documents",
-      "offline_status": "implemented-and-verified-r3",
-      "private_status": "blocked",
-      "exit_code": 3,
+      "offline_status": "implemented-and-verified-r4",
+      "private_status": "done",
+      "exit_code": 0,
       "evidence": [
         "docs/trustcache-0.28.md",
         "reports/tests-0.28.txt",
         "README.md"
       ],
-      "reason": "offline suite, private regression branches, MarkdownLinks and documentation are updated; private regression and four historical suites remain not-run without exact samples"
+      "reason": "offline and LABVM default suites pass (264 tests OK skipped=39); private trustcache regression passes with real results; linked_boot private attempt blocked by missing ios-obj-running tree; fileset/provider/catalogue exact samples absent on LABVM; milestone marked complete by Q3 (origin supported plus valid isolated-layout-effect)"
     }
   ],
+  "bundle_digests": {
+    "baseline": "42deb71d4435f121ef33f5855b71c0e0adad8288cc66ee32a956e8c07b87f7e2",
+    "rebuild": "3c1b0d8abb27c9764a549d218fe958098eafffb6234c9273978b15d599cdbe2a",
+    "shift": "b7ace9940422edb0539a9caddb6f4c1dd33d6bf57ed95f87b939a0eee664d476",
+    "reserve": "536c02bdd0cefaf66a94589ffd6ba0245740cecde396cb8dc5a6754121c32b74"
+  },
+  "raw_record_digests": {
+    "baseline": "38da2aafdd0be1a3ae9ec149d74476c04b8f6c9b130dfc11f93ef812f11566d6",
+    "baseline_observed": "c7ece6a7ebf153ebe13ad00fd515ff3e6ef887f69f4c49793eff9d2f87cc244d",
+    "origin": "b53cc2bdee3e1cb115f8552ac4e8ee8673ead5ac834268253f693357a07056b5",
+    "parity": "17e85bda9382c16370034ca32262e0dc12607555efeef75e88b1f658e164b361",
+    "rebuild": "39ad33b50da6c7eea3ed8c3772e3f44862b8fabd42fe0fa03f99270ecc87e2c9",
+    "shift": "5d51874de4448bd48ad12d1e0f05ef08939500c129ccb179109f6c75b32e2d7f",
+    "reserve": "430d36887290ccec4ddc23fdc00ec55018d5ac8ad100ba3b9bdcae2c77dce0b6",
+    "layout": "42b4e971667ffbfe887257a195299f1abd86079ae073d342061180b3d6b2c0ce"
+  },
   "test_summary": {
-    "default_discovery": {
-      "ran": 251,
-      "passed": 212,
+    "default_discovery_machost": {
+      "ran": 264,
+      "passed": 225,
+      "skipped": 39,
+      "failed": 0,
+      "errors": 0
+    },
+    "default_discovery_labvm": {
+      "ran": 264,
+      "passed": 225,
       "skipped": 39,
       "failed": 0,
       "errors": 0
@@ -87,42 +127,59 @@
       "skipped": 0,
       "file_unchanged": true
     },
-    "test_trustcache": {
-      "ran": 65,
-      "passed": 64,
+    "test_trustcache_machost": {
+      "ran": 78,
+      "passed": 77,
       "skipped": 1,
       "skipped_private_reason": "T970_TEST_TRUSTCACHE unset"
+    },
+    "test_trustcache_labvm_private": {
+      "ran": 78,
+      "passed": 78,
+      "skipped": 0,
+      "exit_code": 0
+    },
+    "markdown_links": {
+      "ran": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    "private_regression_missing_dir": {
+      "ran": 78,
+      "failed": 1,
+      "exit_code": 1,
+      "expected_failure": true
+    },
+    "linked_boot_private_sample": {
+      "ran": 3,
+      "errors": 1,
+      "exit_code": 1,
+      "reason": "delivered tree lacks ios-obj-running/... timer_call.o for running_compare; kernel digest matched archived linked-0.18/scaled"
+    },
+    "fileset_provider_catalogue_private_samples": {
+      "ran": false,
+      "reason": "exact private samples not delivered to LABVM"
     },
     "ruff_check": "exit 0",
     "ruff_format_check": "exit 0 (135 files)",
     "git_diff_check": "exit 0"
   },
   "missing_inputs": [
-    "private input archives are delivered on MACHOST and SHA-256 verified, but not extracted: original $WORK tree, 25F71 VMA2 cache, $PRELINK reader and EFI firmware",
-    "LABHOST Debian 13 x86_64 LABVM with KVM, qemu-system-x86/qemu-utils/genisoimage, QEMU 10.0.13 and LLVM 19.1.7 not prepared",
-    "host preflight S1 and private stages S2-S7 not executed"
+    "ios-obj-running subtree for the historical linked_boot private suite is not part of the delivered archive",
+    "historical fileset/provider/catalogue exact samples are not present on LABVM"
   ],
   "not_run": [
-    "trustcache_boot.py build --group baseline",
-    "trustcache_boot.py boot --bundle B0 --repeat 2",
-    "trustcache_boot.py boot --bundle B0 --observe --repeat 2",
-    "trustcache_layout.py audit",
-    "trustcache_boot.py build --group rebuild|shift|reserve --from B0 --origin origin.json",
-    "trustcache_layout.py parity",
-    "trustcache_boot.py boot --bundle rebuild|shift|reserve --observe",
-    "trustcache_boot.py compare",
-    "T970_TEST_TRUSTCACHE private regression",
-    "linked_boot, fileset, provider and catalogue historical private suites",
-    "image4_boot.py history controls and early replays"
+    "v0.27 controls 1-5, controls 7 and early 1 archive-only observations were not rerun",
+    "T970_TEST_FILESET, T970_TEST_PROVIDER and T970_TEST_CATALOGUE private regressions (samples absent)"
   ],
-  "origin_verdict": null,
-  "layout_verdict": null,
+  "origin_verdict": "supported",
+  "layout_verdict": "isolated-layout-effect",
   "limitations": [
-    "Offline artifacts and corrections are delivered; they do not constitute v0.28 completion (Q3).",
-    "Private inputs remain archived; no build, cold boot, observation, ABI audit, parity or compare was executed.",
-    "Read-only gdbstub observation is verified only offline with simulated transports and interruption; real QEMU/firmware session behaviour is unverified.",
-    "Local patches, OSKext single compile and B0 reuse are reviewed statically; real Clang 24 object layout and link filelist remain unverified.",
-    "macOS native build and boot profiles both return 3 with explicit platform refusal and missing inputs; no downgrade or translation path exists.",
-    "Historical nine observations are archive review only; no v0.28 rerun was performed."
+    "Results apply to this build and verified input digests only; no content-trust validation, OS boot, IOKit matching or real-device claim is made.",
+    "experiment_sha override remains null because its validator requires 64 hex characters; records bind the experiment commit 5c069dcf... through base_sha instead.",
+    "layout.rebuild_identical=false denotes whole-collection byte difference limited to five __LINKEDIT path/string metadata ranges; C2 loaded segments are byte-identical.",
+    "Public report JSON files are sanitized projections: raw slices/values are replaced by SHA-256 digests, process launch credentials are omitted and event lists are reduced to invariant digests plus ordered (seq, kind, symbol, relative offset) outlines.",
+    "Read-only gdbstub observation is verified on real QEMU/firmware in this build; real devices and other firmware versions remain unverified.",
+    "linked_boot private suite cannot complete because the delivered archive omits ios-obj-running; fileset/provider/catalogue samples are absent."
   ]
 }
