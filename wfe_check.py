@@ -39,10 +39,10 @@ def sample(start, end, bit):
     }
 
 
-def inspect(case, first, word, timebase):
+def inspect(case, first, word, timebase, expected=TIMEBASE):
     last = first["_lab_done"]
     require(
-        last["X10"] == timebase == TIMEBASE, "counter frequency and ADT timebase differ"
+        last["X10"] == timebase == expected, "counter frequency and ADT timebase differ"
     )
     rate = RATES[case] or 1000000
     ticks = timebase // rate

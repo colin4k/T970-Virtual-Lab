@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.12 · XNU 早期时钟初始化已返回
+
+同一个 ARM64e 实验镜像在 QEMU 的 19.2、24、62.5 MHz 三组时基下完成了 24 组双向换算。下一步需要接入启动表中的 8 个回调函数。当前尚未启动调度器、完整 XNU 或 macOS，不能据此判断刷机包能否在真机上启动。
+
+[实验与 Linux 复现](docs/clock-0.12.md) · [时钟实测](reports/clock.json) · [启动表清单](reports/startup-inventory.json) · [内核续编](reports/build-kernel-0.12.json) · [回归测试](reports/tests-0.12.txt)
+
 ## v0.11 · 启动核完成拓扑解析并设置初始线程
 
 原始双簇解析将 CPU7 与 CPU4–6 合并。三簇适配版在同一份设备树上得到 4＋3＋1，指定 cpus=7 时得到 4＋3。三组均从 XNU 的 thread_bootstrap 返回，TPIDR_EL1 与初始线程地址一致。实验止于 rtclock_early_init 入口，尚未启动调度器或 macOS。

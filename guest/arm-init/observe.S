@@ -20,9 +20,16 @@ _lab_failed:
 #ifdef LAB_PLATFORM
 #ifdef LAB_WFE
 #ifdef LAB_BOOTCPU
+#ifdef LAB_CLOCK
+// XNU has returned from rtclock_early_init. Preserve the caller stack.
+.globl _kernel_debug_string_early
+_kernel_debug_string_early:
+    bl _lab_measure
+#else
 // Boundary after machine_set_current_thread and cpu_bootstrap.
 .globl _rtclock_early_init
 _rtclock_early_init:
+#endif
     mrs x18, TPIDR_EL1
 #else
 // Observe after the original XNU event configuration and /chosen lookups.

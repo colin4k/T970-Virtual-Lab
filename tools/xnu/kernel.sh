@@ -196,6 +196,36 @@ if [[ $action == kernel ]]; then
   fi
   common+=("UNIFDEF=$(realpath "$tool")")
   python3 "$(dirname "$0")/macos_target.py" "$source_dir" "$profile/patches/xnu-12377/macos-target-kernel.patch"
+  # Upstream Clang accepts the existing vector operand spelling. Apple's
+  # version macro is absent on Linux. Select that branch only in this header.
+  isa="$source_dir/osfmk/arm64/corecrypto/arm64_isa_compatibility.h"
+  vector=03f07affd1f9593fda19f32eaaa0ce9eca5b39d36e00d0f6ec1e0357357a861d
+  case "$(sha256sum "$isa" | cut -d' ' -f1)" in
+    77bb3477fb6a8063b458dadb890817e88a7052ef69adbcd159a1fa650f0ec6f9)
+      sed '40s/.*/#if defined(__clang__)/' "$isa" >"$isa.new"
+      echo "$vector  $isa.new" | sha256sum -c -
+      mv "$isa.new" "$isa" ;;
+    "$vector") ;;
+    *) echo "Unexpected arm64 assembler compatibility header" >&2; exit 2 ;;
+  esac
+  # mawk preserves nonportable escapes in printf strings. Make only the
+  # two generated C casts portable, keeping syscall definitions intact.
+  generator="$source_dir/bsd/kern/makesyscalls.sh"
+  portable=26bc5e1378a9951a732db3b1b4952798d1a3d84f44f3880b068847dcc9cf231f
+  case "$(sha256sum "$generator" | cut -d' ' -f1)" in
+    bd44c344880e121277d33c7539c05915a030a52c4ceab7c9f88e54f373293c67)
+      sed 's/\\(sy_call_t \*\\)/(sy_call_t *)/g' "$generator" >"$generator.new"
+      echo "$portable  $generator.new" | sha256sum -c -
+      chmod --reference="$generator" "$generator.new"
+      mv "$generator.new" "$generator" ;;
+    "$portable") ;;
+    *) echo "Unexpected syscall table generator" >&2; exit 2 ;;
+  esac
+  # Make depends only on the master, so invalidate stale broken output.
+  sysent="$base/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/init_sysent.c"
+  if [[ -f "$sysent" ]] && grep -qF '\(sy_call_t *\)' "$sysent"; then
+    mv "$sysent" "$sysent.mawk-$(date +%s)"
+  fi
   for table in "$base/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/bsd"/{,sys/}bsd.syscalls.master; do
     if [[ -f "$table" && ! -s "$table" ]]; then
       # Trigger make's existing generation rules in the disposable tree.

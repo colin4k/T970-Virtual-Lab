@@ -154,7 +154,10 @@ def build(
     platform=False,
     wfe=False,
     bootcpu=None,
+    clock=False,
 ):
+    if clock:
+        bootcpu = "tablet"
     wfe = wfe or bool(bootcpu)
     platform = platform or wfe
     pe = (ROOT / "out/pe-current").read_text().strip()
@@ -196,6 +199,32 @@ def build(
     if bootcpu:
         objects = [o for o in objects if o.name != "machine_routines.o"]
         objects.extend(boot_objects(work, folder, entry, cc, bootcpu == "tablet"))
+    if clock:
+        # boot_objects has already checked the digest of debug.c.
+        debug = work / "xnu-entry/osfmk/kern/debug.c"
+        (folder / "feature.inc").write_bytes(
+            b"".join(debug.read_bytes().splitlines(keepends=True)[2302:2307])
+        )
+        support = folder / "probe.o"
+        subprocess.run(
+            [
+                cc,
+                "-target",
+                "arm64e-apple-ios27.0",
+                "-ffreestanding",
+                "-fno-builtin",
+                "-mgeneral-regs-only",
+                "-Os",
+                "-I",
+                folder,
+                "-c",
+                SOURCE.parent / "clock/probe.c",
+                "-o",
+                support,
+            ],
+            check=True,
+        )
+        objects.extend([entry / "rtclock.o", support])
     for obj in objects:
         if arm64e(obj, 1) != 128:
             raise ValueError("wrong ARM64e object ABI")
@@ -216,6 +245,8 @@ def build(
         listing = SOURCE.parent / "wfe/unused.list"
     if bootcpu:
         listing = SOURCE.parent / "bootcpu/unused.list"
+    if clock:
+        listing = SOURCE.parent / "clock/unused.list"
     unused = listing.read_text().splitlines()
     if (
         not unused
@@ -237,6 +268,7 @@ def build(
             folder,
             *(["-DLAB_WFE"] if wfe else []),
             *(["-DLAB_BOOTCPU"] if bootcpu else []),
+            *(["-DLAB_CLOCK"] if clock else []),
             *(["-DLAB_PLATFORM"] if platform else []),
             *(["-DLAB_TRAP_CONTROL"] if control else []),
             "-c",
@@ -349,6 +381,21 @@ def build(
                 "_rtclock_early_init": "observe.o",
             }
         )
+    if clock:
+        required.update(
+            {
+                "_rtclock_early_init": "rtclock.o",
+                "_timebase_callback": "rtclock.o",
+                "_RTClockData": "data.o",
+                "_PE_register_timebase_callback": "pe_init.o",
+                "_kern_feature_override": "probe.o",
+                "_lab_samples": "probe.o",
+                "_lab_measure": "probe.o",
+                "_kernel_debug_string_early": "observe.o",
+                "_absolutetime_to_nanoseconds": "rtclock.o",
+                "_nanoseconds_to_absolutetime": "rtclock.o",
+            }
+        )
     for name, owner in required.items():
         if origins.get(name) != [owner]:
             raise ValueError(f"wrong provider for {name}")
@@ -371,6 +418,8 @@ def build(
         }
     if bootcpu:
         info["mode"] = "bootcpu-" + bootcpu
+    if clock:
+        info["mode"] = "clock"
     for key, value in (("build-info", info), ("manifest", manifest())):
         (folder / (key + ".json")).write_text(json.dumps(value, indent=2) + "\n")
 
@@ -383,6 +432,7 @@ if __name__ == "__main__":
     modes.add_argument("--trap-control", action="store_true")
     modes.add_argument("--platform", action="store_true")
     modes.add_argument("--bootcpu", choices=["reference", "tablet"])
+    modes.add_argument("--clock", action="store_true")
     modes.add_argument("--wfe", action="store_true")
     p.add_argument("--lib-stage", choices=("kernel", "runtime"), default="kernel")
     args = p.parse_args()
@@ -396,6 +446,8 @@ if __name__ == "__main__":
         output = work / "wfe"
     if args.bootcpu and not args.output:
         output = work / ("bootcpu-" + args.bootcpu)
+    if args.clock and not args.output:
+        output = work / "clock"
     if output.exists():
         p.error("use a fresh output directory")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -410,6 +462,7 @@ if __name__ == "__main__":
             args.platform,
             args.wfe,
             args.bootcpu,
+            args.clock,
         )
         folder.rename(output)
     print("Created", output)

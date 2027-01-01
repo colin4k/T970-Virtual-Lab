@@ -1,0 +1,111 @@
+{
+  "image_sha256": "baa0a5c79562612dd6b69871c436aa492cabf2fb6f03620739879d6bfddee302",
+  "startup_executed": false,
+  "entries": 49,
+  "through_locks": 35,
+  "through_locks_unavailable": 32,
+  "callbacks": [
+    {
+      "subsystem": "TUNABLES",
+      "symbol": "_kernel_startup_tunable_dt_init",
+      "entries": 3,
+      "unavailable": true
+    },
+    {
+      "subsystem": "TUNABLES",
+      "symbol": "_kernel_startup_tunable_init",
+      "entries": 11,
+      "unavailable": true
+    },
+    {
+      "subsystem": "TUNABLES",
+      "symbol": "_ml_unsafe_kernel_text_init",
+      "entries": 1,
+      "unavailable": false
+    },
+    {
+      "subsystem": "TIMEOUTS",
+      "symbol": "_machine_timeout_init",
+      "entries": 5,
+      "unavailable": true
+    },
+    {
+      "subsystem": "TIMEOUTS",
+      "symbol": "_ml_init_lock_timeout",
+      "entries": 1,
+      "unavailable": false
+    },
+    {
+      "subsystem": "LOCKS",
+      "symbol": "_compact_id_table_init",
+      "entries": 1,
+      "unavailable": false
+    },
+    {
+      "subsystem": "LOCKS",
+      "symbol": "_lck_attr_startup_init",
+      "entries": 1,
+      "unavailable": true
+    },
+    {
+      "subsystem": "LOCKS",
+      "symbol": "_lck_grp_startup_init",
+      "entries": 6,
+      "unavailable": true
+    },
+    {
+      "subsystem": "LOCKS",
+      "symbol": "_lck_mtx_startup_init",
+      "entries": 4,
+      "unavailable": true
+    },
+    {
+      "subsystem": "LOCKS",
+      "symbol": "_lck_rw_startup_init",
+      "entries": 1,
+      "unavailable": true
+    },
+    {
+      "subsystem": "LOCKS",
+      "symbol": "_usimple_lock_startup_init",
+      "entries": 1,
+      "unavailable": true
+    },
+    {
+      "subsystem": "PMAP_STEAL",
+      "symbol": "_cpu_data_startup_init",
+      "entries": 1,
+      "unavailable": false
+    },
+    {
+      "subsystem": "ZALLOC",
+      "symbol": "___zone_site_register",
+      "entries": 6,
+      "unavailable": true
+    },
+    {
+      "subsystem": "ZALLOC",
+      "symbol": "_thread_zone_startup",
+      "entries": 1,
+      "unavailable": false
+    },
+    {
+      "subsystem": "ZALLOC",
+      "symbol": "_zone_create_startup",
+      "entries": 1,
+      "unavailable": true
+    },
+    {
+      "subsystem": "SCHED",
+      "symbol": "_ml_bootstrap_processors",
+      "entries": 1,
+      "unavailable": false
+    },
+    {
+      "subsystem": "MACH_IPC",
+      "symbol": "_ipc_kobject_register_startup",
+      "entries": 4,
+      "unavailable": true
+    }
+  ]
+}

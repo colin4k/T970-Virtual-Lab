@@ -45,7 +45,7 @@ def trace(case):
     ]
 
 
-def state(case, data, blocks):
+def state(case, data, blocks, timebase=19200000):
     pe, clocks, soc, target = blocks
     # DEVELOPMENT_ARM64_BCM2837, XNU 12377.121.6. Verify ADT and argument
     # pointers at the offsets written by the pinned pe_init.o.
@@ -70,8 +70,8 @@ def state(case, data, blocks):
             "synthetic platform not identified",
         )
         require(
-            rates[:3] == (200000000, hz, 19200000)
-            and rates[9] == 19200000
+            rates[:3] == (200000000, hz, timebase)
+            and rates[9] == timebase
             and rates[12:15] == (200000000,) * 3
             and rates[15:18] == (hz,) * 3,
             "unexpected CPU, bus or timebase values "
@@ -96,7 +96,7 @@ def state(case, data, blocks):
     }
 
 
-def inspect(case, first, data, blocks):
+def inspect(case, first, data, blocks, timebase=19200000):
     pe = first["_PE_init_platform"]
     init = first["_SecureDTInit"]
     timer = first["_configure_timer_apple_regs"]
@@ -114,7 +114,7 @@ def inspect(case, first, data, blocks):
         and first["_wfe_timeout_configure"]["X30"] == pe["X30"] + 8,
         "missing platform return",
     )
-    result = state(case, data, blocks)
+    result = state(case, data, blocks, timebase)
     return {
         "platform_expert_executed": True,
         "platform_return_verified": True,

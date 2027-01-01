@@ -1,0 +1,21 @@
+{
+  "previous_casts": 1338,
+  "regenerated_matches_cast_fix": true,
+  "sources": {
+    "old": "b47b139f3658f6afa1f298dd3f2ece01d252841e71d943c47b43d9e66d7262f1",
+    "regenerated": "1196093934e6f7840cd4926b0dac29d73e94316112e8332f955eb0c6ca713457",
+    "standalone": "d33e75c2871339919c23794bed586fd64e3193cff3cf2cc6a1cb128e15e67d7e"
+  },
+  "objects": {
+    "init_sysent.o": {
+      "stage": "standalone",
+      "architecture": "arm64e",
+      "sha256": "be0b2f6b07d91f0817b5a6742bd244a490f49c41b48d5ee68d31d94c3d2cc5e4"
+    },
+    "sha256_compress_arm64.o": {
+      "stage": "kernel",
+      "architecture": "arm64e",
+      "sha256": "ec5f1c56dccc7eefcea7de5dd13616cae29e0a36003b8483b64c903a1d6d1755"
+    }
+  }
+}
