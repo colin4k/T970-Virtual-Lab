@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a read-only guest from two or four XNU objects and the lab harness."""
+"""Build a read-only guest from XNU objects and the lab harness."""
 
 import argparse
 import json
@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from bootstrap import ROOT, run, sha
+from topology import cpu_tree
 
 
 def arm64e(path, kind):
@@ -24,7 +25,7 @@ def arm64e(path, kind):
     return sub >> 24
 
 
-def bundle(work, folder, custom=False, kernel_objects=False):
+def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
     marker = (ROOT / "out/pe-current").read_text().strip()
     if not re.fullmatch(r"pexpert\.[A-Za-z0-9]+", marker):
         raise ValueError("build tools/build-pexpert.sh first")
@@ -45,9 +46,15 @@ def bundle(work, folder, custom=False, kernel_objects=False):
         raise ValueError("parser bundle changed")
     source = ROOT / "guest/pexpert"
     cc = work / "local/llvm/bin/clang" if custom else "clang"
+    tree = {
+        "control": "ios-obj-combined",
+        "tablet": "ios-obj-tablet",
+        "topology": "ios-obj-components",
+        "accounting": "ios-obj-components",
+    }
     bsd = (
         work
-        / ("ios-obj-custom" if custom else "ios-obj")
+        / tree.get(osfmk, "ios-obj-custom" if custom else "ios-obj")
         / "DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT"
     )
     ld = work / "local/CommandLineTools/usr/bin/ld"
@@ -75,6 +82,22 @@ def bundle(work, folder, custom=False, kernel_objects=False):
         objects.extend(parser_objects)
         info["pexpert_objects"] = {o.name: sha(o) for o in parser_objects}
         arch.append("-DLAB_KERNEL_OBJECTS")
+        if osfmk:
+            arch.append("-DLAB_OSFMK")
+            machine = bsd.parents[1] / "osfmk/DEVELOPMENT"
+            extra = [machine / "machine_routines_common.o"]
+            if osfmk in ("topology", "tablet"):
+                arch.append("-DLAB_TOPOLOGY")
+                extra = [machine / "topology_probe.o"]
+                adt = esp / "EFI/UniXNU/Payloads/kernel.macho.adt"
+                if osfmk == "tablet":
+                    arch.append("-DLAB_TABLET")
+                adt.write_bytes(cpu_tree(adt.read_bytes(), osfmk == "tablet"))
+            elif osfmk == "control":
+                arch.append("-DLAB_MEMORY_CONTROL")
+            objects.extend(extra)
+            info["osfmk_mode"] = osfmk
+            info["osfmk_objects"] = {o.name: sha(o) for o in extra}
         files = [source / "bsd.c"]
     else:
         files = [src / "gen/bootargs.c", src / "gen/device_tree.c", source / "bsd.c"]
@@ -155,6 +178,19 @@ def bundle(work, folder, custom=False, kernel_objects=False):
         "_PE_parse_boot_argn",
         "_SecureDTGetProperty",
     }
+    if osfmk:
+        if osfmk not in ("topology", "tablet"):
+            expected.update({"_ml_get_booter_memory_size", "_ml_get_current_core_type"})
+        if osfmk in ("topology", "tablet"):
+            expected.update(
+                {
+                    "_ml_parse_cpu_topology",
+                    "_ml_get_cpu_count",
+                    "_ml_get_cpu_number_local",
+                }
+            )
+    if osfmk == "tablet":
+        expected.add("_lab_verify_clusters")
     if not expected <= symbols:
         raise ValueError("missing linked symbol")
     info["linked_symbols"] = sorted(expected)
@@ -176,18 +212,25 @@ if __name__ == "__main__":
         action="store_true",
         help="use all four XNU Makefile objects from the custom build",
     )
+    p.add_argument(
+        "--osfmk",
+        choices=("control", "accounting", "topology", "tablet"),
+        help="compare memory accounting or parse the synthetic CPU tree",
+    )
     args = p.parse_args()
+    if args.osfmk:
+        args.kernel_objects = True
     if args.kernel_objects:
         args.custom = True
     work = args.work.resolve()
     output = args.output or work / ("bsd-custom" if args.custom else "bsd")
     if args.kernel_objects and args.output is None:
-        output = work / "kernel-objects"
+        output = work / ("osfmk-" + args.osfmk if args.osfmk else "kernel-objects")
     if output.exists():
         p.error("use a fresh output directory")
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         folder = Path(tmp) / "bundle"
         folder.mkdir()
-        bundle(work, folder, args.custom, args.kernel_objects)
+        bundle(work, folder, args.custom, args.kernel_objects, args.osfmk)
         folder.rename(output)
     print("Created", output)

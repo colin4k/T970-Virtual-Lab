@@ -21,7 +21,10 @@ def diagnostics(text):
     hits = {}
     for line in text.splitlines():
         if "No rule to make target" in line:
-            match = re.search(r"/xnu(?:-machine)?/([A-Za-z0-9_./+-]+)'", line)
+            match = re.search(
+                r"/xnu(?:-machine|-combined|-components|-thread-state|-tablet)?/([A-Za-z0-9_./+-]+)'",
+                line,
+            )
             if match and ".." not in match[1]:
                 hits.setdefault("missing_sources", set()).add(match[1])
         if "error:" not in line:
@@ -34,6 +37,13 @@ def diagnostics(text):
         sym = re.search(r"use of undeclared identifier '([A-Za-z0-9_]+)'", line)
         if sym:
             hits.setdefault("missing_definitions", set()).add(sym[1])
+        for label, pattern in (
+            ("missing_functions", r"call to undeclared function '([A-Za-z0-9_]+)'"),
+            ("missing_members", r"no member named '([A-Za-z0-9_]+)'"),
+        ):
+            match = re.search(pattern, line)
+            if match:
+                hits.setdefault(label, set()).add(match[1])
         if "file not found" in line:
             path = re.search(r"'([A-Za-z0-9_./+-]+\.h)' file not found", line)
             if path and not path[1].startswith(("/", ".")):
@@ -65,7 +75,9 @@ def object_inventory(folder):
     return result
 
 
-def inspect(work, log, baseline, machine=False):
+def inspect(work, log, baseline, machine=False, stage=None, exit_code=None):
+    if machine:
+        stage = "machine"
     for name, _, _, digest in inputs():
         verify(work / (name + ".tgz"), digest)
     suffix = "" if baseline else "-custom"
@@ -93,10 +105,21 @@ def inspect(work, log, baseline, machine=False):
             qualifier = "failed"
     xnu = (
         work
-        / ("ios-obj-machine" if machine else "ios-obj" + suffix)
+        / ("ios-obj-" + stage if stage else "ios-obj" + suffix)
         / "DEVELOPMENT_ARM64_BCM2837"
     )
+    if not xnu.is_dir():
+        raise ValueError("no XNU build directory for selected stage")
     inventory = object_inventory(xnu)
+    sources = work / ("xnu-" + stage if stage else "xnu")
+    checks = (
+        "arm/machine_routines_common.c",
+        "arm64/machine_routines.c",
+        "arm64/status.c",
+        "arm64/topology_probe.c",
+    )
+    osfmk = sources / "osfmk"
+    text = log.read_text(errors="replace")
     libs = {}
     for lib in ("libcc_kext.a", "libfirehose_kernel.a"):
         path = work / ("libs" + suffix) / lib
@@ -114,6 +137,16 @@ def inspect(work, log, baseline, machine=False):
         "target": "DEVELOPMENT_ARM64_BCM2837",
         "stock_clang_baseline": baseline,
         "osfmk_only": machine,
+        "stage": stage or "build",
+        "exit_code": exit_code,
+        "board_headers": {
+            name: sha(sources / "pexpert/pexpert/arm64" / name)
+            for name in ("BCM2837.h", "board_config.h")
+        },
+        "osfmk_sources": {
+            name: sha(osfmk / name) for name in checks if (osfmk / name).is_file()
+        },
+        "compiler_error_count": sum("error:" in line for line in text.splitlines()),
         "custom_clang_feature_probe": status,
         "four_argument_qualifier_probe": qualifier,
         "custom_compiler_version": subprocess.check_output(
@@ -151,13 +184,17 @@ def inspect(work, log, baseline, machine=False):
             if p
             in (
                 "osfmk/DEVELOPMENT/sleh.o",
+                "osfmk/DEVELOPMENT/status.o",
+                "osfmk/DEVELOPMENT/topology_probe.o",
+                "osfmk/DEVELOPMENT/machine_routines.o",
                 "osfmk/DEVELOPMENT/machine_routines_common.o",
             )
         },
-        "diagnostics": diagnostics(log.read_text(errors="replace")),
-        "kernel_link_output_present": (
-            xnu / "mach.development.bcm2837.unstripped"
-        ).is_file(),
+        "diagnostics": diagnostics(text),
+        "kernel_link_output_present": any(
+            (xnu / f"{prefix}.development.bcm2837.unstripped").is_file()
+            for prefix in ("kernel", "mach")
+        ),
         "kernel_boot_verified": False,
     }
 
@@ -168,8 +205,29 @@ if __name__ == "__main__":
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--baseline", action="store_true")
     mode.add_argument("--machine", action="store_true")
+    mode.add_argument(
+        "--combined", dest="stage", action="store_const", const="combined"
+    )
+    mode.add_argument(
+        "--components", dest="stage", action="store_const", const="components"
+    )
+    for name in ("tablet", "thread-state"):
+        mode.add_argument("--" + name, dest="stage", action="store_const", const=name)
+    p.add_argument(
+        "--exit-code", type=int, help="record make status if the build finished"
+    )
     p.add_argument("--log", type=Path, required=True)
     args = p.parse_args()
     print(
-        json.dumps(inspect(args.work, args.log, args.baseline, args.machine), indent=2)
+        json.dumps(
+            inspect(
+                args.work,
+                args.log,
+                args.baseline,
+                args.machine,
+                args.stage,
+                args.exit_code,
+            ),
+            indent=2,
+        )
     )

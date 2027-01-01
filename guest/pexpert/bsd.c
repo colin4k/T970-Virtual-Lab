@@ -10,6 +10,10 @@ uintptr_t __stack_chk_guard;
 _Noreturn void __stack_chk_fail(void) { panic("stack check"); }
 #endif
 
+#ifdef LAB_OSFMK
+#include "osfmk.c"
+#endif
+
 void kernel_test(boot_args *args) {
 #ifdef LAB_KERNEL_OBJECTS
     uintptr_t ticks;
@@ -31,6 +35,9 @@ void kernel_test(boot_args *args) {
         say("BSD: memchr + strsep value=971\n");
     else
         panic("BSD value");
+#if defined(LAB_OSFMK) && !defined(LAB_TOPOLOGY)
+    check_memory(args);
+#endif
     // The XNU pexpert parser independently reads the original buffer.
     lab_main(args);
 }

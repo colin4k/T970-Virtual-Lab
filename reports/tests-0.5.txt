@@ -1,0 +1,55 @@
+test_early_stop (test_handoff.Handoff.test_early_stop) ... ok
+test_fail_closed (test_handoff.Handoff.test_fail_closed) ... ok
+test_fault_must_return (test_handoff.Handoff.test_fault_must_return) ... ok
+test_guest (test_handoff.Handoff.test_guest) ... ok
+test_missing_bundle (test_handoff.Handoff.test_missing_bundle) ... ok
+test_positive (test_handoff.Handoff.test_positive) ... ok
+test_timeout (test_handoff.Handoff.test_timeout) ... ok
+test_trace (test_handoff.Handoff.test_trace) ... ok
+test_validation_must_pass (test_handoff.Handoff.test_validation_must_pass) ... ok
+test_conflict (test_handoff.MacAudit.test_conflict) ... ok
+test_all (test_lab.Lab.test_all) ... ok
+test_collision (test_lab.Lab.test_collision) ... ok
+test_cross (test_lab.Lab.test_cross) ... ok
+test_disk (test_lab.Lab.test_disk) ... ok
+test_esp (test_lab.Lab.test_esp) ... ok
+test_esp_qemu (test_lab.Lab.test_esp_qemu) ... ok
+test_header_bounds (test_lab.Lab.test_header_bounds) ... ok
+test_profiles (test_lab.Lab.test_profiles) ... ok
+test_sparse (test_lab.Lab.test_sparse) ... ok
+test_sparse_invalid (test_lab.Lab.test_sparse_invalid) ... ok
+test_stop (test_lab.Lab.test_stop) ... ok
+test_vm (test_lab.Lab.test_vm) ... ok
+test_md5 (test_lab.Odin.test_md5) ... ok
+test_members (test_lab.Odin.test_members) ... ok
+test_pit (test_lab.Odin.test_pit) ... ok
+test_accounting_regression (test_osfmk.MachineProbe.test_accounting_regression) ... ok
+test_board_limit_scoped (test_osfmk.MachineProbe.test_board_limit_scoped) ... ok
+test_cluster_change (test_osfmk.MachineProbe.test_cluster_change) ... ok
+test_compile_only (test_osfmk.MachineProbe.test_compile_only) ... ok
+test_osfmk_artifacts (test_osfmk.MachineProbe.test_osfmk_artifacts) ... ok
+test_pinned_inputs (test_osfmk.MachineProbe.test_pinned_inputs) ... ok
+test_topology_transcript (test_osfmk.MachineProbe.test_topology_transcript) ... ok
+test_wrong_cluster_guest (test_osfmk.MachineProbe.test_wrong_cluster_guest) ... ok
+test_component_only (test_pexpert.Evidence.test_component_only) ... ok
+test_guest (test_pexpert.Evidence.test_guest) ... ok
+test_malformed (test_pexpert.Evidence.test_malformed) ... ok
+test_pack_guard (test_pexpert.Evidence.test_pack_guard) ... ok
+test_registers (test_pexpert.Evidence.test_registers) ... ok
+test_report_redaction (test_pexpert.Evidence.test_report_redaction) ... ok
+test_unexpected_transcripts (test_pexpert.Evidence.test_unexpected_transcripts) ... ok
+test_build_diagnostics (test_xnu.KernelObjects.test_build_diagnostics) ... ok
+test_expected (test_xnu.KernelObjects.test_expected) ... ok
+test_four_object_marker (test_xnu.KernelObjects.test_four_object_marker) ... ok
+test_guest (test_xnu.KernelObjects.test_guest) ... ok
+test_kernel_inventory (test_xnu.KernelObjects.test_kernel_inventory) ... ok
+test_machine_diagnostics (test_xnu.KernelObjects.test_machine_diagnostics) ... ok
+test_macho_subtype (test_xnu.KernelObjects.test_macho_subtype) ... ok
+test_recorded_object_provenance (test_xnu.KernelObjects.test_recorded_object_provenance) ... ok
+test_source_lock (test_xnu.KernelObjects.test_source_lock) ... ok
+test_wrong_parser (test_xnu.KernelObjects.test_wrong_parser) ... ok
+
+----------------------------------------------------------------------
+Ran 50 tests in 85.235s
+
+OK

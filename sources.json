@@ -23,6 +23,8 @@
     "repo": "rui12366B/UniXNU-gts7xlwifi",
     "ref": "c7e2944c15122790c0bf8bcef392e2e7f3686793",
     "files": {
+      "dts/gts7xlwifi.dts": "4c0a5c181f681522102589286d855e0be23dc6bc",
+      "patches/xnu/t970-three-clusters.patch": "f6e69be2fdeb20ae07ec55ad81f64f6d48f30ad3",
       "board.toml": "866f8b49368ae0343d0f859aaabaa70c0a1bccaf",
       "README.md": "51092cb6bb55af96a25c27658cf93ff23e98f399"
     }

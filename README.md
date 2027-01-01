@@ -2,6 +2,14 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.5 · 在 QEMU 验证 SM-T970 的八核分组
+
+启动核在 8 vCPU、8 GiB 的 QEMU virt 环境中执行 XNU 拓扑解析代码，读出了 4＋3＋1 三个簇。将 CPU7 错分到第二簇后，程序识别到簇数异常并拒绝继续。另有独立的引导内存统计对照测试。仅验证了设备树和启动核执行路径，未启动其他核心、完整 XNU 或 macOS，无法预测三星真机验签结果。
+
+[实验和 Linux 复现步骤](docs/osfmk-0.5.md) · [八核结果](reports/osfmk-tablet.json) · [CPU7 错分反例](reports/cluster-negative.json) · [多组件编译记录](reports/build-combined.json) · [回归测试](reports/tests-0.5.txt)
+
+## 以往实验
+
 **v0.4 已在 QEMU 联合运行 XNU Makefile 编出的 4 个 ARM64e 目标文件。** 定制 Clang 24 编译的 BSD 和 pexpert 组件都读出了启动参数，两个场景结果符合预期。ld64 的 ARM64e ABI 警告从 6 条降至 0 条。完整 XNU 内核尚未链接，未启动 macOS，不能判断真机能否接受刷机包。
 
 [Clang 24 实验与复现](docs/clang24.md) · [内核编译](reports/xnu-clang24.json) · [四个目标文件的 QEMU 记录](reports/kernel-objects.json) · [42 项回归测试](reports/tests-clang24.txt)

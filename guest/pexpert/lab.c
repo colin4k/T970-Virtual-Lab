@@ -47,6 +47,9 @@ _Noreturn void panic(const char *msg,...) {
     for(;;) __asm__ volatile("wfe");
 }
 #define READ_REG(name) ({uint64_t v; __asm__ volatile("mrs %0, " #name:"=r"(v)); v;})
+#ifdef LAB_TOPOLOGY
+static void check_topology(void);
+#endif
 void lab_main(boot_args *args) {
     say("PE: ENTER\n");
     say("PE: ISAR1="); hex(READ_REG(ID_AA64ISAR1_EL1));
@@ -87,5 +90,8 @@ void lab_main(boot_args *args) {
     memcpy(range,val,16);
     if(range[1]!=0x4000 || range[0]-args->physBase>window-range[1] ||
        memcmp((void *)range[0],"DRAMDISK",8)) panic("ramdisk data");
+#ifdef LAB_TOPOLOGY
+    check_topology();
+#endif
     say("PE: RAMDisk=16384\nPE: XNU_PEXPERT_PASS\n");
 }

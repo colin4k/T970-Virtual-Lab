@@ -4,7 +4,7 @@ set -euo pipefail
 base=$PWD
 export GIT_CEILING_DIRECTORIES="$base"
 suffix=${LAB_SUFFIX:-}
-action=${1:?expected prepare, headers, libs, build or machine}
+action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state or tablet}
 sdk="$base/sdk"
 clt="$base/local/CommandLineTools/usr"
 xc="$base/local/XcodeDefault.xctoolchain/usr"
@@ -43,7 +43,7 @@ if [[ $action == prepare ]]; then
   done
   exit 0
 fi
-[[ $action == headers || $action == libs || $action == build || $action == machine ]] || exit 2
+[[ $action == headers || $action == libs || $action == build || $action == machine || $action == combined || $action == components || $action == thread-state || $action == tablet ]] || exit 2
 export XNU_TOOLCHAIN_BIN="$clt/bin $xc/bin"
 export CROSS_CLANG="${CROSS_CLANG:-$base/local/llvm/bin/clang}"
 [[ -x $CROSS_CLANG ]] || { echo "missing cross compiler" >&2; exit 2; }
@@ -70,9 +70,9 @@ if [[ $suffix == "-custom" ]]; then
     LD_KERNEL_LIBS="$sdk/usr/local/lib/kernel/libcc_kext.a")
 fi
 source_dir=xnu
-if [[ $action == machine ]]; then
-  source_dir=xnu-machine
-  suffix=-machine
+if [[ $action != build ]]; then
+  source_dir=xnu-$action
+  suffix=-$action
   if [[ ! -d $source_dir ]]; then
     tmp=$(mktemp -d "$base/experiment.XXXXXX")
     cp -R xnu/. "$tmp/"
@@ -80,13 +80,44 @@ if [[ $action == machine ]]; then
       (cd "$tmp" && git apply --check "$base/core/patches/xnu-12377/$patch.patch" && \
         git apply "$base/core/patches/xnu-12377/$patch.patch")
     done
-    # Isolate the first failing component. Still export headers from all components.
+    # Preserve the original all-component build unless a focused probe is requested.
     grep -qxF 'COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)' "$tmp/Makefile"
-    sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
-    # Ask the generated OSFMK makefile for both previous regressions first.
-    conf="$tmp/osfmk/conf/Makefile"
-    grep -qxF $'\t\tbuild_all' "$conf"
-    sed -i 's/^\t\tbuild_all$/\t\tsleh.o machine_routines_common.o build_all/' "$conf"
+    targets() {
+      local conf="$tmp/$1/conf/Makefile.template"
+      grep -qxF 'do_build_all:: do_all' "$conf"
+      sed -i "s/^do_build_all:: do_all$/do_build_all:: $2/" "$conf"
+    }
+    if [[ $action == components || $action == thread-state || $action == tablet ]]; then
+      # Stop at the requested objects. No kernel or global compilation database.
+      sed -i '/^do_build_all:: do_build_kernel$/d; /^do_build_all:: do_build_compile_commands_json$/d' "$tmp/makedefs/MakeInc.kernel"
+    fi
+    if [[ $action == thread-state ]]; then
+      # Compile-only declaration check. No key setup code, link or execution.
+      (cd "$tmp" && git apply -C2 --include=pexpert/pexpert/arm64/BCM2837.h \
+        "$base/core/patches/xnu-12377/native-pac-keys.patch")
+      grep -q '^#define HAS_NATIVE_PAC ' "$tmp/pexpert/pexpert/arm64/BCM2837.h"
+      sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
+      targets osfmk 'status.o sleh.o machine_routines_common.o'
+    elif [[ $action == components || $action == tablet ]]; then
+      (cd "$tmp" && git apply "$base/core/patches/xnu-12377/memwired-booter-size-accounting.patch")
+      sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk bsd pexpert/' "$tmp/Makefile"
+      targets bsd 'memchr.o strsep.o'
+      targets pexpert 'bootargs.o device_tree.o'
+      # Keep the full object for the build check. Link only the self-contained
+      # topology routines into the guest, without kernel startup registrations.
+      python3 "$(dirname "$0")/topology.py" "$tmp/osfmk/arm64" "$action"
+      echo 'osfmk/arm64/topology_probe.c standard' >>"$tmp/osfmk/conf/files.arm64"
+      if [[ $action == tablet ]]; then
+        targets osfmk 'topology_probe.o'
+      else
+        targets osfmk 'machine_routines_common.o machine_routines.o topology_probe.o'
+      fi
+    else
+      if [[ $action == machine ]]; then
+        sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = osfmk/' "$tmp/Makefile"
+      fi
+      targets osfmk 'sleh.o machine_routines_common.o do_all'
+    fi
     mv "$tmp" "$source_dir"
   fi
 fi

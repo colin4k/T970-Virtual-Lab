@@ -40,6 +40,10 @@ STAGES = (
     "libs",
     "build",
     "machine",
+    "combined",
+    "components",
+    "thread-state",
+    "tablet",
 )
 
 

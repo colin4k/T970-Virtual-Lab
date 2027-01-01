@@ -92,7 +92,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.4.0",
+        "version": "0.5.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -152,6 +152,12 @@ def execute(args):
                 *r["errors"],
                 flush=True,
             )
+            if r.get("accounting_wrap_observed"):
+                print(
+                    "  Control reproduced unsigned wrap for the excluded-memory sample."
+                )
+            if r.get("topology_verified"):
+                print(f"  OSFMK verified the {r['cpus']}-CPU tree on the boot CPU.")
             out["errors"].extend(r["errors"])
     heads = None
     if args.command in ("replay", "scan"):
@@ -205,7 +211,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.4.0 |",
+            "T970 Virtual Lab 0.5.0 |",
             result["layout"],
             "|",
             result["entries"],

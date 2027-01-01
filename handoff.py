@@ -54,10 +54,45 @@ def clean(data):
 KERNEL_MARK = "XNU-OBJECTS: BSD + pexpert"
 
 
-def verdict(log, case, kernel_objects=False):
+def machine_steps(mode):
+    if not mode or mode in ("topology", "tablet"):
+        return []
+    return [
+        "OSFMK: live=0000000000000000",
+        "OSFMK: unspecified=0000000008000000",
+        "OSFMK: extra=0000000004000000",
+        "OSFMK: excluded="
+        + ("ffffffffff000000" if mode == "control" else "0000000000000000"),
+    ]
+
+
+TOPOLOGY = [
+    "OSFMK: cpus=0000000000000004 clusters=0000000000000001",
+    "OSFMK: boot=0 local=0 map=0123 missing=4",
+]
+
+
+TABLET = [
+    "OSFMK: cpus=0000000000000008 clusters=0000000000000003",
+    "OSFMK: boot=0 local=0 map=00001112 masks=0f,70,80 missing=8",
+]
+
+
+def verdict(log, case, kernel_objects=False, osfmk=None):
     pe = case in PARSER_CASES
     require(pe or case in CASES, "unknown scenario")
     require(not kernel_objects or case in BSD_CASES, "unsupported kernel guest")
+    require(
+        osfmk is None
+        or (
+            kernel_objects and osfmk in ("control", "accounting", "topology", "tablet")
+        ),
+        "invalid OSFMK mode",
+    )
+    memory = machine_steps(osfmk)
+    cpus = TOPOLOGY if osfmk == "topology" and case not in NEGATIVE else []
+    if osfmk == "tablet" and case not in NEGATIVE:
+        cpus = TABLET
     steps = [APP, LOADER]
     if case == "validation":
         steps += [CHECK, VIDEO]
@@ -69,8 +104,8 @@ def verdict(log, case, kernel_objects=False):
             steps.append(KERNEL_MARK)
         if case in BSD_CASES:
             steps.append("BSD: memchr + strsep value=" + case[-3:])
-        steps += ["PE: ENTER", "PE: ISAR1="]
-        steps += [PE_REJECT] if case in NEGATIVE else PE_STEPS
+        steps += memory + ["PE: ENTER", "PE: ISAR1="]
+        steps += [PE_REJECT] if case in NEGATIVE else PE_STEPS[:2] + cpus + PE_STEPS[2:]
     else:
         steps += [REFUSED, BACK] if reject else ["owned=0x28000000", EXIT, PASS]
     found = []
@@ -86,6 +121,8 @@ def verdict(log, case, kernel_objects=False):
         reasons.append("missing or out of order: " + steps[len(found)])
     if log.count(KERNEL_MARK) != int(kernel_objects):
         reasons.append("unexpected kernel object marker")
+    if [line for line in log.splitlines() if "OSFMK:" in line] != memory + cpus:
+        reasons.append("unexpected OSFMK transcript")
     if FAILED.search(log):
         reasons.append("firmware or fixture failure")
     if log.count(APP) != 1 or log.count(LOADER) != 1 or log.count(ENTRY) != 1:
@@ -257,6 +294,8 @@ def run_case(case, config, efi=None, seconds=60, base=None):
             shutil.copyfile(payload / "bad-adt.macho.adt", payload / "kernel.macho.adt")
         details = validate_payload(esp, "qemu", config)
         inputs = hashes(esp)
+        if case in BSD_CASES and info.get("osfmk_mode") == "tablet":
+            memory, cpus = config["tablet"]["dram_span_mib"], 8
         cmd = vm_command(exe, fw, "tcg", memory, cpus, [("esp", "fat:" + str(esp))])
         if case == "a55":
             cmd[cmd.index("-cpu") + 1] = "cortex-a55"
@@ -267,7 +306,23 @@ def run_case(case, config, efi=None, seconds=60, base=None):
             set(info["pexpert_objects"]) == {"bootargs.o", "device_tree.o"},
             "missing XNU parser object",
         )
-    result = verdict(log, case, kernel_objects)
+    mode = info.get("osfmk_mode") if kernel_objects else None
+    if mode is not None:
+        names = {"machine_routines_common.o"}
+        if mode in ("topology", "tablet"):
+            names = {"topology_probe.o"}
+        require(set(info.get("osfmk_objects", {})) == names, "unexpected OSFMK objects")
+    result = verdict(log, case, kernel_objects, mode)
+    if mode:
+        result["accounting_wrap_observed"] = (
+            "OSFMK: excluded=ffffffffff000000" in log.splitlines()
+        )
+        result["topology_verified"] = (
+            mode in ("topology", "tablet")
+            and case not in NEGATIVE
+            and result["passed"]
+            and stop == "terminal-marker"
+        )
     if stop != "terminal-marker":
         result["passed"] = False
         result["errors"].append(stop)
@@ -278,6 +333,7 @@ def run_case(case, config, efi=None, seconds=60, base=None):
         if x.startswith(
             (
                 "XNU-OBJECTS:",
+                "OSFMK:",
                 "BSD:",
                 "PE:",
                 "UEFI firmware",

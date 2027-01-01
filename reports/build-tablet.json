@@ -1,0 +1,82 @@
+{
+  "inputs_lock_sha256": "617927353a16755cb97f257b8516203b82d3fa8b2873a7e53ba748fb912aea8a",
+  "archives_verified": 12,
+  "target": "DEVELOPMENT_ARM64_BCM2837",
+  "stock_clang_baseline": false,
+  "osfmk_only": false,
+  "stage": "tablet",
+  "exit_code": 0,
+  "board_headers": {
+    "BCM2837.h": "33e8fe1389b95cc06e22763663dbb6d47d61d458c8534fd30dc140e843da88c7",
+    "board_config.h": "c74d601ffe0c7cad359c628d8ed36349b5c6df66c7ac7f4868e834f7bd4f3083"
+  },
+  "osfmk_sources": {
+    "arm/machine_routines_common.c": "c9cf3b1fff88648556d367aad36f1bcd2662737669779ab635bbea0e829a584d",
+    "arm64/machine_routines.c": "a1eb04ef6e17b597fbfedc41ff84558dcda18768fdb4f59f0dda242f9267800e",
+    "arm64/status.c": "770eb6df762274e6379e93aed10045f2464f64836df104d405c47a97076484a0",
+    "arm64/topology_probe.c": "d381d397d783984c654f1f46b3b214ced0c197bd5417745bd3d2f3230212c972"
+  },
+  "compiler_error_count": 0,
+  "custom_clang_feature_probe": "passed",
+  "four_argument_qualifier_probe": "passed",
+  "custom_compiler_version": "clang version 24.0.0git",
+  "cached_qualifier_patch_sha256": "a87561bc1b3ab9dd693a4e6a74bdf69677520b9e9da86fa327a8a46e1d837286",
+  "patched_compiler_objects": {
+    "XnuTypeSignature.cpp.o": "28a009f7f72a7fd4a7ee194132aac0f092b1f816feb554a2c922ccc556e573f3",
+    "ParseExprCXX.cpp.o": "81f0d453d534ffc30b71649f371935f64dc790c6348f2359a3ab82141ffc55d8",
+    "SemaDeclAttr.cpp.o": "eb72cc1fe669f404c43eb39f9e8f97b9596238988da5eff8da7279e173dea3f7",
+    "SemaTypeTraits.cpp.o": "23b9c5a755f63354b843d52af153f8c95119e41719d0cf83af0c63b30e92b3c3"
+  },
+  "sdk_header_files": 3280,
+  "kernel_libraries": {
+    "libcc_kext.a": {
+      "sha256": "774bd8d4a9c61be1d46127dfa2a80900cd77e051e6df5914f3ceb4fcb6df0ae7",
+      "arch": "arm64e"
+    },
+    "libfirehose_kernel.a": {
+      "sha256": "7c069366ba9894a8ff83153d053360c43397b64349fd6f41bec491a41f9ea96b",
+      "arch": "arm64e"
+    }
+  },
+  "kernel_object_count": 5,
+  "objects_by_component": {
+    "bsd": 2,
+    "osfmk": 1,
+    "pexpert": 2
+  },
+  "arm64e_object_count": 5,
+  "pexpert_dependencies": {
+    "pexpert/DEVELOPMENT/bootargs.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "51f06987ad2fcdf0a1b70acea4f0683e6abfa4a2bdf8c248055307b6937f8d49"
+    },
+    "pexpert/DEVELOPMENT/device_tree.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "76ac4c96afc2248f43bbb4497d53fe79dd11e76b7b1a48d2abdd134f1e7c5ab4"
+    }
+  },
+  "bsd_dependencies": {
+    "bsd/DEVELOPMENT/memchr.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "3f5236a16549ea3ea11722026a135590cb408f2acddcf6d212203fde7abb7c50"
+    },
+    "bsd/DEVELOPMENT/strsep.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "a16f8ad9faeb07662077a0d215ef605d809b1e269de465156e69326fb9af59ff"
+    }
+  },
+  "machine_checks": {
+    "osfmk/DEVELOPMENT/topology_probe.o": {
+      "subtype": 2,
+      "caps": 128,
+      "sha256": "596bec071c7e60a93bc8dd224a710515a7280dcbd472107dd9fc3dbc97fd4f38"
+    }
+  },
+  "diagnostics": {},
+  "kernel_link_output_present": false,
+  "kernel_boot_verified": false
+}
