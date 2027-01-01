@@ -1,0 +1,345 @@
+"""Cold-boot the unmodified XNU arm_init.o up to the platform expert call."""
+
+import hashlib
+import json
+import os
+import re
+import select
+import shutil
+import struct
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from boards import validate_payload, vm_command, vm_tools
+from handoff import APP, ENTRY, EXIT, FAILED, hashes
+from handoff import LOADER as DRIVER
+from inventory import HERE, require
+from native import COLD, LOADER, PA, VA, WINDOW, observe
+
+CASES = ("arm-970", "arm-971", "arm-trap")
+EARLY = ("_arm_init", "_OSRuntimeSignStructors", "_firstsegfromheader")
+AFTER = (
+    "_static_if_init",
+    "_memcpy",
+    "_cpu_data_init",
+    "_ml_default_jop_pid",
+    "_ml_default_rop_pid",
+    "_ml_default_jop_pid",
+    "_PE_init_platform",
+)
+CHECKS = (
+    *COLD,
+    *EARLY,
+    "_nextsegfromheader",
+    *AFTER,
+    "_lab_done",
+    "_lab_fault",
+    "_lab_unavailable",
+    "_lab_failed",
+)
+DATA = (
+    "_bootstrap_pagetables",
+    "_intstack_top",
+    "_const_boot_args",
+    "_BootArgs",
+    "_percpu_slot_cpu_data",
+)
+SIZE = 0x480
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def parse_words(text, address, size):
+    data = bytearray()
+    for line in text.splitlines():
+        pos, colon, values = line.partition(":")
+        require(
+            colon and int(pos, 16) == address + len(data), "noncontiguous QEMU read"
+        )
+        for value in values.split():
+            require(re.fullmatch("0x[0-9a-fA-F]{1,16}", value), "invalid QEMU read")
+            data.extend(struct.pack("<Q", int(value, 16)))
+    require(len(data) == size, "short QEMU read")
+    return bytes(data)
+
+
+def memory(channel, regions):
+    # Only bounded read commands on the private QEMU monitor pipes.
+    with (
+        open(channel.with_suffix(".in"), "r+b", buffering=0) as client,
+        open(channel.with_suffix(".out"), "r+b", buffering=0) as pipe,
+    ):
+        pending = bytearray()
+        deadline = time.monotonic() + 5
+
+        def receive():
+            while b"\n" not in pending:
+                require(
+                    select.select([pipe], [], [], max(0, deadline - time.monotonic()))[
+                        0
+                    ],
+                    "QMP timeout",
+                )
+                pending.extend(os.read(pipe.fileno(), 8192))
+                require(len(pending) <= 65536, "oversized QMP reply")
+            line, _, rest = pending.partition(b"\n")
+            pending[:] = rest
+            return json.loads(line)
+
+        def request(command, **args):
+            client.write(
+                json.dumps({"execute": command, "arguments": args}).encode() + b"\n"
+            )
+            for _ in range(10):
+                message = receive()
+                if "return" in message:
+                    return message["return"]
+                require("event" in message, "QEMU monitor command failed")
+            raise ValueError("no QMP reply")
+
+        require("QMP" in receive(), "missing QMP greeting")
+        request("qmp_capabilities")
+        values = []
+        for address, size in regions:
+            require(
+                size in (8, SIZE)
+                and PA <= address <= PA + WINDOW - size
+                and address % 8 == 0,
+                "outside test window",
+            )
+            text = request(
+                "human-monitor-command",
+                **{"command-line": f"xp /{size // 8}gx 0x{address:x}"},
+            )
+            values.append(parse_words(text, address, size))
+        return values
+
+
+def verify_copy(source, copy, pointer, dest, command):
+    require(len(source) == SIZE and source == copy, "boot arguments differ")
+    require(pointer == struct.pack("<Q", dest), "BootArgs does not point to the copy")
+    require(struct.unpack_from("<HH", copy) == (2, 2), "unexpected boot_args ABI")
+    require(
+        struct.unpack_from("<QQQ", copy, 8) == (VA, PA, WINDOW),
+        "unexpected RAM mapping",
+    )
+    tree, length = struct.unpack_from("<QI", copy, 0x60)
+    require(length > 0 and VA <= tree <= VA + WINDOW - length, "invalid ADT range")
+    require(copy[0x6C:].split(b"\0", 1)[0] == command.encode(), "unexpected argument")
+    return {
+        "bytes_equal": SIZE,
+        "source_sha256": digest(source),
+        "copy_sha256": digest(copy),
+        "global_pointer": hex(dest),
+        "adt_va": hex(tree),
+        "adt_bytes": length,
+        "command_line": command,
+    }
+
+
+def verify(boot, calls, first, sy, case, segments, read):
+    trap = case == "arm-trap"
+    command = "t970lab=" + ("971" if case == "arm-971" else "970")
+    require(
+        all(
+            boot.count(t) == 1
+            for t in (APP, DRIVER, ENTRY, EXIT, "DARWINBOOT: command line: " + command)
+        )
+        and not FAILED.search(boot),
+        "ambiguous or failed handoff",
+    )
+    addresses = LOADER.findall(boot)
+    require(len(addresses) == 1, "ambiguous loader addresses")
+    va, pa, args, entry, window = (int(v, 16) for v in addresses[0])
+    require(
+        (va, pa, window) == (VA, PA, WINDOW) and entry == sy["__start"] - VA + PA,
+        "wrong image mapping",
+    )
+    tail = ("_lab_unavailable", "_lab_failed") if trap else ("_lab_done",)
+    expected = [*COLD, *EARLY, *(["_nextsegfromheader"] * segments), *AFTER, *tail]
+    require(calls == expected, "unexpected arm_init path: " + str(calls[:28]))
+    high = args - PA + VA
+    dest = sy["_const_boot_args"]
+    require(
+        PA <= args <= PA + WINDOW - SIZE and dest + SIZE <= high,
+        "invalid or overlapping boot arguments",
+    )
+    require(
+        first["__start"]["X00"] == first["_start_first_cpu"]["X00"] == args,
+        "wrong loader argument",
+    )
+    require(
+        first["_set_mmu_ttb"]["X00"] == sy["_bootstrap_pagetables"] - VA + PA,
+        "page table mismatch",
+    )
+    arm = first["_arm_init"]
+    require(
+        arm["X00"] == high and arm["SP"] == sy["_intstack_top"],
+        "arm_init argument or stack mismatch",
+    )
+    require(
+        first["_OSRuntimeSignStructors"]["X00"]
+        == first["_firstsegfromheader"]["X00"]
+        == VA,
+        "wrong Mach-O header",
+    )
+    require(
+        first["_static_if_init"]["X00"] == high + 0x6C, "wrong command line address"
+    )
+    cp = first["_memcpy"]
+    require(
+        (cp["X00"], cp["X01"], cp["X02"]) == (dest, high, SIZE),
+        "unexpected boot_args copy",
+    )
+    require(
+        first["_cpu_data_init"]["X00"] == sy["_percpu_slot_cpu_data"],
+        "wrong boot CPU slot",
+    )
+    pe = first["_PE_init_platform"]
+    require(
+        pe["X00"] == 0 and pe["X01"] == dest and pe["SP"] == cp["SP"] < arm["SP"],
+        "unexpected platform expert arguments",
+    )
+    last = first[tail[-1]]
+    ttbr = sy["_bootstrap_pagetables"] - VA + PA
+    require(
+        last["X02"] & 1
+        and last["X03"] == ttbr
+        and last["X04"] == ttbr + 4096
+        and last["X05"] == 4,
+        "unexpected MMU state",
+    )
+    require(
+        last["X06"] == dest and last["X07"] == WINDOW, "invalid BootArgs global or size"
+    )
+    src, copy, pointer = read(
+        [(args, SIZE), (dest - VA + PA, SIZE), (sy["_BootArgs"] - VA + PA, 8)]
+    )
+    data = verify_copy(src, copy, pointer, dest, command)
+    require(last["X08"] == int(data["adt_va"], 16), "ADT pointer changed")
+    return {
+        "case": case,
+        "passed": True,
+        "errors": [],
+        "stop": "expected-trap" if trap else "before-platform-expert",
+        "arm_init_c_entered": True,
+        "cpu_data_init_returned": True,
+        "platform_expert_executed": False,
+        "xnu_booted": False,
+        "trap_observed": trap,
+        "boot_args": data,
+        "segments_visited": segments,
+        "trace": calls,
+        "entry_pc": hex(sy["_arm_init"]),
+        "physical_args": hex(args),
+        "virtual_args": hex(high),
+        "cpu_slot": hex(sy["_percpu_slot_cpu_data"]),
+        "platform_call": {"vm_initialized": pe["X00"], "args": hex(pe["X01"])},
+    }
+
+
+def image_map(image):
+    binary = image.read_bytes()
+    require(
+        struct.unpack_from("<4I", binary) == (0xFEEDFACF, 0x100000C, 0x80000002, 2),
+        "expected ARM64e executable",
+    )
+    count, size = struct.unpack_from("<II", binary, 16)
+    require(0 < count <= 128 and 32 + size <= len(binary), "bad Mach-O header")
+    cursor = 32
+    segments = 0
+    for _ in range(count):
+        kind, length = struct.unpack_from("<II", binary, cursor)
+        require(length >= 8 and cursor + length <= 32 + size, "bad load command")
+        segments += int(kind == 0x19)
+        cursor += length
+    require(cursor == 32 + size and segments > 0, "missing segments")
+    unused = (HERE / "guest/arm-init/unused.list").read_text().splitlines()
+    sy = {}
+    nm = subprocess.check_output(["llvm-nm", "-n", image], text=True)
+    for row in nm.splitlines():
+        fields = row.split()
+        if len(fields) == 3 and fields[2] in (*CHECKS, *DATA, *unused):
+            require(fields[2] not in sy, "duplicate symbol")
+            sy[fields[2]] = int(fields[0], 16)
+    require(set(sy) == {*CHECKS, *DATA, *unused}, "missing arm_init checkpoint")
+    require(
+        all(sy[name] == sy["_lab_unavailable"] for name in unused),
+        "unexpected out-of-scope provider",
+    )
+    watch = {sy[n] - (VA - PA if n in COLD else 0): n for n in CHECKS}
+    require(
+        len(watch) == len(set(CHECKS))
+        and all(VA <= v < VA + WINDOW for v in sy.values()),
+        "overlapping or unmapped symbols",
+    )
+    return sy, watch, segments
+
+
+def run_arm(case, config, efi=None, seconds=90, base=None):
+    require(case in CASES and 1 <= seconds <= 300, "invalid scenario")
+    root = base or HERE / "out/xnu"
+    trap = case == "arm-trap"
+    folder = root / ("arm-init-trap" if trap else "arm-init")
+    info = json.loads((folder / "build-info.json").read_text())
+    require(
+        info["full_kernel"] is False
+        and info["mode"] == "arm-init"
+        and info["trap_control"] is trap
+        and info["providers"]["_arm_init"] == "arm_init.o",
+        "wrong arm_init fixture",
+    )
+    exe, fw = vm_tools(efi, "tcg")
+    with tempfile.TemporaryDirectory(prefix="t970-init-") as tmp:
+        esp = Path(tmp) / "esp"
+        validate_payload(folder / "esp", "qemu", config)
+        shutil.copytree(folder / "esp", esp, symlinks=True)
+        validate_payload(esp, "qemu", config)
+        manifest = json.loads((folder / "manifest.json").read_text())
+        image = "EFI/UniXNU/Payloads/kernel.macho"
+        require(
+            manifest == hashes(esp) and info["image_sha256"] == manifest[image],
+            "fixture changed",
+        )
+        sy, watch, segments = image_map(esp / image)
+        cfg = esp / "EFI/UniXNU/unixnu.toml"
+        if case == "arm-971":
+            cfg.write_text(cfg.read_text().replace("t970lab=970", "t970lab=971"))
+        inputs = hashes(esp)
+        channel = Path(tmp) / "qmp"
+        for suffix in (".in", ".out"):
+            os.mkfifo(channel.with_suffix(suffix), 0o600)
+        cmd = vm_command(
+            exe,
+            fw,
+            "tcg",
+            config["tablet"]["dram_span_mib"],
+            8,
+            [("esp", "fat:" + str(esp))],
+        )
+        cmd += ["-qmp", "pipe:" + str(channel)]
+
+        def check(boot, calls, first, output):
+            require(not output, "unexpected test output")
+            return verify(
+                boot,
+                calls,
+                first,
+                sy,
+                case,
+                segments,
+                lambda spans: memory(channel, spans),
+            )
+
+        result = observe(cmd, watch, seconds, inspect_stop=check)
+    return {
+        **result,
+        "build": info,
+        "inputs": inputs,
+        "firmware_sha256": digest(fw.read_bytes()),
+        "qemu": subprocess.check_output([exe, "--version"], text=True).splitlines()[0],
+    }

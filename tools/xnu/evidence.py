@@ -29,7 +29,7 @@ def diagnostics(text):
     for line in text.splitlines():
         if "No rule to make target" in line:
             match = re.search(
-                r"/xnu(?:-machine|-combined|-components|-thread-state|-tablet|-entry|-kernel|-network)?/([A-Za-z0-9_./+-]+)'",
+                r"/xnu(?:-machine|-combined|-components|-thread-state|-tablet|-entry|-kernel|-network|-runtime)?/([A-Za-z0-9_./+-]+)'",
                 line,
             )
             if match and ".." not in match[1]:
@@ -151,6 +151,10 @@ def inspect(work, log, baseline, machine=False, stage=None, exit_code=None):
             (xnu / f"{prefix}.development.bcm2837.unstripped.noctf").is_file()
             for prefix in ("kernel", "mach")
         )
+    if stage == "runtime":
+        extra["runtime_objects"] = {
+            path: obj["sha256"] for path, obj in inventory.items()
+        }
     if stage in ("kernel", "network"):
         extra["header_adapter"] = {
             "patch_sha256": sha(
@@ -255,7 +259,7 @@ if __name__ == "__main__":
     mode.add_argument(
         "--components", dest="stage", action="store_const", const="components"
     )
-    for name in ("tablet", "thread-state", "entry", "kernel", "network"):
+    for name in ("tablet", "thread-state", "entry", "kernel", "network", "runtime"):
         mode.add_argument("--" + name, dest="stage", action="store_const", const=name)
     p.add_argument(
         "--exit-code", type=int, help="record make status if the build finished"

@@ -46,6 +46,7 @@ STAGES = (
     "entry",
     "kernel",
     "network",
+    "runtime",
     "tablet",
 )
 

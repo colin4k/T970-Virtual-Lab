@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.8 · 进入 XNU 原生 C 启动函数
+
+QEMU 启动核进入原始 arm_init.o，复制了 1152 字节的启动参数，并从 cpu_data_init 返回。通过 QEMU 监视器读回的两份数据逐字节相同。实验在调用 PE_init_platform 时由观察程序接管。完整 XNU、macOS 和真机兼容性仍未验证。
+
+[实验与 Linux 复现](docs/arm-init-0.8.md) · [C 入口记录](reports/arm-init.json) · [独立运行库复测](reports/arm-init-runtime.json) · [完整构建进度](reports/build-kernel-0.8.json) · [回归测试](reports/tests-0.8.txt)
+
 ## v0.7 · 从 XNU 冷启动汇编进入高位虚拟地址
 
 云端 QEMU 已执行 XNU 的 `__start` 和页表切换代码。启动参数、代码、设备树和栈的四项地址转换全部通过，参数解析测试也在新地址空间中返回。实验程序在 `arm_init` 处接管，尚未执行完整 XNU 的 C 初始化或启动 macOS。

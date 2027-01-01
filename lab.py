@@ -8,6 +8,8 @@ import sys
 import tarfile
 from pathlib import Path
 
+from arm_start import CASES as ARM_CASES
+from arm_start import run_arm
 from boards import boards, smoke, validate_payload
 from cpu_features import cpuinfo
 from handoff import BSD_CASES, CASES, PE_CASES, run_case
@@ -66,6 +68,11 @@ def parser():
     cpu.add_argument("file", type=Path, help="saved /proc/cpuinfo or - for stdin")
     for name, cases, desc in (
         ("handoff", CASES, "run the synthetic DarwinBoot guest"),
+        (
+            "arm-init",
+            ARM_CASES,
+            "trace XNU C startup until the platform expert boundary",
+        ),
         ("native", BSD_CASES, "trace cold entry and virtual-address parser"),
         ("bsd", BSD_CASES, "run ARM64e kernel object checks"),
         ("pexpert", PE_CASES, "run standalone XNU parser tests"),
@@ -75,7 +82,9 @@ def parser():
         boot.add_argument(
             "--bundle",
             type=Path,
-            help="trusted local build folder with esp/ and manifest.json",
+            help="parent of arm-init and arm-init-trap"
+            if name == "arm-init"
+            else "trusted local build folder with esp/ and manifest.json",
         )
         boot.add_argument("--seconds", type=int, default=60)
         boot.add_argument("--efi", type=Path)
@@ -94,7 +103,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.7.0",
+        "version": "0.8.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -141,16 +150,19 @@ def execute(args):
                 data = f.read((1 << 20) + 1)
         out["cpuinfo"] = cpuinfo(data)
         print(json.dumps(out["cpuinfo"], indent=2))
-    if args.command in ("handoff", "pexpert", "bsd", "native"):
+    if args.command in ("handoff", "pexpert", "bsd", "native", "arm-init"):
         cases = {
             "handoff": CASES,
             "pexpert": PE_CASES,
             "bsd": BSD_CASES,
             "native": BSD_CASES,
+            "arm-init": ARM_CASES,
         }[args.command]
         out[args.command] = []
         for case in cases if args.case == "all" else (args.case,):
-            runner = run_native if args.command == "native" else run_case
+            runner = {"native": run_native, "arm-init": run_arm}.get(
+                args.command, run_case
+            )
             r = runner(case, cfg, args.efi, args.seconds, args.bundle)
             out[args.command].append(r)
             print(
@@ -164,7 +176,11 @@ def execute(args):
                 print(
                     "  Control reproduced unsigned wrap for the excluded-memory sample."
                 )
-            if r.get("mmu_verified"):
+            if r.get("arm_init_c_entered"):
+                print(
+                    "  XNU arm_init copied 1152 bytes. CPU data initialized. Stopped before platform expert."
+                )
+            elif r.get("mmu_verified"):
                 print(
                     "  XNU assembly switched to virtual addressing. Lab parser returned. No XNU C startup."
                 )
@@ -227,7 +243,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.7.0 |",
+            "T970 Virtual Lab 0.8.0 |",
             result["layout"],
             "|",
             result["entries"],

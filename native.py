@@ -172,7 +172,7 @@ def verify(boot, case, symbols, calls, first, output):
     }
 
 
-def observe(cmd, watch, seconds):
+def observe(cmd, watch, seconds, *, inspect_stop=None):
     # Only log CPU state at the selected block entries. Guest output bytes
     # arrive via x0 at lab_put. Keep host memory and elapsed time bounded.
     filt = ",".join(hex(pc) + "+4" for pc in watch)
@@ -210,9 +210,13 @@ def observe(cmd, watch, seconds):
                     and trace.endswith(b"\n")
                     and trace.splitlines()[-1].startswith(b"PSTATE=")
                 ):
-                    return clean(serial), *decode(
-                        trace.decode("ascii", errors="replace"), watch
+                    result = (
+                        clean(serial),
+                        *decode(trace.decode("ascii", errors="replace"), watch),
                     )
+                    if inspect_stop is not None:
+                        return inspect_stop(*result)
+                    return result
         finally:
             if proc.poll() is None:
                 proc.kill()
