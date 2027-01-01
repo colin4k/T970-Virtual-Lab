@@ -705,7 +705,6 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
         folder = Path(td) / "private"
         folder.mkdir()
         private_source = folder / "kern_trustcache.c"
-        private_source.parent.mkdir(parents=True)
         private_source.write_bytes(source.read_bytes())
         if group in ("shift", "reserve"):
             patch_path = HERE / "tools/xnu" / f"trustcache-{group}.patch"
