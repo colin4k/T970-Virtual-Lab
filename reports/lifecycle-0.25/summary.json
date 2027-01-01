@@ -1,0 +1,154 @@
+{
+  "boots": 8,
+  "totals": {
+    "snapshots": 48,
+    "source_starts": 8,
+    "client_requests": 24,
+    "client_starts": 18,
+    "client_failures": 12,
+    "client_successes": 6,
+    "already_started_client_requests": 6
+  },
+  "requests": 40,
+  "order": [
+    "StartProbe",
+    "TickSource",
+    "StartProbe",
+    "StartProbe",
+    "TickSource"
+  ],
+  "states_include_initial": true,
+  "per_boot": {
+    "attempt1": {
+      "boots": 2,
+      "source_starts": 1,
+      "client_starts": 1,
+      "counter_reads": [
+        1
+      ],
+      "load_results": [
+        "0x0",
+        "0x0",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "client_state": [
+        "registered",
+        "started",
+        "started",
+        "started",
+        "started",
+        "started"
+      ],
+      "source_state": [
+        "registered",
+        "started",
+        "started",
+        "started",
+        "started",
+        "started"
+      ]
+    },
+    "attempt2": {
+      "boots": 2,
+      "source_starts": 1,
+      "client_starts": 2,
+      "counter_reads": [
+        2,
+        1
+      ],
+      "load_results": [
+        "0xdc008017",
+        "0x0",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "client_state": [
+        "registered",
+        "loaded-not-started",
+        "loaded-not-started",
+        "started",
+        "started",
+        "started"
+      ],
+      "source_state": [
+        "registered",
+        "started",
+        "started",
+        "started",
+        "started",
+        "started"
+      ]
+    },
+    "attempt3": {
+      "boots": 2,
+      "source_starts": 1,
+      "client_starts": 3,
+      "counter_reads": [
+        3,
+        2,
+        1
+      ],
+      "load_results": [
+        "0xdc008017",
+        "0x0",
+        "0xdc008017",
+        "0x0",
+        "0x0"
+      ],
+      "client_state": [
+        "registered",
+        "loaded-not-started",
+        "loaded-not-started",
+        "loaded-not-started",
+        "started",
+        "started"
+      ],
+      "source_state": [
+        "registered",
+        "started",
+        "started",
+        "started",
+        "started",
+        "started"
+      ]
+    },
+    "attempt4": {
+      "boots": 2,
+      "source_starts": 1,
+      "client_starts": 3,
+      "counter_reads": [
+        4,
+        3,
+        2
+      ],
+      "load_results": [
+        "0xdc008017",
+        "0x0",
+        "0xdc008017",
+        "0xdc008017",
+        "0x0"
+      ],
+      "client_state": [
+        "registered",
+        "loaded-not-started",
+        "loaded-not-started",
+        "loaded-not-started",
+        "loaded-not-started",
+        "loaded-not-started"
+      ],
+      "source_state": [
+        "registered",
+        "started",
+        "started",
+        "started",
+        "started",
+        "started"
+      ]
+    }
+  },
+  "all_stop_at": "image4-unavailable",
+  "boot_complete_verified": false
+}

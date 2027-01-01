@@ -12,7 +12,10 @@ else:
     import verify_provider as build
 
 
-def link(work, root, report, out, *, member=False, probe=False, duo=False):
+def link(
+    work, root, report, out, *, member=False, probe=False, duo=False, lifecycle=False
+):
+    build.check(not lifecycle or duo, "lifecycle requires duo")
     build.check(not duo or probe, "duo requires probe")
     build.check(not probe or member, "probe requires member")
     meta = json.loads(report.read_text())
@@ -49,7 +52,9 @@ def link(work, root, report, out, *, member=False, probe=False, duo=False):
                 from .probe_build import prepare
             else:
                 from probe_build import prepare
-            filelist, reserve = prepare(work, base, out, env, filelist, duo=duo)
+            filelist, reserve = prepare(
+                work, base, out, env, filelist, duo=duo, lifecycle=lifecycle
+            )
         build.relink(
             base,
             filelist,
@@ -86,7 +91,11 @@ def link(work, root, report, out, *, member=False, probe=False, duo=False):
         **({"member_offset": 16384} if member else {}),
         "threaded_relink_identical": True,
         "undefined_symbols": 0,
-        **({"probe_sha256": build.sha(out / "probe.o")} if probe else {}),
+        **(
+            {"probe_sha256": build.sha(out / "probe.o")}
+            if probe and not lifecycle
+            else {}
+        ),
         **(
             {
                 "sources": {
@@ -94,7 +103,17 @@ def link(work, root, report, out, *, member=False, probe=False, duo=False):
                     for name in ("source", "reject")
                 }
             }
-            if duo
+            if duo and not lifecycle
+            else {}
+        ),
+        **(
+            {
+                "attempts": [
+                    build.sha(out / f"attempt{count}.o") for count in range(1, 5)
+                ],
+                "source_sha256": build.sha(out / "source.o"),
+            }
+            if lifecycle
             else {}
         ),
         "chained_boot_verified": False,
@@ -116,6 +135,11 @@ if __name__ == "__main__":
     p.add_argument(
         "--duo", action="store_true", help="build a consumer and both provider variants"
     )
+    p.add_argument(
+        "--lifecycle",
+        action="store_true",
+        help="trace repeated synchronous requests and state snapshots",
+    )
     a = p.parse_args()
     build.check(not a.json.exists(), "use a new report path")
     result = link(
@@ -126,6 +150,7 @@ if __name__ == "__main__":
         member=a.member,
         probe=a.probe,
         duo=a.duo,
+        lifecycle=a.lifecycle,
     )
     with a.json.open("x") as f:
         f.write(json.dumps(result, indent=2) + "\n")

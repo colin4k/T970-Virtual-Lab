@@ -15,16 +15,13 @@ LOAD_ERROR = 0xDC008015  # kOSKextReturnDependencyLoadError in OSKextLib.h
 RESULTS = {"paired": 0, "incompatible": DEPENDENCIES, "reject": LOAD_ERROR}
 
 
-def check_one(run, link, mode):
+def check_members(run, mode, kernel_hash, client_hash, source_hash):
     layout, kernel, events = run["layout"], run["kernel"], run["path"]
     mod = layout["module"]
     source = mod["source"]
-    good = mode == "paired"
-    started = mode != "incompatible"
-    variant = "reject" if mode == "reject" else "source"
     require(
         layout["sha256"] == kernel["sha256"]
-        and kernel["member_sha256"] == link["chained_sha256"]
+        and kernel["member_sha256"] == kernel_hash
         and kernel["link_format"] == "fileset"
         and kernel["undefined_symbols"] == 0
         and layout["entries"] == [NAME, lab.BUNDLE, lab.SOURCE]
@@ -34,8 +31,8 @@ def check_one(run, link, mode):
         and layout["lab_executables"] == 2
         and layout["external_extensions"] == 0
         and mod["mode"] == mode
-        and mod["object_sha256"] == link["probe_sha256"]
-        and source["object_sha256"] == link["sources"][variant]
+        and mod["object_sha256"] == client_hash
+        and source["object_sha256"] == source_hash
         and mod["imported"] == lab.ADJUST
         and source["imported"] == lab.CLOCK
         and source["callbacks"] == mod["callbacks"] == 2
@@ -54,6 +51,40 @@ def check_one(run, link, mode):
         and events.count("initWithInfo") == events.count("initWithInfo.return") == 3,
         "registration failed",
     )
+
+
+def check_stop(run):
+    events = run["path"]
+    post = run["provider"]
+    require(
+        post["post_status"] == 0
+        and post["post_test_entries"] == 19
+        and post["post_sequence_complete"]
+        and post["default_post_mode"]
+        and post["img4_register_entries"] == post["amfi_register_entries"] == 0
+        and events[-1] == "_trust_cache_runtime_init"
+        and run["stop"]["kind"] == "panic"
+        and run["stop"]["reason"] == "image4-unavailable"
+        and not any(
+            run[k] for k in ("matching_entry", "bsd_entry", "boot_complete_verified")
+        ),
+        "unexpected stop",
+    )
+
+
+def check_one(run, link, mode):
+    events = run["path"]
+    good = mode == "paired"
+    started = mode != "incompatible"
+    variant = "reject" if mode == "reject" else "source"
+    check_members(
+        run,
+        mode,
+        link["chained_sha256"],
+        link["probe_sha256"],
+        link["sources"][variant],
+    )
+    check_stop(run)
     require(
         events.count("loadKernelExternalComponents")
         == events.count("probe_result")
@@ -118,21 +149,6 @@ def check_one(run, link, mode):
         and p["callback_results"] == ([0, 0] if good else [5] if started else [])
         and p["load_results"] == [RESULTS[mode]],
         "unexpected callback or load status",
-    )
-    post = run["provider"]
-    require(
-        post["post_status"] == 0
-        and post["post_test_entries"] == 19
-        and post["post_sequence_complete"]
-        and post["default_post_mode"]
-        and post["img4_register_entries"] == post["amfi_register_entries"] == 0
-        and events[-1] == "_trust_cache_runtime_init"
-        and run["stop"]["kind"] == "panic"
-        and run["stop"]["reason"] == "image4-unavailable"
-        and not any(
-            run[k] for k in ("matching_entry", "bsd_entry", "boot_complete_verified")
-        ),
-        "unexpected stop",
     )
 
 

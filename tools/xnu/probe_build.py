@@ -1,4 +1,4 @@
-"""Compile the lab's start callback and request it once in a private XNU build."""
+"""Compile the lab's start callback and run the selected requests in a private XNU build."""
 
 import json
 import subprocess
@@ -12,7 +12,7 @@ else:
 BOOTSTRAP = "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7"
 
 
-def prepare(work, base, out, env, objects, *, duo=False):
+def prepare(work, base, out, env, objects, *, duo=False, lifecycle=False):
     original = work / "xnu-kernel/libsa/bootstrap.cpp"
     build.check(build.sha(original) == BOOTSTRAP, "unexpected libsa source")
     cpp = out / "bootstrap.cpp"
@@ -29,13 +29,15 @@ def prepare(work, base, out, env, objects, *, duo=False):
 }
 static void bootstrapRecordStartupExtensions(void);""",
     )
-    cpp.write_text(
-        text.replace(
-            anchor,
-            anchor
-            + '\n\tlab_probe_result(OSKext::loadKextWithIdentifier("org.t970lab.StartProbe", false));',
+    request = 'lab_probe_result(OSKext::loadKextWithIdentifier("org.t970lab.StartProbe", false));'
+    if lifecycle:
+        marker = "static void bootstrapRecordStartupExtensions(void);"
+        build.check(text.count(marker) == 1, "missing lifecycle anchor")
+        text = text.replace(
+            marker, Path(__file__).with_name("lifecycle.inc").read_text() + marker
         )
-    )
+        request = "lab_lifecycle();"
+    cpp.write_text(text.replace(anchor, anchor + "\n\t" + request))
     old = base / "libsa/DEVELOPMENT/bootstrap.cpo"
     row = json.loads(Path(str(old) + ".json").read_text().strip().rstrip(","))
     cmd = row["arguments"]
@@ -73,8 +75,19 @@ static void bootstrapRecordStartupExtensions(void);""",
         subprocess.run([*flags, *args, source, "-o", out / name], env=env, check=True)
 
     if duo:
-        compile_object(src, "probe.o", "-DLAB_CONSUMER")
-        for name, status in [("source", 0), ("reject", 5)]:
+        if lifecycle:
+            for count in range(1, 5):
+                compile_object(
+                    src,
+                    f"attempt{count}.o",
+                    "-DLAB_CONSUMER",
+                    f"-DLAB_READY_ON={count}",
+                )
+        else:
+            compile_object(src, "probe.o", "-DLAB_CONSUMER")
+        for name, status in (
+            [("source", 0)] if lifecycle else [("source", 0), ("reject", 5)]
+        ):
             compile_object(
                 src.with_name("tick_source.c"),
                 name + ".o",

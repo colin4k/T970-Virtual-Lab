@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 import lab_module
+import lifecycle
 import prelink_trace
 import provider_trace
 import running_check
@@ -467,16 +468,27 @@ def experiment(
                 and link["undefined_symbols"] == 0,
                 "probe build mismatch",
             )
-            obj = pinned(image.with_name("probe.o"), link["probe_sha256"])
             require(
-                ("sources" in link) == (probe_mode in lab_module.DUO),
-                "probe mode and build mismatch",
+                ("attempts" in link)
+                == (probe_mode in lifecycle.MODES)
+                == ("_lab_state_snapshot" in sy),
+                "lifecycle build mismatch",
             )
-            if probe_mode in lab_module.DUO:
-                variant = "reject" if probe_mode == "reject" else "source"
-                source_obj = pinned(
-                    image.with_name(variant + ".o"), link["sources"][variant]
+            if probe_mode in lifecycle.MODES:
+                idx = lifecycle.MODES.index(probe_mode)
+                obj = pinned(image.with_name(probe_mode + ".o"), link["attempts"][idx])
+                source_obj = pinned(image.with_name("source.o"), link["source_sha256"])
+            else:
+                obj = pinned(image.with_name("probe.o"), link["probe_sha256"])
+                require(
+                    ("sources" in link) == (probe_mode in lab_module.DUO),
+                    "probe mode and build mismatch",
                 )
+                if probe_mode in lab_module.DUO:
+                    variant = "reject" if probe_mode == "reject" else "source"
+                    source_obj = pinned(
+                        image.with_name(variant + ".o"), link["sources"][variant]
+                    )
         binary, layout = assemble(
             fileset,
             source,
@@ -618,7 +630,9 @@ if __name__ == "__main__":
         "--probe-link", type=Path, help="link report from kc_link.py --member --probe"
     )
     p.add_argument(
-        "--probe-mode", choices=("ready", "missing", *lab_module.DUO), default="ready"
+        "--probe-mode",
+        choices=("ready", "missing", *lab_module.DUO, *lifecycle.MODES),
+        default="ready",
     )
     p.add_argument("--seconds", type=int, default=150)
     p.add_argument("--json", type=Path, required=True)

@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.25 · XNU 在扩展启动失败后保留哪些状态
+
+云端 QEMU 的八次冷启动共发出 40 次加载请求。StartProbe 启动失败后仍处于已加载状态，重试能读到前一次留下的计数。它一旦启动成功，重复请求就不再执行启动回调。TickSource 每次冷启动只启动一次。八次启动最终均停在信任缓存初始化，仍缺少 Image4 接口。
+
+[研究与复现](docs/lifecycle-0.25.md) · [八次冷启动对照](reports/lifecycle-0.25/summary.json) · [内核状态观察代码](tools/xnu/lifecycle.inc) · [回归测试](reports/tests-0.25.txt)
+
 ## v0.24 · XNU 按依赖顺序启动两个实验扩展
 
 云端 QEMU 的六次冷启动验证了正常调用、依赖版本不兼容和提供方启动失败。正常组中，XNU 先启动 TickSource，再启动 StartProbe。StartProbe 跨扩展传入 970，取得 993。两个失败组都没有执行调用方的启动函数。所有启动仍因缺少 Image4 接口停在信任缓存初始化。

@@ -5,6 +5,7 @@ import plistlib
 import re
 import struct
 
+import lifecycle
 from inventory import require
 
 BUNDLE = "org.t970lab.StartProbe"
@@ -17,7 +18,7 @@ SLOTS = ("__LAB_HEADER", "__LAB_CONST", "__LAB_CODE", "__LAB_DATA")
 SIZE = 16384
 
 
-def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK):
+def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK, attempt=0):
     """Only the two-section clang output of our compiled lab probes is supported."""
 
     def read(fmt, at):
@@ -63,6 +64,12 @@ def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK):
         [s for s in symbols if s[1] == 1] == [(imported, 1, 0, 0)],
         "unexpected imports",
     )
+    require(
+        not attempt or (1 <= attempt <= 4 and imported == ADJUST and bundle == BUNDLE),
+        "wrong lifecycle object",
+    )
+    bias = 4 if attempt else 0
+    seen = set()
     parts = []
     relocs = {}
     for i, name in enumerate((b"__text", b"__data")):
@@ -76,7 +83,7 @@ def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK):
             and at <= offset
             and offset + n <= rel
             and rel + num * 8 <= sy
-            and num == i + 1,
+            and num == (4 if attempt and not i else i + 1),
             "wrong probe sections",
         )
         parts.append(bytearray(raw[offset : offset + n]))
@@ -88,6 +95,11 @@ def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK):
                 sym not in relocs and pos % 4 == 0 and pos + (8 if i else 4) <= n,
                 "invalid relocation",
             )
+            if attempt and not i and sym == lifecycle.COUNTER:
+                lifecycle.relocation(
+                    parts[0], seen, pos, bits >> 24, (sym, kind, sec, value)
+                )
+                continue
             require(
                 bits >> 24 == (0xBE if i else 0x2D), "unexpected arm64 relocation type"
             )
@@ -103,14 +115,22 @@ def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK):
                 require(sym == imported, "unexpected call")
             relocs[sym] = (pos, value)
     code, data = parts
+    if attempt:
+        require(
+            len(code) == 108
+            and seen == set(lifecycle.OPS)
+            and data[:4] == struct.pack("<I", attempt)
+            and relocs.get(ADJUST) == (32, 0),
+            "bad countdown data",
+        )
     require(
-        len(data) == 196
-        and data[16:80].rstrip(b"\0") == bundle.encode()
+        len(data) == 196 + bias
+        and data[bias + 16 : bias + 80].rstrip(b"\0") == bundle.encode()
         and set(relocs) == {imported, "_probe_start", "_probe_stop"}
         and relocs["_probe_start"][1] <= relocs[imported][0] < relocs["_probe_stop"][1]
-        and ("_kmod_info", 15, 2, len(code)) in symbols
-        and relocs["_probe_start"][0] == 180
-        and relocs["_probe_stop"][0] == 188,
+        and ("_kmod_info", 15, 2, len(code) + bias) in symbols
+        and relocs["_probe_start"][0] == 180 + bias
+        and relocs["_probe_stop"][0] == 188 + bias,
         "wrong kmod ABI",
     )
     exports = [s for s in symbols if s[0] == ADJUST and s[1] != 1]
@@ -161,7 +181,7 @@ def metadata(header, kmod, mode, source=None):
         }
     )
     if source is not None:
-        require(mode in DUO, "unknown pair fixture")
+        require(mode in DUO + lifecycle.MODES, "unknown pair fixture")
         consumer = records[-1]
         # Register consumer first to distinguish dictionary order from startup order.
         records.append(
@@ -207,14 +227,18 @@ def slots(image, index, count):
     ]
 
 
-def place(image, raw, fixups, obj, seg, pages, bundle, target=None):
+def place(image, raw, fixups, obj, seg, pages, bundle, target=None, attempt=0):
     imported = ADJUST if target is not None else CLOCK
-    code, data, relocs = parse_object(obj, bundle=bundle, imported=imported)
+    code, data, relocs = parse_object(
+        obj, bundle=bundle, imported=imported, attempt=attempt
+    )
     base, _const, pc, kmod = [s["va"] for s in pages]
     require(
         len({s["va"] for s in pages}) == 4 and all(s["va"] % SIZE == 0 for s in pages),
         "unaligned or duplicate slots",
     )
+    if attempt:
+        lifecycle.bind(code, pc, kmod)
     if target is None:
         (target,) = [a for a, names in image.symbols().items() if CLOCK in names]
     pos, _ = relocs[imported]
@@ -298,7 +322,8 @@ def place(image, raw, fixups, obj, seg, pages, bundle, target=None):
         "probe_start": pc + relocs["_probe_start"][1],
         "probe_stop": pc + relocs["_probe_stop"][1],
         ("adjust_return" if imported == ADJUST else "clock_return"): pc + pos + 4,
-        "kmod": kmod,
+        "kmod": kmod + (4 if attempt else 0),
+        **({"countdown_ok": pc + 0x44, "countdown_fail": pc + 0x54} if attempt else {}),
     }
     if bundle == SOURCE:
         points["adjust"] = pc + relocs[ADJUST][1]
@@ -307,7 +332,10 @@ def place(image, raw, fixups, obj, seg, pages, bundle, target=None):
 
 def install(image, raw, fixups, obj, mode, seg, source_obj=None):
     duo = source_obj is not None
-    require(mode in (DUO if duo else ("ready", "missing")), "wrong lab fixture")
+    require(
+        mode in (DUO + lifecycle.MODES if duo else ("ready", "missing")),
+        "wrong lab fixture",
+    )
     pages = slots(image, 0, 1 + int(duo))
     target = source_info = None
     if duo:
@@ -315,7 +343,10 @@ def install(image, raw, fixups, obj, mode, seg, source_obj=None):
         other, detail, trace = place(image, raw, fixups, source_obj, seg, src, SOURCE)
         source_info = (src[0]["va"], trace["kmod"])
         target = trace["adjust"]
-    entry, report, points = place(image, raw, fixups, obj, seg, pages, BUNDLE, target)
+    attempt = lifecycle.MODES.index(mode) + 1 if mode in lifecycle.MODES else 0
+    entry, report, points = place(
+        image, raw, fixups, obj, seg, pages, BUNDLE, target, attempt
+    )
     report["mode"] = mode
     entries = {BUNDLE: entry}
     if duo:
@@ -369,6 +400,8 @@ def branch(kc, after):
 def verify(reader, kc, source, points):
     duo = "adjust" in points
     pc = verify_mapping(reader, kc, source, BUNDLE, 0, 1 + int(duo))
+    if "countdown_ok" in points:
+        lifecycle.verify(kc, pc, points["kmod"] - 4)
     if duo:
         provider = verify_mapping(reader, kc, source, SOURCE, 1, 2)
         require(
@@ -407,6 +440,8 @@ def extend(binary, sy, watch, points):
         "validateKextMapping": sy["__ZN6OSKext19validateKextMappingEb"],
         "initialize_cpp": sy["_OSRuntimeInitializeCPP"],
     }
+    if "countdown_ok" in points:
+        extra["snapshot"] = sy["_lab_state_snapshot"]
     if "adjust" in points:
         from provider_trace import call_return
 
@@ -446,6 +481,7 @@ def summarize(rows, watch, points):
         }
     return {
         **pair,
+        **(lifecycle.snapshots(rows) if "countdown_ok" in points else {}),
         "load_results": status("probe_result"),
         "start_entries": len(frames("probe_start")),
         "stop_entries": len(frames("probe_stop")),

@@ -14,7 +14,17 @@ kern_return_t probe_start(kmod_info_t *info, void *data)
     (void)data;
     if (!info || info->info_version != KMOD_INFO_VERSION) return 4;
 #ifdef LAB_CONSUMER
+#ifdef LAB_READY_ON
+    // Only this experiment mutates the counter. Requests are synchronous.
+    static volatile unsigned countdown = LAB_READY_ON;
+    if (t970_adjust(970) != 993) return 4;
+    unsigned left = countdown;
+    if (left <= 1) return 0;
+    countdown = left - 1;
+    return 5;
+#else
     return t970_adjust(970) == 993 ? 0 : 5;
+#endif
 #else
     return mach_absolute_time() != 0 ? 0 : 5;
 #endif
