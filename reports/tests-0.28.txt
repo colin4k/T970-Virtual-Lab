@@ -1,0 +1,129 @@
+Host: local Mac (macOS arm64, Darwin 27.2.0), Python 3.13.12, Ruff 0.17.8
+No GitHub Actions. Private Q2 inputs (out/xnu, 25F71 cache, prelink, EFI) are not delivered.
+Ruff was installed only in a temporary virtual environment for offline checks:
+  python3.13 -m venv <temp-venv>
+  <temp-venv>/bin/pip install ruff==0.17.8
+  <temp-venv>/bin/ruff --version  ->  ruff 0.17.8
+Ruff was not added to the repository or to PATH persistently. No VM was installed.
+
+Environment notes:
+- build profile on macOS reports the Linux ELF toolchain unavailable and exits 3 (no downgrade).
+- boot private experiments are not-run / BLOCKED; no B0 bundle or cold-boot record exists.
+- historical nine observations in docs/trustcache-0.28.md are archive review only, not reruns.
+
+----------------------------------------------------------------------
+Default discovery
+Command: python3.13 -B -m unittest discover -s tests -v
+Host: local Mac (macOS arm64), Python 3.13.12
+Exit code: 0
+Result: Ran 235 tests; passed 196; skipped 39; failed 0; errors 0
+Skipped: 38 pre-existing environment-gated tests plus 1 new private test
+  (T970_TEST_TRUSTCACHE unset; skip is counted, not treated as pass).
+New suite: tests/test_trustcache.py (49 tests, 48 run, 1 skipped)
+Evidence: console output summarized here; per-test lines were produced by the command above.
+
+----------------------------------------------------------------------
+Image4 regression (file unchanged)
+Command: python3.13 -B -m unittest discover -s tests -p test_image4.py -v
+Host: local Mac (macOS arm64), Python 3.13.12
+Exit code: 0
+Result: Ran 8 tests; passed 8; skipped 0; failed 0
+Included in default discovery count; not added to totals.
+
+----------------------------------------------------------------------
+Trust cache offline suite
+Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
+Host: local Mac (macOS arm64), Python 3.13.12
+Exit code: 0
+Result: Ran 49 tests; passed 48; skipped 1 (private T970_TEST_TRUSTCACHE); failed 0
+Covers check statuses/disk/cache source, audit supported/refuted/inconclusive with
+constructed damaged samples, parity C1-C6 negative matrix, compare controls and
+conflicts, seven stop classes, default-off hook signatures, patch/probe contracts,
+documentation and Markdown relative links.
+
+----------------------------------------------------------------------
+Private trust cache regression (expected failure without inputs)
+Command: T970_TEST_TRUSTCACHE="$PWD/results/tc28/absent" python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
+Host: local Mac (macOS arm64), Python 3.13.12
+Exit code: 1
+Result: Ran 49 tests; failed 1 (PrivateTrustcache.test_private_artifacts missing artifacts); skipped 0
+This confirms a set but missing T970_TEST_TRUSTCACHE input fails instead of skipping.
+
+----------------------------------------------------------------------
+Historical private suites (not-run: exact samples absent)
+T970_TEST_LINKED / T970_TEST_FILESET / T970_TEST_PROVIDER / T970_TEST_CATALOGUE were not set.
+Command pattern: python3.13 -B -m unittest discover -s tests -p <suite>.py -v
+Host: local Mac (macOS arm64), Python 3.13.12
+
+| Suite | Discovered | Passed | Failed | Skipped | Private sample status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| test_linked_boot.py | 3 | 2 | 0 | 1 | not-run (T970_TEST_LINKED unset) |
+| test_fileset.py | 6 | 5 | 0 | 1 | not-run (T970_TEST_FILESET/T970_TEST_EXTENSIONS unset) |
+| test_provider.py | 10 | 9 | 0 | 1 | not-run (T970_TEST_PROVIDER unset) |
+| test_catalogue.py | 6 | 5 | 0 | 1 | not-run (T970_TEST_CATALOGUE/T970_TEST_EXTENSIONS unset) |
+
+Each command exited 0 with its private test skipped; archival reruns require the exact
+samples and remain not-run for v0.28. Historical suites overlap the default discovery and
+are not summed into the default total.
+
+----------------------------------------------------------------------
+Markdown relative links
+Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -k MarkdownLinks -v
+Host: local Mac (macOS arm64), Python 3.13.12
+Exit code: 0
+Result: Ran 2 tests; passed 2; failed 0
+Checks tracked and new Markdown files (inline links and images, query/fragment stripped,
+URL decoded, outside-repository targets rejected, external URLs and pure anchors skipped),
+plus a constructed broken-link negative case.
+
+----------------------------------------------------------------------
+Offline CLI gates (real runs, missing inputs)
+Command: python3.13 -B trustcache_layout.py check --profile boot --work out/xnu --prelink out/extension-review/prelink --cache out/pairing-0.21/verify/vma2/kernelcache.decompressed --json reports/trustcache-0.28/check-boot.json
+Host: local Mac (macOS arm64), Python 3.13.12
+Exit code: 3
+Result: status not-run; required items missing/mismatch; cache_source unknown; no QEMU started;
+no bundle or launch record created. Evidence: reports/trustcache-0.28/check-boot.json
+
+Command: python3.13 -B trustcache_layout.py check --profile build --work out/xnu --prelink out/extension-review/prelink --cache out/pairing-0.21/verify/vma2/kernelcache.decompressed --json reports/trustcache-0.28/check-build.json
+Host: local Mac (macOS arm64), Python 3.13.12
+Exit code: 3
+Result: status not-run; reports Linux ELF toolchain unavailable on macOS native and refuses
+downgrade; no tool installed and no VM created. Evidence: reports/trustcache-0.28/check-build.json
+
+Not-run private commands (inputs absent, exit 3 expected):
+trustcache_boot.py build --group baseline
+trustcache_boot.py boot --bundle B0 --repeat 2
+trustcache_boot.py boot --bundle B0 --observe --repeat 2
+trustcache_layout.py audit
+trustcache_boot.py build --group rebuild|shift|reserve --from B0 --origin origin.json
+trustcache_layout.py parity
+trustcache_boot.py boot --bundle <group> --observe --repeat 2
+trustcache_boot.py compare
+image4_boot.py history controls and early replays
+
+----------------------------------------------------------------------
+Static checks
+Command: <temp-venv>/bin/ruff check --no-cache .
+Exit code: 0
+Result: All checks passed!
+
+Command: <temp-venv>/bin/ruff format --check --no-cache .
+Exit code: 0
+Result: 135 files already formatted
+
+Command: git diff --check
+Exit code: 0
+Result: no whitespace errors, no output
+
+----------------------------------------------------------------------
+Scope and commit exclusion checks (executed before commit)
+Command: git diff --name-only 95790b12c75b636c093bbf3dd78de8401f680500 HEAD
+Expected: only the 13 allowed paths (two new scripts, tests/test_trustcache.py,
+three default-off edits, trustcache_abi.c, two patches, docs/trustcache-0.28.md,
+reports/trustcache-0.28/**, reports/tests-0.28.txt, README.md).
+
+Command: git check-ignore results/tc28/B0 && git ls-files results/tc28
+Expected: results/tc28/B0 ignored and no results/tc28 file tracked.
+
+Command: git diff --cached --check
+Expected: exit 0.

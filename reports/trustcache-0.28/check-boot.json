@@ -1,0 +1,167 @@
+{
+  "schema_version": "3.0",
+  "stage": "check",
+  "status": "not-run",
+  "exit_code": 3,
+  "reason": "work-tree:missing; work-running:missing; prelink-reader:missing; cache-input:missing; disk-space:missing; qemu:mismatch; qemu-tcg:mismatch; observation-gdbstub:mismatch; efi-firmware:missing; loader:mismatch; adt-template:mismatch; boot-args:mismatch",
+  "profile": "boot",
+  "os": "Darwin",
+  "arch": "arm64",
+  "environment": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "python": "3.13.12"
+  },
+  "inputs": {
+    "work": "out/xnu",
+    "prelink": "out/extension-review/prelink",
+    "cache": "out/pairing-0.21/verify/vma2/kernelcache.decompressed",
+    "efi": null
+  },
+  "items": [
+    {
+      "name": "python",
+      "required": true,
+      "expected": ">=3.11",
+      "actual": "3.13.12",
+      "status": "present",
+      "reason": null
+    },
+    {
+      "name": "work-tree",
+      "required": true,
+      "expected": "readable directory",
+      "actual": "out/xnu",
+      "status": "missing",
+      "reason": "work tree missing"
+    },
+    {
+      "name": "work-running",
+      "required": true,
+      "expected": "running directory",
+      "actual": null,
+      "status": "missing",
+      "reason": "missing"
+    },
+    {
+      "name": "prelink-reader",
+      "required": true,
+      "expected": "pinned kc_image.py and fileset_names.py",
+      "actual": "out/extension-review/prelink",
+      "status": "missing",
+      "reason": "prelink directory missing"
+    },
+    {
+      "name": "cache-input",
+      "required": true,
+      "expected": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+      "actual": "out/pairing-0.21/verify/vma2/kernelcache.decompressed",
+      "status": "missing",
+      "reason": "25F71 cache missing"
+    },
+    {
+      "name": "disk-space",
+      "required": true,
+      "expected": "free >= required increment with measured basis",
+      "actual": "free=38916046848 required=None",
+      "status": "missing",
+      "reason": "build tree not present: tree size unknown"
+    },
+    {
+      "name": "ruff",
+      "required": false,
+      "expected": "offline lint/format tool",
+      "actual": "ruff 0.17.8",
+      "status": "present",
+      "reason": null
+    },
+    {
+      "name": "qemu",
+      "required": true,
+      "expected": "QEMU emulator version 10.0.13",
+      "actual": "QEMU emulator version 11.2.0",
+      "status": "mismatch",
+      "reason": "QEMU version differs from archived v0.27 baseline"
+    },
+    {
+      "name": "qemu-tcg",
+      "required": true,
+      "expected": "tcg accelerator",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "TCG accelerator unavailable"
+    },
+    {
+      "name": "observation-gdbstub",
+      "required": true,
+      "expected": "QEMU gdbstub (-gdb)",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "QEMU gdbstub unavailable"
+    },
+    {
+      "name": "efi-firmware",
+      "required": true,
+      "expected": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+      "actual": null,
+      "status": "missing",
+      "reason": "T970_EFI not set or firmware missing"
+    },
+    {
+      "name": "loader",
+      "required": true,
+      "expected": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "loader digest not confirmed in manifest"
+    },
+    {
+      "name": "adt-template",
+      "required": true,
+      "expected": "clock.adt matching build-info tree digest",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "ADT template digest not confirmed"
+    },
+    {
+      "name": "boot-args",
+      "required": true,
+      "expected": "t970lab=970 in loader configuration",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "loader arguments not confirmed"
+    },
+    {
+      "name": "path",
+      "required": true,
+      "expected": "PATH with python and tools",
+      "actual": "present",
+      "status": "present",
+      "reason": null
+    }
+  ],
+  "disk": {
+    "volume_free_bytes": 38913740800,
+    "tree_bytes": null,
+    "added_full_copies": 3,
+    "bundle_estimates": {},
+    "trace_budget_bytes": 67108864,
+    "trace_budget_basis": "8 cold boots x 8 MiB trace capture limit",
+    "temp_peak_bytes": null,
+    "reused_bytes": 0,
+    "required_increment_bytes": null,
+    "formula": "tree_bytes * added_full_copies + sum(kept_bundles) + trace_budget + temp_peak - reused_bytes",
+    "basis": [],
+    "gaps": [
+      "build tree not present: tree size unknown"
+    ]
+  },
+  "cache_source": {
+    "source": "unknown",
+    "length": null,
+    "module_count": null,
+    "sha256": null,
+    "reason": "loader trust cache sidecar not found"
+  },
+  "unverified": []
+}

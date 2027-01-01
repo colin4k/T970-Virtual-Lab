@@ -174,6 +174,13 @@ def watchpoints(sy):
     return watch
 
 
+def attach_observer(cmd, observer=None):
+    """Default-off observation hook. No observer leaves the command unchanged."""
+    if observer is None:
+        return list(cmd)
+    return observer.attach(list(cmd))
+
+
 def capture(cmd, watch, seconds, *, through_faults=False):
     filt = ",".join(hex(pc) + "+4" for pc in watch)
     deadline = time.monotonic() + seconds
@@ -571,7 +578,17 @@ def experiment(
     return {"kernel": info, **env, **result}
 
 
-def launch(work, case, binary, watch, seconds, *, adt_extra=None, through_faults=False):
+def launch(
+    work,
+    case,
+    binary,
+    watch,
+    seconds,
+    *,
+    adt_extra=None,
+    through_faults=False,
+    observe=None,
+):
     base = work / "running"
     config = boards()
     exe, fw = vm_tools(None, "tcg")
@@ -615,24 +632,28 @@ def launch(work, case, binary, watch, seconds, *, adt_extra=None, through_faults
             [("esp", "fat:" + str(esp))],
         )
         cmd[cmd.index("-cpu") + 1] = "cortex-a710,cntfrq=19200000"
-        boot, trace = capture(cmd, watch, seconds, through_faults=through_faults)
+        cmd = attach_observer(cmd, observe)
+        observed = None
+        if observe is None:
+            boot, trace = capture(cmd, watch, seconds, through_faults=through_faults)
+        else:
+            boot, trace, observed = observe.capture(
+                cmd, watch, seconds, through_faults=through_faults
+            )
         require(
             "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
         )
-    return (
-        boot,
-        trace,
-        {
-            "case": case,
-            "args": args,
-            "adt_bytes": len(adt),
-            "efi_sha256": digest(fw.read_bytes()),
-            "loader_sha256": manifest["EFI/UniXNU/Payloads/DarwinBoot.efi"],
-            "qemu": subprocess.check_output([exe, "--version"], text=True).splitlines()[
-                0
-            ],
-        },
-    )
+    environment = {
+        "case": case,
+        "args": args,
+        "adt_bytes": len(adt),
+        "efi_sha256": digest(fw.read_bytes()),
+        "loader_sha256": manifest["EFI/UniXNU/Payloads/DarwinBoot.efi"],
+        "qemu": subprocess.check_output([exe, "--version"], text=True).splitlines()[0],
+    }
+    if observed is not None:
+        environment["observation"] = observed
+    return boot, trace, environment
 
 
 if __name__ == "__main__":

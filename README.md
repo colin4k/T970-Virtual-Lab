@@ -4,6 +4,12 @@
 
 [AI Agent 交接手册 · 2027-01-01](docs/T970_Virtual_Lab_Agent_Handoff_2027-01-01.md) 包含版本索引、构建步骤、当前故障证据和下一轮验收清单。
 
+## v0.28 · TrustCache 可变运行时 ABI 诊断（离线实现，私有实验未运行）
+
+已实现输入门禁、冻结产物包构建、只读观测记录契约、来源判定（E1–E6）、布局配平（C1–C6）与四组对照的离线工具和测试。用户尚未交付原构建树、25F71 解压缓存、prelink 与 EFI 固件，私有构建、冷启动和观测均为 `not-run` / BLOCKED，v0.28 里程碑尚未完成。
+
+[研究与复现](docs/trustcache-0.28.md) · [状态](reports/trustcache-0.28/status.json) · [测试结果](reports/tests-0.28.txt)
+
 ## v0.27 · Image4 和 AMFI 注册已返回
 
 云端 QEMU 加载六个 25F71 扩展，启动回调均返回 0。提供完整实验设备树并启用 UniXNU 的早期 AMFI 注册后，XNU 进入静态信任缓存加载，随后在 AMFI 查询链表时发生数据访问异常。尚未启动 macOS 用户空间。

@@ -102,7 +102,7 @@ def extend_tree(data, stage, props):
     return bytes(adt)
 
 
-def checkpoints(sy, binary, points):
+def checkpoints(sy, binary, points, extra=()):
     watch = boot.watchpoints(sy)
     prelink_trace.extend(binary, sy, watch)
     boot.extend_loader(sy, watch)
@@ -128,10 +128,14 @@ def checkpoints(sy, binary, points):
     points = {**points, returns[0]: "module.return"}
     require(watch.keys().isdisjoint(points), "duplicate checkpoint")
     watch.update(points)
+    for address, name in extra:
+        require(isinstance(address, int), "bad extra checkpoint address")
+        require(address not in watch, "duplicate extra checkpoint")
+        watch[address] = name
     return watch
 
 
-def summarize(rows, watch, binary, interface, meta, trace):
+def summarize(rows, watch, binary, interface, meta, trace, extra_events=()):
     names = [n for n, _, _ in rows]
     require(
         names[:7]
@@ -210,6 +214,7 @@ def summarize(rows, watch, binary, interface, meta, trace):
             "_bsd_init",
             "_load_static_trust_cache",
             "_panic",
+            *extra_events,
         ):
             events.append(n)
     if not panic:
@@ -240,14 +245,24 @@ def summarize(rows, watch, binary, interface, meta, trace):
     }
 
 
-def run(work, prelink, cache, stages, early=False):
+def run(
+    work,
+    prelink,
+    cache,
+    stages,
+    early=False,
+    *,
+    observer=None,
+    extra_points=(),
+    extra_events=(),
+):
     with tempfile.TemporaryDirectory() as td:
         member, (binary, points, interface, meta) = image4_collection.prepare(
             work, Path(td), prelink, cache, early
         )
         sy, info = boot.identify(member, "chained")
         require(info["sha256"] == meta["member_sha256"], "changed member")
-        watch = checkpoints(sy, binary, points)
+        watch = checkpoints(sy, binary, points, extra_points)
         props = bank(work)
         observations = []
         for stage in stages:
@@ -260,9 +275,12 @@ def run(work, prelink, cache, stages, early=False):
                 180,
                 adt_extra=lambda data, stage=stage: extend_tree(data, stage, props),
                 through_faults=True,
+                observe=observer,
             )
             rows, _ = boot.read_frames(serial, trace, watch, sy)
-            result = summarize(rows, watch, binary, interface, meta, trace)
+            result = summarize(
+                rows, watch, binary, interface, meta, trace, extra_events
+            )
             observations.append({"stage": stage, "environment": env, **result})
             print(stage, result["stop"], flush=True)
     return {"build": meta, "observations": observations}

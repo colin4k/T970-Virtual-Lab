@@ -1,0 +1,95 @@
+{
+  "schema_version": "3.0",
+  "kind": "trustcache_status",
+  "task_id": "T970-001",
+  "milestone": "v0.28",
+  "milestone_status": "not-complete",
+  "milestone_complete": false,
+  "private_inputs_delivered": false,
+  "host_context": {
+    "experiment_host": "user Mac (macOS arm64)",
+    "offline_checks_recorded": true,
+    "virtual_machine_prepared": false
+  },
+  "steps": [
+    {
+      "step": "step-1",
+      "title": "Mac environment and private input gate",
+      "offline_status": "implemented-and-verified",
+      "private_status": "not-run",
+      "exit_code": 3,
+      "evidence": [
+        "reports/trustcache-0.28/check-boot.json",
+        "reports/trustcache-0.28/check-build.json"
+      ],
+      "reason": "required private inputs are missing; check is read-only and reports not-run"
+    },
+    {
+      "step": "step-2",
+      "title": "Frozen baseline bundle and baseline/observed cold boots",
+      "offline_status": "implemented-and-verified",
+      "private_status": "not-run",
+      "exit_code": 3,
+      "evidence": [],
+      "reason": "no B0 bundle was produced; no cold boot or observation record exists"
+    },
+    {
+      "step": "step-3",
+      "title": "ABI audit and origin verdict",
+      "offline_status": "implemented-and-verified",
+      "private_status": "not-run",
+      "exit_code": 3,
+      "evidence": [],
+      "reason": "no baseline-observed record or work tree is available for audit"
+    },
+    {
+      "step": "step-4",
+      "title": "Controlled layout parity and compare",
+      "offline_status": "implemented-and-verified",
+      "private_status": "not-run",
+      "exit_code": 3,
+      "evidence": [],
+      "reason": "origin is not supported yet; no candidate bundle was built"
+    },
+    {
+      "step": "step-5",
+      "title": "Regression, sanitized reports and milestone documents",
+      "offline_status": "implemented-and-verified",
+      "private_status": "blocked",
+      "exit_code": 3,
+      "evidence": [
+        "docs/trustcache-0.28.md",
+        "reports/tests-0.28.txt"
+      ],
+      "reason": "documentation and offline regression complete; private regression and four historical suites remain not-run without their exact samples"
+    }
+  ],
+  "missing_inputs": [
+    "original build tree out/xnu (running plus compile records)",
+    "25F71 decompressed VMA2 cache (sha256 9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73)",
+    "out/extension-review/prelink reader (kc_image.py and fileset_names.py)",
+    "EFI firmware (v0.27 digest 86493b7d...e0d69)",
+    "Debian 13 arm64 virtual machine and x86_64 translation environment"
+  ],
+  "not_run": [
+    "trustcache_boot.py build --group baseline",
+    "trustcache_boot.py boot --bundle B0 --repeat 2",
+    "trustcache_boot.py boot --bundle B0 --observe --repeat 2",
+    "trustcache_layout.py audit",
+    "trustcache_boot.py build --group rebuild|shift|reserve --from B0 --origin origin.json",
+    "trustcache_layout.py parity",
+    "trustcache_boot.py boot --bundle rebuild|shift|reserve --observe",
+    "trustcache_boot.py compare",
+    "T970_TEST_TRUSTCACHE private regression",
+    "linked_boot, fileset, provider and catalogue historical private suites",
+    "image4_boot.py history controls and early replays"
+  ],
+  "origin_verdict": null,
+  "layout_verdict": null,
+  "limitations": [
+    "Offline artifacts are delivered; they do not constitute v0.28 completion (Q3).",
+    "macOS native build profile explicitly reports the Linux ELF toolchain unavailable and returns 3 without downgrade.",
+    "Read-only gdbstub observer and local patches are statically reviewed offline only; no real build or VM boot was executed.",
+    "Historical nine observations are archive review only; no v0.28 rerun was performed."
+  ]
+}

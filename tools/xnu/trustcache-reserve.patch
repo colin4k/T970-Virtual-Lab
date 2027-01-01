@@ -1,0 +1,15 @@
+diff --git a/bsd/kern/kern_trustcache.c b/bsd/kern/kern_trustcache.c
+index 4b1e8a9..b0629f2 100644
+--- a/bsd/kern/kern_trustcache.c
++++ b/bsd/kern/kern_trustcache.c
+@@ -557,8 +557,8 @@ SECURITY_READ_ONLY_LATE(TrustCacheRuntime_t) trust_cache_rt_storage;
+ SECURITY_READ_ONLY_LATE(TrustCacheRuntime_t*) trust_cache_rt = &trust_cache_rt_storage;
+
+ /* Mutable part of the runtime */
+-TrustCacheMutableRuntime_t trust_cache_mut_rt_storage;
+-SECURITY_READ_ONLY_LATE(TrustCacheMutableRuntime_t*) trust_cache_mut_rt = &trust_cache_mut_rt_storage;
++struct { TrustCacheMutableRuntime_t runtime; uint8_t reserved_after[56]; } trust_cache_mut_rt_storage;
++SECURITY_READ_ONLY_LATE(TrustCacheMutableRuntime_t*) trust_cache_mut_rt = &trust_cache_mut_rt_storage.runtime;
+
+ void
+ trust_cache_runtime_init(void)

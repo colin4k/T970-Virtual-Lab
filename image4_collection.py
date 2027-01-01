@@ -75,7 +75,24 @@ def early_link(work, folder, base):
     return filelist
 
 
-def link(work, folder, early=False):
+def reuse_filelist(lines, base, reuse):
+    """Rewrite one filelist entry per mapping; empty reuse returns a copy."""
+    updated = list(lines)
+    if not reuse:
+        return updated
+    for old, new in reuse.items():
+        old_text = str(old)
+        new_text = str(new)
+        require(updated.count(old_text) == 1, "expected one link entry to replace")
+        require(
+            Path(new_text).is_file() and "," not in new_text,
+            "replacement object missing or invalid",
+        )
+        updated[updated.index(old_text)] = new_text
+    return updated
+
+
+def link(work, folder, early=False, *, reuse=None):
     work = work.resolve()
     base = work / "ios-obj-kernel" / build.TARGET
     regions = []
@@ -85,9 +102,18 @@ def link(work, folder, early=False):
             f.truncate(hi - lo)
         regions.append((after, name, prot, region.resolve()))
     target = folder / "big.macho"
-    filelist = (
-        early_link(work, folder.resolve(), base) if early else base / "link.filelist"
-    )
+    if reuse is None:
+        filelist = (
+            early_link(work, folder.resolve(), base)
+            if early
+            else base / "link.filelist"
+        )
+    else:
+        oskext = str(base / "libkern/DEVELOPMENT/OSKext.cpo")
+        require(early == (oskext in reuse), "OSKext reuse must match early mode")
+        lines = (base / "link.filelist").read_text().splitlines()
+        filelist = folder / "link.filelist"
+        filelist.write_text("\n".join(reuse_filelist(lines, base, reuse)) + "\n")
     build.relink(
         base,
         filelist,
@@ -419,7 +445,7 @@ def assemble(reader, source, original, early=False):
     )
 
 
-def prepare(work, folder, prelink, cache, early=False):
+def prepare(work, folder, prelink, cache, early=False, *, reuse=None):
     original = pinned(cache, macos265.CACHES["vma2"][-1])
-    image = link(work, folder, early)
+    image = link(work, folder, early, reuse=reuse)
     return image, assemble(audit.readers(prelink), image.read_bytes(), original, early)

@@ -1,0 +1,183 @@
+{
+  "schema_version": "3.0",
+  "stage": "check",
+  "status": "not-run",
+  "exit_code": 3,
+  "reason": "work-tree:missing; work-running:missing; prelink-reader:missing; cache-input:missing; disk-space:missing; linux-elf-toolchain:missing; linux-host:missing; llvm-clang:missing; linker:missing; xnu-source:missing; xnu-version:mismatch; trustcache-headers:missing; compile-records:missing; target-arm64e:mismatch; original-path:mismatch",
+  "profile": "build",
+  "os": "Darwin",
+  "arch": "arm64",
+  "environment": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "python": "3.13.12"
+  },
+  "inputs": {
+    "work": "out/xnu",
+    "prelink": "out/extension-review/prelink",
+    "cache": "out/pairing-0.21/verify/vma2/kernelcache.decompressed",
+    "efi": null
+  },
+  "items": [
+    {
+      "name": "python",
+      "required": true,
+      "expected": ">=3.11",
+      "actual": "3.13.12",
+      "status": "present",
+      "reason": null
+    },
+    {
+      "name": "work-tree",
+      "required": true,
+      "expected": "readable directory",
+      "actual": "out/xnu",
+      "status": "missing",
+      "reason": "work tree missing"
+    },
+    {
+      "name": "work-running",
+      "required": true,
+      "expected": "running directory",
+      "actual": null,
+      "status": "missing",
+      "reason": "missing"
+    },
+    {
+      "name": "prelink-reader",
+      "required": true,
+      "expected": "pinned kc_image.py and fileset_names.py",
+      "actual": "out/extension-review/prelink",
+      "status": "missing",
+      "reason": "prelink directory missing"
+    },
+    {
+      "name": "cache-input",
+      "required": true,
+      "expected": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+      "actual": "out/pairing-0.21/verify/vma2/kernelcache.decompressed",
+      "status": "missing",
+      "reason": "25F71 cache missing"
+    },
+    {
+      "name": "disk-space",
+      "required": true,
+      "expected": "free >= required increment with measured basis",
+      "actual": "free=38917574656 required=None",
+      "status": "missing",
+      "reason": "build tree not present: tree size unknown"
+    },
+    {
+      "name": "ruff",
+      "required": false,
+      "expected": "offline lint/format tool",
+      "actual": "ruff 0.17.8",
+      "status": "present",
+      "reason": null
+    },
+    {
+      "name": "linux-elf-toolchain",
+      "required": true,
+      "expected": "Linux x86_64 ELF build toolchain",
+      "actual": "Darwin arm64 native",
+      "status": "missing",
+      "reason": "Linux ELF 工具链在 macOS 原生环境不可用；禁止降级编译，check 不安装软件、不创建虚拟机"
+    },
+    {
+      "name": "linux-host",
+      "required": true,
+      "expected": "Linux (Debian 13 arm64 VM + x86_64 translation)",
+      "actual": "Darwin arm64",
+      "status": "missing",
+      "reason": "build profile requires Linux; native macOS build is refused"
+    },
+    {
+      "name": "llvm-clang",
+      "required": true,
+      "expected": "ELF x86-64 clang",
+      "actual": null,
+      "status": "missing",
+      "reason": "local clang toolchain missing"
+    },
+    {
+      "name": "linker",
+      "required": true,
+      "expected": "Apple ld64 toolchain",
+      "actual": null,
+      "status": "missing",
+      "reason": "linker missing"
+    },
+    {
+      "name": "xnu-source",
+      "required": true,
+      "expected": "xnu-kernel/bsd/kern/kern_trustcache.c",
+      "actual": "out/xnu/xnu-kernel/bsd/kern/kern_trustcache.c",
+      "status": "missing",
+      "reason": "XNU source missing"
+    },
+    {
+      "name": "xnu-version",
+      "required": true,
+      "expected": "12377.121.6",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "required XNU version not confirmed in build records"
+    },
+    {
+      "name": "trustcache-headers",
+      "required": true,
+      "expected": "EXTERNAL_HEADERS/TrustCache/Types.h and API.h",
+      "actual": null,
+      "status": "missing",
+      "reason": "TrustCache headers missing"
+    },
+    {
+      "name": "compile-records",
+      "required": true,
+      "expected": "kern_trustcache and OSKext compile records",
+      "actual": null,
+      "status": "missing",
+      "reason": "compile records missing"
+    },
+    {
+      "name": "target-arm64e",
+      "required": true,
+      "expected": "arm64e compile arguments",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "arm64e target not confirmed in compile record"
+    },
+    {
+      "name": "original-path",
+      "required": true,
+      "expected": "recorded compile directory resolvable",
+      "actual": null,
+      "status": "mismatch",
+      "reason": "recorded compile directory not resolvable"
+    }
+  ],
+  "disk": {
+    "volume_free_bytes": 38917775360,
+    "tree_bytes": null,
+    "added_full_copies": 3,
+    "bundle_estimates": {},
+    "trace_budget_bytes": 67108864,
+    "trace_budget_basis": "8 cold boots x 8 MiB trace capture limit",
+    "temp_peak_bytes": null,
+    "reused_bytes": 0,
+    "required_increment_bytes": null,
+    "formula": "tree_bytes * added_full_copies + sum(kept_bundles) + trace_budget + temp_peak - reused_bytes",
+    "basis": [],
+    "gaps": [
+      "build tree not present: tree size unknown"
+    ]
+  },
+  "cache_source": {
+    "source": "unknown",
+    "length": null,
+    "module_count": null,
+    "sha256": null,
+    "reason": "loader trust cache sidecar not found"
+  },
+  "unverified": []
+}
