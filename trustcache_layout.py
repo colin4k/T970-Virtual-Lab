@@ -2227,6 +2227,141 @@ def probe_abi(work):
     return parsed
 
 
+_DWARF_CACHE = {}
+
+
+def _dwarf_dies(obj):
+    """Parse `llvm-dwarfdump --debug-info` into offset-indexed DIEs."""
+    key = str(obj)
+    if key in _DWARF_CACHE:
+        return _DWARF_CACHE[key]
+    try:
+        out = subprocess.run(
+            ["llvm-dwarfdump", "--debug-info", key],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        out = None
+    if out is None or out.returncode != 0:
+        _DWARF_CACHE[key] = None
+        return None
+    order = []
+    current = None
+    for line in out.stdout.splitlines():
+        header = re.match(r"^\s*(0x[0-9a-f]+):\s+(DW_TAG_\w+)\s*$", line)
+        if header:
+            current = {
+                "offset": int(header.group(1), 16),
+                "tag": header.group(2),
+                "attrs": {},
+            }
+            order.append(current)
+            continue
+        if current is None:
+            continue
+        attr = re.match(r"^\s+(DW_AT_\w+)\s+\((.*)\)\s*$", line)
+        if attr:
+            current["attrs"][attr.group(1)] = attr.group(2).strip()
+    dies = {die["offset"]: die for die in order}
+    _DWARF_CACHE[key] = (dies, order)
+    return _DWARF_CACHE[key]
+
+
+def _dwarf_int(value):
+    if not isinstance(value, str):
+        return None
+    text = value.strip().split()[0] if value.strip() else ""
+    try:
+        return int(text, 0) if text else None
+    except ValueError:
+        try:
+            return int(text, 16)
+        except ValueError:
+            return None
+
+
+def _dwarf_ref(value):
+    if not isinstance(value, str):
+        return None
+    match = re.match(r"^(0x[0-9a-f]+)", value.strip())
+    return int(match.group(1), 16) if match else None
+
+
+def _dwarf_name(value):
+    if not isinstance(value, str):
+        return None
+    match = re.match(r'^"(.*)"$', value.strip())
+    return match.group(1) if match else None
+
+
+def _dwarf_type_size(state, offset, depth=0):
+    dies, order = state
+    if depth > 16 or offset not in dies:
+        return None
+    die = dies[offset]
+    tag = die["tag"]
+    attrs = die["attrs"]
+    if tag in (
+        "DW_TAG_pointer_type",
+        "DW_TAG_reference_type",
+        "DW_TAG_rvalue_reference_type",
+    ):
+        return 8
+    size = _dwarf_int(attrs.get("DW_AT_byte_size"))
+    if tag == "DW_TAG_array_type":
+        element = _dwarf_type_size(
+            state, _dwarf_ref(attrs.get("DW_AT_type")), depth + 1
+        )
+        if element is None:
+            return None
+        total = 1
+        start = next(i for i, d in enumerate(order) if d["offset"] == offset)
+        for child in order[start + 1 :]:
+            if child["tag"] != "DW_TAG_subrange_type":
+                break
+            count = _dwarf_int(child["attrs"].get("DW_AT_count"))
+            if count is None:
+                upper = _dwarf_int(child["attrs"].get("DW_AT_upper_bound"))
+                count = None if upper is None else upper + 1
+            if count is None:
+                return None
+            total *= count
+        return element * total
+    if tag in (
+        "DW_TAG_typedef",
+        "DW_TAG_const_type",
+        "DW_TAG_volatile_type",
+        "DW_TAG_restrict_type",
+        "DW_TAG_atomic_type",
+    ):
+        if isinstance(size, int) and size > 0:
+            return size
+        return _dwarf_type_size(state, _dwarf_ref(attrs.get("DW_AT_type")), depth + 1)
+    return size
+
+
+def _dwarf_object_size(obj, name):
+    """Measure a variable's object size from the object's own DWARF record."""
+    state = _dwarf_dies(obj)
+    if state is None:
+        return None
+    order = state[1]
+    for candidate in (name, name.lstrip("_")):
+        for die in order:
+            if die["tag"] != "DW_TAG_variable":
+                continue
+            if _dwarf_name(die["attrs"].get("DW_AT_name")) != candidate:
+                continue
+            target = _dwarf_ref(die["attrs"].get("DW_AT_type"))
+            size = _dwarf_type_size(state, target)
+            if isinstance(size, int) and size > 0:
+                return size
+    return None
+
+
 def object_symbol(obj, name):
     """Read size, binding, section and alignment hints from a Mach-O object."""
     try:
@@ -2268,6 +2403,10 @@ def object_symbol(obj, name):
                         size = None
         except (OSError, subprocess.SubprocessError):
             size = None
+        if not isinstance(size, int) or size <= 0:
+            measured = _dwarf_object_size(obj, name)
+            if isinstance(measured, int) and measured > 0:
+                size = measured
         return {
             "name": name,
             "size": size,

@@ -1072,6 +1072,48 @@ class TrustcacheCheck(unittest.TestCase):
             with self.assertRaises(tl.InputInvalid):
                 tl.read_json(root / "missing.json", "fixture")
 
+    def test_object_symbol_measures_size_from_dwarf(self):
+        class FakeOut:
+            def __init__(self, rc, text):
+                self.returncode = rc
+                self.stdout = text
+                self.stderr = ""
+
+        dwarf = (
+            "0x00000010: DW_TAG_variable\n"
+            '              DW_AT_name\t("trust_cache_rt_lock")\n'
+            '              DW_AT_type\t(0x00000020 "lck_rw_t")\n'
+            "0x00000020: DW_TAG_typedef\n"
+            '              DW_AT_type\t(0x00000030 "lck_rw_old_t")\n'
+            '              DW_AT_name\t("lck_rw_t")\n'
+            "0x00000030: DW_TAG_structure_type\n"
+            "              DW_AT_byte_size\t(0x10)\n"
+        )
+
+        def fake_run(cmd, **_kwargs):
+            if cmd[0] == "llvm-nm" and "-m" in cmd:
+                return FakeOut(
+                    0,
+                    "0000000000011c38 (__DATA,__common) external "
+                    "_trust_cache_rt_lock\n",
+                )
+            if cmd[0] == "llvm-nm":
+                return FakeOut(
+                    0, "0000000000011c38 0000000000000000 S _trust_cache_rt_lock\n"
+                )
+            if cmd[0] == "llvm-dwarfdump":
+                return FakeOut(0, dwarf)
+            raise AssertionError(cmd)
+
+        tl._DWARF_CACHE.clear()
+        with mock.patch.object(tl.subprocess, "run", side_effect=fake_run):
+            info = tl.object_symbol("obj.o", "_trust_cache_rt_lock")
+        self.assertEqual(info["size"], 0x10)
+        self.assertEqual(info["binding"], "external")
+        self.assertEqual(info["section"], "__DATA,__common")
+        self.assertEqual(info["address"], 0x11C38)
+        tl._DWARF_CACHE.clear()
+
     def test_status_mapping_and_disk_measurement(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -3520,7 +3562,13 @@ class TrustcacheBootFlow(unittest.TestCase):
             observer.sock = sock
             self.assertEqual(observer._send("?"), "OK")
             self.assertIn(b"$?#3f", sock.sent)
-            for bad in ("M0,4:00000000", "X0,4:", "P0=1", "G00", "s", "vFlashDone"):
+            self.assertIn("s", tc.GdbStubObserver.READ_ONLY_PACKETS)
+            self.assertNotIn("s", tc.GdbStubObserver.WRITE_PACKETS)
+            stepping = FakeSocket([gdb_packet("OK")])
+            observer.sock = stepping
+            self.assertEqual(observer._send("s"), "OK")
+            self.assertIn(b"$s#73", stepping.sent)
+            for bad in ("M0,4:00000000", "X0,4:", "P0=1", "G00", "vFlashDone"):
                 fresh = FakeSocket([gdb_packet("OK")])
                 observer.sock = fresh
                 with self.assertRaises(tc.ObservationIncomplete):
@@ -3571,6 +3619,67 @@ class TrustcacheBootFlow(unittest.TestCase):
                 tc.ObservationIncomplete, "gdbstub connection failed"
             ):
                 strict.capture(["qemu"], {tc.VA: "__start"}, 5, tolerant=False)
+
+    def test_observer_steps_over_breakpoint_and_watchpoint(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            lock = tc.VA + 0x1008
+            regs = bytearray(264)
+            struct.pack_into("<Q", regs, 32 * 8, tc.VA + 0x104)
+            regs_reply = gdb_packet(regs.hex())
+            observer = tc.GdbStubObserver(manifest)
+            observer.no_ack = True
+            observer.breakpoint_names = {tc.VA + 0x104: "__start"}
+            observer.read_watchpoints = [(lock, 8)]
+            observer.deadline = None
+            observer.sock = FakeSocket([regs_reply])
+            action, pc, watch_address = observer._handle_stop("T05thread:1;", None)
+            self.assertEqual(action, "step")
+            self.assertEqual(pc, tc.VA + 0x104)
+            self.assertIsNone(watch_address)
+            self.assertEqual(observer.samples[-1]["kind"], "breakpoint")
+
+            sock = FakeSocket([gdb_packet("T05"), regs_reply])
+            observer.sock = sock
+            self.assertFalse(observer._step_over(tc.VA + 0x104))
+            sent = b"".join(sock.sent).decode()
+            self.assertIn(f"z0,{tc.VA + 0x104:x},4", sent)
+            self.assertIn("$s#73", sent)
+            self.assertIn(f"Z0,{tc.VA + 0x104:x},4", sent)
+
+            observer.sock = FakeSocket([regs_reply])
+            with mock.patch.object(observer, "_record_watch") as record:
+                action, pc, watch_address = observer._handle_stop(
+                    f"T05watch:{lock:x};thread:1;", None
+                )
+            record.assert_called_once()
+            self.assertEqual(action, "step")
+            self.assertEqual(watch_address, lock)
+
+            sock = FakeSocket([gdb_packet("T05"), regs_reply])
+            observer.sock = sock
+            self.assertFalse(observer._step_over(tc.VA + 0x104, lock))
+            sent = b"".join(sock.sent).decode()
+            self.assertIn(f"z3,{lock:x},8", sent)
+            self.assertIn(f"Z3,{lock:x},8", sent)
+
+    def test_observer_step_over_stops_on_panic(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            regs = bytearray(264)
+            struct.pack_into("<Q", regs, 32 * 8, tc.VA + 0x2000)
+            reply = gdb_packet(regs.hex())
+            observer = tc.GdbStubObserver(manifest)
+            observer.no_ack = True
+            observer.breakpoint_names = {
+                tc.VA + 0x104: "__start",
+                tc.VA + 0x2000: "_panic",
+            }
+            observer.deadline = None
+            observer.sock = FakeSocket([gdb_packet("T05"), reply])
+            self.assertTrue(observer._step_over(tc.VA + 0x104))
+            self.assertTrue(observer.stopped_cleanly)
+            self.assertEqual(observer.samples[-1]["kind"], "panic")
 
 
 class TrustcacheArtifacts(unittest.TestCase):

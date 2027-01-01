@@ -1707,7 +1707,12 @@ def _stop_summary(event):
 
 
 class GdbStubObserver:
-    """Read-only QEMU gdbstub observer; never writes registers or memory."""
+    """Read-only QEMU gdbstub observer; never writes registers or memory.
+
+    Execution control uses ``c`` and, only to retire a recorded breakpoint or
+    read watchpoint without re-triggering it, the instruction-sized ``s``
+    single-step.  No packet in this set writes a register or memory.
+    """
 
     READ_ONLY_PACKETS = (
         "qSupported",
@@ -1724,10 +1729,11 @@ class GdbStubObserver:
         "z3",
         "z4",
         "c",
+        "s",
         "D",
         "H",
     )
-    WRITE_PACKETS = ("M", "X", "P", "p", "G", "C", "S", "s", "vFlash")
+    WRITE_PACKETS = ("M", "X", "P", "p", "G", "C", "S", "vFlash")
 
     def __init__(self, manifest, *, binary=None, sy=None, watch=None, meta=None):
         self.manifest = manifest
@@ -1757,7 +1763,7 @@ class GdbStubObserver:
         return [*cmd, "-gdb", f"tcp:127.0.0.1:{self.port}", "-S"]
 
     def _check_packet(self, packet):
-        if packet in ("?", "g", "c", "D"):
+        if packet in ("?", "g", "c", "s", "D"):
             return packet
         if packet == "QStartNoAckMode":
             return packet
@@ -2013,17 +2019,17 @@ class GdbStubObserver:
                 break
         if watch_address is not None:
             self._record_watch(pc, regs, watch_address)
-            return "continue"
+            return "step", pc, watch_address
         name = self.breakpoint_names.get(pc)
         if name == "_load_static_trust_cache":
             self._collect_init_sample(pc, regs)
-            return "continue"
+            return "step", pc, None
         if name in ("_panic", "panic_npx"):
             self.stopped_cleanly = True
             self.samples.append(
                 {"kind": "panic", "seq": len(self.samples), "pc": pc, "symbol": name}
             )
-            return "stop"
+            return "stop", pc, None
         if name is not None:
             self.samples.append(
                 {
@@ -2033,7 +2039,7 @@ class GdbStubObserver:
                     "symbol": name,
                 }
             )
-            return "continue"
+            return "step", pc, None
         self.samples.append(
             {
                 "kind": "exception",
@@ -2049,8 +2055,80 @@ class GdbStubObserver:
         )
         if self.exception_stops < 2:
             self.exception_stops += 1
-            return "continue"
-        return "stop"
+            return "continue", pc, None
+        return "stop", pc, None
+
+    @staticmethod
+    def _watch_field(fields):
+        for key in ("watch", "rwatch", "awatch"):
+            if key in fields:
+                try:
+                    return int(fields[key], 16)
+                except ValueError:
+                    return None
+        return None
+
+    def _step_over(self, pc, watch_address=None):
+        """Retire one instruction past a recorded stop; return True to end."""
+        removed_bp = None
+        removed_wp = None
+        try:
+            if pc in self.breakpoint_names:
+                self._send_only(f"z0,{pc:x},4")
+                removed_bp = pc
+            if watch_address is not None:
+                for start, width in self.read_watchpoints:
+                    if start <= watch_address < start + width:
+                        self._send_only(f"z3,{start:x},{width:x}")
+                        removed_wp = (start, width)
+                        break
+            while True:
+                self._send_only("s")
+                packet = self._recv_until(self.deadline)
+                fields = self._parse_stop(packet)
+                regs = self.read_registers()
+                current = regs["PC"]
+                again = self._watch_field(fields)
+                if again is not None:
+                    self._record_watch(current, regs, again)
+                    continue
+                name = self.breakpoint_names.get(current)
+                if name in ("_panic", "panic_npx"):
+                    self.stopped_cleanly = True
+                    self.samples.append(
+                        {
+                            "kind": "panic",
+                            "seq": len(self.samples),
+                            "pc": current,
+                            "symbol": name,
+                        }
+                    )
+                    return True
+                signal = fields.get("signal")
+                if signal in ("05", "0d", None) or name is not None:
+                    return False
+                self.samples.append(
+                    {
+                        "kind": "exception",
+                        "seq": len(self.samples),
+                        "pc": current,
+                        "signal": signal,
+                        "regs": {
+                            key: value
+                            for key, value in regs.items()
+                            if key in ("X00", "X01", "X19", "X30", "SP")
+                        },
+                    }
+                )
+                if self.exception_stops < 2:
+                    self.exception_stops += 1
+                    return False
+                return True
+        finally:
+            if removed_wp is not None:
+                self._send_only(f"Z3,{removed_wp[0]:x},{removed_wp[1]:x}")
+            if removed_bp is not None:
+                self._send_only(f"Z0,{removed_bp:x},4")
 
     def _open_process(self, cmd, filt):
         return subprocess.Popen(
@@ -2174,7 +2252,10 @@ class GdbStubObserver:
                     timed_out = True
                     self._interrupt()
                     break
-                if self._handle_stop(packet, deadline) == "stop":
+                action, pc, watch_address = self._handle_stop(packet, deadline)
+                if action == "stop":
+                    break
+                if action == "step" and self._step_over(pc, watch_address):
                     break
                 self._send_only("c")
         except (ObservationIncomplete, OSError) as exc:
