@@ -3208,10 +3208,22 @@ def parity(base, rebuild, shift, reserve):
         reserve_symbols = manifests["reserve"].get("symbols") or {}
         if shift_symbols != reserve_symbols:
             c4_problems.append("shift and reserve symbol addresses differ")
+
+        def boundaries(segs):
+            return [
+                (s.get("name"), s.get("va_rel"), s.get("size"))
+                for s in segs or []
+                if isinstance(s, dict)
+            ]
+
+        base_bounds = boundaries(mbase.get("segments"))
         for group in ("shift", "reserve"):
-            segs = manifests[group].get("segments") or []
-            if segs != (mbase.get("segments") or []):
+            if boundaries(manifests[group].get("segments")) != base_bounds:
                 c4_problems.append(f"{group} segment boundaries differ from B0")
+        if boundaries(manifests["shift"].get("segments")) != boundaries(
+            manifests["reserve"].get("segments")
+        ):
+            c4_problems.append("shift and reserve segment boundaries differ")
         for group, symbols in (("shift", shift_symbols), ("reserve", reserve_symbols)):
             if set(symbols) != set(base_symbols):
                 missing = set(base_symbols) ^ set(symbols)

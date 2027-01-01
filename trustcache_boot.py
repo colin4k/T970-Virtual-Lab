@@ -1,6 +1,7 @@
 """Build frozen trust cache bundles, boot them read-only and compare controls."""
 
 import argparse
+import bisect
 import hashlib
 import json
 import os
@@ -425,35 +426,244 @@ def _layout_and_symbols(member_path, prelink, cache, abi, patch_kind=None):
     return symbols, table, layout_map, info
 
 
-def _collection_differences(base_bytes, new_bytes, symbols, prelink, base_symbols=None):
-    ranges = layout._diff_ranges(base_bytes, new_bytes)
+def _archived_build_root(work):
+    """Return the archived build prefix recorded in the restored object."""
+    obj = (
+        Path(work)
+        / "ios-obj-kernel"
+        / verify_provider.TARGET
+        / "bsd/DEVELOPMENT/kern_trustcache.o"
+    )
+    suffix = "/ios-obj-kernel/" + verify_provider.TARGET + "/bsd/DEVELOPMENT"
+    try:
+        out = subprocess.run(
+            ["llvm-dwarfdump", "--debug-info", str(obj)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    match = re.search(r'DW_AT_comp_dir\s+\("([^"]+)"\)', out.stdout)
+    if not match:
+        return None
+    comp_dir = match.group(1)
+    if not comp_dir.endswith(suffix):
+        return None
+    return comp_dir[: -len(suffix)]
+
+
+def _collection_differences(
+    base_bytes,
+    new_bytes,
+    symbols,
+    prelink,
+    base_symbols=None,
+    base_table=None,
+    new_table=None,
+):
+    diff_ranges = layout._diff_ranges(base_bytes, new_bytes)
     out = []
+    reader = extension_audit.readers(prelink)
+    image = reader.Image(new_bytes)
+    segments = [
+        (segment["name"], segment["va"] - VA, segment["size"])
+        for segment in image.segments
+    ]
     prelink_range = _segment_range(new_bytes, prelink, "__PRELINK_INFO")
+    linkedit_range = _segment_range(new_bytes, prelink, "__LINKEDIT")
+    header_spans = []
+    magic = b"\xcf\xfa\xed\xfe"
+    for _name, start, _size in segments:
+        if start > 0x10000 or start + 24 > len(new_bytes):
+            continue
+        if new_bytes[start : start + 4] != magic:
+            continue
+        sizeofcmds = int.from_bytes(new_bytes[start + 20 : start + 24], "little")
+        end = start + 32 + sizeofcmds
+        if start < end <= len(new_bytes):
+            header_spans.append((start, end))
     storage_new = (symbols or {}).get(layout.STORAGE_SYMBOL)
     storage_base = (base_symbols or {}).get(layout.STORAGE_SYMBOL)
+    shifted_old, shifted_new = {}, {}
+    if isinstance(base_table, list) and isinstance(new_table, list):
+        old_map = {
+            entry["name"]: entry["offset_rel"]
+            for entry in base_table
+            if isinstance(entry, dict)
+            and isinstance(entry.get("name"), str)
+            and isinstance(entry.get("offset_rel"), int)
+        }
+        for entry in new_table:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("name")
+            new = entry.get("offset_rel")
+            old = old_map.get(name)
+            if (
+                isinstance(old, int)
+                and isinstance(new, int)
+                and old != new
+                and abs(new - old) <= layout.OBJECT_SIZE
+            ):
+                shifted_old[old - VA] = new - old
+                shifted_new[new - VA] = new - old
+    shifts = set(shifted_old.values())
+    shifted_sorted = sorted(shifted_old.items())
+    shifted_keys = [addr for addr, _delta in shifted_sorted]
+    exec_names = ("__TEXT", "__PRELINK_TEXT", "__TEXT_EXEC")
 
-    def pointer_related(start, end):
-        for slot in range(start - start % 8, end, 8):
-            for blob, storage in ((new_bytes, storage_new), (base_bytes, storage_base)):
-                if not isinstance(storage, int) or slot + 8 > len(blob):
-                    continue
-                word = int.from_bytes(blob[slot : slot + 8], "little")
-                target = word & 0x3FFFFFFF
-                if storage <= target < storage + layout.OBJECT_SIZE:
-                    return True
+    def segment_of(offset):
+        for name, start, size in segments:
+            if start <= offset < start + size:
+                return name
+        return None
+
+    def in_range(offset, length, rng):
+        if not rng:
+            return False
+        lo, size = rng
+        return offset < lo + size and lo < offset + length
+
+    def in_header(offset, length):
+        return any(
+            start <= offset and offset + length <= end for start, end in header_spans
+        )
+
+    def related_symbol(old_rel, new_rel):
+        delta = new_rel - old_rel
+        if delta not in shifts:
+            return False
+        if shifted_old.get(old_rel) == delta and shifted_new.get(new_rel) == delta:
+            return True
+        i = bisect.bisect_right(shifted_keys, old_rel) - 1
+        while i >= 0 and old_rel - shifted_keys[i] < 0x1000:
+            base_addr, shift = shifted_sorted[i]
+            if shift == delta and new_rel == base_addr + shift + (old_rel - base_addr):
+                return True
+            i -= 1
         return False
 
-    for diff in ranges:
+    def pointer_reason(offset, length):
+        start = offset - offset % 8
+        end = offset + length
+        for slot in range(start, end, 8):
+            for blob, storage in (
+                (new_bytes, storage_new),
+                (base_bytes, storage_base),
+            ):
+                if not isinstance(storage, int) or slot + 8 > len(blob):
+                    continue
+                word = int.from_bytes(blob[slot : slot + 8], "little") & 0x3FFFFFFF
+                if storage <= word < storage + layout.OBJECT_SIZE:
+                    return "mutableRT pointer value"
+            if slot + 8 > len(base_bytes) or slot + 8 > len(new_bytes):
+                continue
+            old_word = (
+                int.from_bytes(base_bytes[slot : slot + 8], "little") & 0x3FFFFFFF
+            )
+            new_word = int.from_bytes(new_bytes[slot : slot + 8], "little") & 0x3FFFFFFF
+            if related_symbol(old_word, new_word):
+                return "derived-identity shifted-symbol pointer"
+        return None
+
+    def adrp_page(word, instruction):
+        immlo = (word >> 29) & 3
+        immhi = (word >> 5) & 0x7FFFF
+        imm = (immhi << 2) | immlo
+        if imm & (1 << 20):
+            imm -= 1 << 21
+        return (instruction & ~0xFFF) + (imm << 12)
+
+    old_pages = {}
+    new_pages = {}
+    for addr, delta in shifted_old.items():
+        old_pages.setdefault(addr & ~0xFFF, set()).add(delta)
+    for addr, delta in shifted_new.items():
+        new_pages.setdefault(addr & ~0xFFF, set()).add(delta)
+    old_low = {(addr & 0xFFF, delta) for addr, delta in shifted_old.items()}
+
+    def word_at(blob, instruction):
+        if instruction < 0 or instruction + 4 > len(blob):
+            return None
+        return int.from_bytes(blob[instruction : instruction + 4], "little")
+
+    def instruction_reason(offset, length):
+        first = offset - offset % 4
+        candidates = [first, first - 4]
+        if first + 4 < offset + length:
+            candidates.append(first + 4)
+        for instruction in candidates:
+            old_word = word_at(base_bytes, instruction)
+            new_word = word_at(new_bytes, instruction)
+            if old_word is None or new_word is None or old_word == new_word:
+                continue
+            if (old_word & 0x9F000000) == 0x90000000 and (
+                new_word & 0x9F000000
+            ) == 0x90000000:
+                old_page = adrp_page(old_word, instruction)
+                new_page = adrp_page(new_word, instruction)
+                if old_pages.get(old_page, set()) & new_pages.get(new_page, set()):
+                    return "derived-identity shifted-symbol reference"
+            if (old_word & 0xFF800000) in (0x91000000, 0xD1000000) and (
+                new_word & 0xFF800000
+            ) == (old_word & 0xFF800000):
+                old_imm = (old_word >> 10) & 0xFFF
+                new_imm = (new_word >> 10) & 0xFFF
+                previous_old = word_at(base_bytes, instruction - 4)
+                previous_new = word_at(new_bytes, instruction - 4)
+                if (
+                    previous_old is not None
+                    and previous_new is not None
+                    and (previous_old & 0x9F000000) == 0x90000000
+                    and (previous_new & 0x9F000000) == 0x90000000
+                ):
+                    old_target = adrp_page(previous_old, instruction - 4) + old_imm
+                    new_target = adrp_page(previous_new, instruction - 4) + new_imm
+                    if related_symbol(old_target, new_target):
+                        return "derived-identity shifted-symbol reference"
+                delta_imm = new_imm - old_imm
+                if delta_imm in shifts and (old_imm, delta_imm) in old_low:
+                    return "derived-identity shifted-symbol reference"
+            family = (old_word >> 24) & 0x3F
+            if family == 0x39 and ((old_word >> 22) & 0x3) == ((new_word >> 22) & 0x3):
+                size_bits = (old_word >> 30) & 3
+                old_imm = ((old_word >> 10) & 0xFFF) << size_bits
+                new_imm = ((new_word >> 10) & 0xFFF) << size_bits
+                if new_imm - old_imm in shifts:
+                    return "derived-identity shifted-symbol reference"
+            if family == 0x38 and ((old_word >> 10) & 3) == 0:
+
+                def signed9(word):
+                    value = (word >> 12) & 0x1FF
+                    return value - 0x200 if value & 0x100 else value
+
+                if signed9(new_word) - signed9(old_word) in shifts:
+                    return "derived-identity shifted-symbol reference"
+        return None
+
+    for diff in diff_ranges:
         start = diff["offset"]
-        end = start + diff["length"]
+        length = diff["length"]
         reason = "unexplained"
-        if pointer_related(start, end):
-            reason = "mutableRT pointer value"
-        if reason == "unexplained" and prelink_range:
-            lo, size = prelink_range
-            if start <= lo + size and lo <= end:
-                reason = "derived-identity prelink metadata"
-        out.append({"offset": start, "length": diff["length"], "reason": reason})
+        if (
+            in_range(start, length, linkedit_range)
+            or in_range(start, length, prelink_range)
+            or in_header(start, length)
+        ):
+            reason = "derived-identity linker metadata"
+        else:
+            found = pointer_reason(start, length)
+            if found:
+                reason = found
+            elif segment_of(start) in exec_names:
+                found = instruction_reason(start, length)
+                if found:
+                    reason = found
+        out.append({"offset": start, "length": length, "reason": reason})
     return out
 
 
@@ -474,6 +684,8 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
     with tempfile.TemporaryDirectory(prefix="t970-tc-") as td:
         folder = Path(td) / "private"
         folder.mkdir()
+        base = work / "ios-obj-kernel" / verify_provider.TARGET
+        kern_entry = _normalize_link_path(str(kern_obj), work, base, folder)
         member, (collection, _points, _interface, meta) = image4_collection.prepare(
             work, folder, prelink, cache, True
         )
@@ -575,7 +787,7 @@ def build_baseline(work, prelink, cache, bundle, efi=None):
                 "record_sha256": oskext_info["record_sha256"],
             },
             "kern_trustcache": {
-                "filelist_entry": "bsd/DEVELOPMENT/kern_trustcache.o",
+                "filelist_entry": kern_entry,
                 "source_sha256": source_sha,
                 "object_sha256": layout.file_sha256(kern_obj),
                 "object_symbol": storage_symbol,
@@ -704,7 +916,8 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
     with tempfile.TemporaryDirectory(prefix="t970-tc-") as td:
         folder = Path(td) / "private"
         folder.mkdir()
-        private_source = folder / "kern_trustcache.c"
+        private_source = folder / "bsd/kern/kern_trustcache.c"
+        private_source.parent.mkdir(parents=True, exist_ok=True)
         private_source.write_bytes(source.read_bytes())
         if group in ("shift", "reserve"):
             patch_path = HERE / "tools/xnu" / f"trustcache-{group}.patch"
@@ -725,19 +938,34 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
             patch_sha = layout.sha256_hex(patch_bytes)
         else:
             patch_sha = None
+        base = work / "ios-obj-kernel" / verify_provider.TARGET
+        original_entry = str(base / "bsd/DEVELOPMENT/kern_trustcache.o")
         output_obj = folder / "kern_trustcache.o"
+        pad = len(original_entry) - len(str(output_obj)) - 1
+        if pad >= 1:
+            padded = folder / ("p" * pad)
+            padded.mkdir()
+            output_obj = padded / "kern_trustcache.o"
         args = list(compile_record["arguments"])
         if args.count("-o") != 1 or args.count(str(source)) != 1:
             raise layout.InputInvalid("unexpected kern_trustcache compile arguments")
-        args[args.index(str(source))] = str(private_source)
+        compile_source = source if group == "rebuild" else private_source
+        args[args.index(str(source))] = str(compile_source)
         args[args.index("-o") + 1] = str(output_obj)
+        archived = _archived_build_root(work)
+        if archived:
+            args.insert(
+                1,
+                f"-fdebug-compilation-dir={archived}/ios-obj-kernel/"
+                f"{verify_provider.TARGET}/bsd/DEVELOPMENT",
+            )
+            args.insert(1, f"-fdebug-prefix-map={work}={archived}")
         env = verify_provider.environment(work)
         proc = subprocess.run(
             args, cwd=compile_record["directory"], env=env, check=False
         )
         if proc.returncode != 0 or not output_obj.is_file():
             raise layout.InputInvalid("kern_trustcache compile failed")
-        base = work / "ios-obj-kernel" / verify_provider.TARGET
         b0_oskext = folder / "OSKext.cpo"
         shutil.copyfile(Path(from_bundle) / base_oskext["relative_name"], b0_oskext)
         if layout.file_sha256(b0_oskext) != base_oskext["sha256"]:
@@ -792,6 +1020,8 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
                 symbols,
                 prelink,
                 base_symbols=base_manifest.get("symbols"),
+                base_table=base_manifest.get("symbol_table"),
+                new_table=table,
             )
         )
         object_symbol = layout.object_symbol(output_obj, layout.STORAGE_SYMBOL)
@@ -897,7 +1127,7 @@ def build_candidate(group, work, prelink, cache, bundle, from_bundle, origin, ef
                 "record_sha256": base_oskext_info.get("record_sha256"),
             },
             "kern_trustcache": {
-                "filelist_entry": "bsd/DEVELOPMENT/kern_trustcache.o",
+                "filelist_entry": base_entry,
                 "source_sha256": source_sha,
                 "object_sha256": layout.file_sha256(output_obj),
                 "object_symbol": object_symbol,
