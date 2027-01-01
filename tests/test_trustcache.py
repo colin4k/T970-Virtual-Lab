@@ -395,6 +395,10 @@ def base_observation(manifest):
         "read_only": True,
         "instrumentation": "gdbstub-breakpoint-watchpoint",
         "guest_writes": [],
+        "window_complete": True,
+        "window": {"start": "reset", "end": "panic"},
+        "time_limit_seconds": 900,
+        "elapsed_seconds": 1.0,
         "E2": {
             "storage_symbol": tl.STORAGE_SYMBOL,
             "S": 0x1000,
@@ -1239,6 +1243,60 @@ class TrustcacheAudit(unittest.TestCase):
                 }
             )
 
+    def test_criteria_field_contract(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+            record = audit_pair(td, manifest, bundle)
+        required = {
+            "id",
+            "status",
+            "reason",
+            "run_refs",
+            "evidence_refs",
+            "expected",
+            "actual",
+        }
+        observed_ids = {
+            run["run_id"] for run in make_record(manifest, "observed")["runs"]
+        }
+        normal_ids = {run["run_id"] for run in make_record(manifest, "normal")["runs"]}
+        for ident in ("E1", "E2", "E3", "E4", "E5", "E6"):
+            item = record[ident]
+            self.assertEqual(set(item), required, ident)
+            self.assertEqual(item["id"], ident)
+            self.assertEqual(item["status"], "pass", ident)
+            self.assertIsNone(item["reason"], ident)
+            self.assertIsInstance(item["run_refs"], list, ident)
+            self.assertTrue(item["run_refs"], ident)
+            self.assertTrue(observed_ids <= set(item["run_refs"]), ident)
+            self.assertIsInstance(item["evidence_refs"], list, ident)
+            self.assertTrue(item["evidence_refs"], ident)
+            self.assertNotIn(ident, item["evidence_refs"], ident)
+            self.assertTrue(item["expected"], ident)
+            self.assertTrue(item["actual"], ident)
+        self.assertTrue(normal_ids <= set(record["E6"]["run_refs"]))
+
+    def test_missing_evidence_criteria_are_unknown(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+            record = audit_pair(td, manifest, bundle, fix_ref=False)
+            self.assertEqual(record["E6"]["status"], "unknown")
+            self.assertEqual(record["E6"]["run_refs"], [])
+            self.assertIsNone(record["E6"]["actual"])
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+
+            def drop_core(observed):
+                for run in observed["runs"]:
+                    run["observation"].pop("E4")
+
+            record = audit_pair(td, manifest, bundle, mutate_obs=drop_core)
+            self.assertEqual(record["origin_verdict"], "inconclusive")
+            self.assertEqual(record["exit_code"], 4)
+            self.assertEqual(record["E4"]["status"], "unknown")
+            self.assertTrue(record["E4"]["reason"])
+            self.assertTrue(record["E4"]["run_refs"])
+
     def test_refuted_positive_and_boundaries(self):
         with tempfile.TemporaryDirectory() as td:
             bundle, manifest = make_bundle(td, "baseline")
@@ -1401,11 +1459,11 @@ class TrustcacheAudit(unittest.TestCase):
     def test_normal_ref_rules(self):
         with tempfile.TemporaryDirectory() as td:
             bundle, manifest = make_bundle(td, "baseline")
-            # Missing normal_ref -> E6 fails, exit 4, not supported or refuted.
+            # Missing normal_ref -> E6 unknown, exit 4, not supported or refuted.
             record = audit_pair(td, manifest, bundle, fix_ref=False)
             self.assertEqual(record["exit_code"], 4)
             self.assertEqual(record["origin_verdict"], "inconclusive")
-            self.assertEqual(record["E6"]["status"], "fail")
+            self.assertEqual(record["E6"]["status"], "unknown")
             self.assertIn("normal", record["E6"]["reason"])
         for name in (
             "../baseline.json",
@@ -2057,11 +2115,6 @@ class TrustcacheParity(unittest.TestCase):
             (
                 "C5",
                 "reserve",
-                lambda m, files: m["layout"].update(max_access_end=None),
-            ),
-            (
-                "C5",
-                "reserve",
                 lambda m, files: m["layout"].update(
                     zero_regions=[{"start_rel": 0, "end_rel": 56, "all_zero": True}]
                 ),
@@ -2075,6 +2128,47 @@ class TrustcacheParity(unittest.TestCase):
                 "C6",
                 "shift",
                 lambda m, files: m["environment"].update(qemu={"version": "11.2.0"}),
+            ),
+        ]
+        for criterion, group, mutate in cases:
+            with tempfile.TemporaryDirectory() as td:
+                result = self._parity(td, mutate_group=group, mutate_fields=mutate)
+                self.assertEqual(result["exit_code"], 5, criterion)
+                self.assertEqual(result[criterion]["status"], "fail", criterion)
+                self.assertFalse(result["ready"])
+                self.assertNotEqual(result["status"], "ready")
+
+    def test_unknown_parity_evidence_is_distinct_from_fail(self):
+        cases = [
+            (
+                "C1",
+                "rebuild",
+                lambda m, files: m["oskext"].pop("sha256"),
+            ),
+            (
+                "C1",
+                "shift",
+                lambda m, files: m["link"].pop("replaced"),
+            ),
+            (
+                "C2",
+                "rebuild",
+                lambda m, files: m.pop("first_diff"),
+            ),
+            (
+                "C3",
+                "shift",
+                lambda m, files: m["patches"][0].pop("binding"),
+            ),
+            (
+                "C4",
+                "reserve",
+                lambda m, files: m.pop("collection_differences"),
+            ),
+            (
+                "C5",
+                "reserve",
+                lambda m, files: m["layout"].update(max_access_end=None),
             ),
             (
                 "C6",
@@ -2091,9 +2185,39 @@ class TrustcacheParity(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 result = self._parity(td, mutate_group=group, mutate_fields=mutate)
                 self.assertEqual(result["exit_code"], 5, criterion)
-                self.assertEqual(result[criterion]["status"], "fail", criterion)
+                self.assertEqual(result[criterion]["status"], "unknown", criterion)
+                self.assertIsNone(result[criterion]["actual"], criterion)
+                self.assertTrue(result[criterion]["reason"], criterion)
                 self.assertFalse(result["ready"])
                 self.assertNotEqual(result["status"], "ready")
+
+    def test_parity_criteria_field_contract(self):
+        with tempfile.TemporaryDirectory() as td:
+            result = self._parity(td)
+        self.assertEqual(result["exit_code"], 0)
+        required = {
+            "id",
+            "status",
+            "reason",
+            "run_refs",
+            "evidence_refs",
+            "expected",
+            "actual",
+        }
+        for ident in ("C1", "C2", "C3", "C4", "C5", "C6"):
+            criterion = result[ident]
+            self.assertEqual(set(criterion), required, ident)
+            self.assertEqual(criterion["id"], ident)
+            self.assertEqual(criterion["status"], "pass", ident)
+            self.assertIsNone(criterion["reason"], ident)
+            self.assertEqual(criterion["run_refs"], [], ident)
+            refs = criterion["evidence_refs"]
+            self.assertIsInstance(refs, list, ident)
+            self.assertTrue(refs, ident)
+            self.assertNotIn(ident, refs, ident)
+            self.assertTrue(all(isinstance(ref, str) and ref for ref in refs), ident)
+            self.assertTrue(criterion["expected"], ident)
+            self.assertTrue(criterion["actual"], ident)
 
     def test_positive_shift_pre_zero_not_covering_later_read(self):
         with tempfile.TemporaryDirectory() as td:
@@ -2387,8 +2511,7 @@ class TrustcacheCompare(unittest.TestCase):
             "observed": ev / "baseline-observed.json",
         }
         for group in ("rebuild", "shift", "reserve"):
-            mode = "normal" if group == "rebuild" else "observed"
-            record = make_record(manifests[group], mode)
+            record = make_record(manifests[group], "observed")
             if group == "reserve":
                 for run in record["runs"]:
                     run["passed_old_site"] = True
@@ -2399,6 +2522,12 @@ class TrustcacheCompare(unittest.TestCase):
                         "offset": 0,
                         "class": "observation",
                     }
+                    obs = run["observation"]
+                    obs["E2"]["mutableRT"] = 0x1000
+                    obs["E3"]["A"] = 0x1000
+                    obs["E3"]["w"] = 8
+                    obs["E3"]["displacement"] = 0
+                    obs["E4"]["L"] = 0x1040
             path = root / f"{group}.json"
             path.write_text(json.dumps(record, indent=2) + "\n")
             paths[group] = path
@@ -2422,6 +2551,23 @@ class TrustcacheCompare(unittest.TestCase):
             self.assertEqual(result["origin_verdict"], "supported")
             self.assertTrue(result["retained_observations"])
             self.assertIn("reserve", result["groups"])
+            for label in ("rebuild", "shift", "reserve"):
+                runs = result["groups"][label]["runs"]
+                self.assertEqual(len(runs), 2, label)
+                for entry in runs:
+                    self.assertIsInstance(entry["observation"], dict, label)
+                    self.assertIsNotNone(entry["read_landing"], label)
+                    self.assertEqual(entry["read_width"], 8, label)
+                    self.assertIsNotNone(entry["read_relative_offset"], label)
+            for label in ("baseline-observed", "rebuild", "shift"):
+                for entry in result["groups"][label]["runs"]:
+                    self.assertIs(entry["read_landing"]["lands_on_lock"], True, label)
+            self.assertEqual(
+                result["groups"]["reserve"]["runs"][0]["read_landing"][
+                    "within_declared_object"
+                ],
+                True,
+            )
         with tempfile.TemporaryDirectory() as td:
             root, _paths, manifests, origin, parity = self._prepare(td)
             rec_paths = self._write_records(root, manifests, origin, parity)
@@ -2510,6 +2656,67 @@ class TrustcacheCompare(unittest.TestCase):
                 result = self._compare_with_mutation(td, mutate, target=target)
                 self.assertEqual(result["exit_code"], 5, target)
                 self.assertEqual(result["layout_verdict"], "not-isolated")
+
+    def test_candidates_require_observed_and_full_observation(self):
+        for target in ("rebuild", "shift", "reserve"):
+            with tempfile.TemporaryDirectory() as td:
+                root, _paths, manifests, origin, parity = self._prepare(td)
+                rec_paths = self._write_records(root, manifests, origin, parity)
+                data = json.loads(rec_paths[target].read_text())
+                data["mode"] = "normal"
+                for run in data["runs"]:
+                    run.pop("observation", None)
+                    run["trace_manifest"]["observation_switch"] = "normal"
+                rec_paths[target].write_text(json.dumps(data, indent=2) + "\n")
+                result = tl.compare(
+                    rec_paths["origin"],
+                    rec_paths["parity"],
+                    rec_paths["baseline"],
+                    rec_paths["observed"],
+                    rec_paths["rebuild"],
+                    rec_paths["shift"],
+                    rec_paths["reserve"],
+                )
+                self.assertEqual(result["exit_code"], 5, target)
+                self.assertEqual(result["layout_verdict"], "not-isolated", target)
+                self.assertIn(
+                    f"{target} record is not observed mode",
+                    result["control_problems"],
+                )
+                self.assertIsNone(
+                    result["groups"][target]["runs"][0]["observation"], target
+                )
+                self.assertIsNone(
+                    result["groups"][target]["runs"][0]["read_landing"], target
+                )
+            for mutation in ("drop", "core", "write", "window"):
+                with tempfile.TemporaryDirectory() as td:
+                    root, _paths, manifests, origin, parity = self._prepare(td)
+                    rec_paths = self._write_records(root, manifests, origin, parity)
+                    data = json.loads(rec_paths[target].read_text())
+                    for run in data["runs"]:
+                        if mutation == "drop":
+                            run.pop("observation", None)
+                        elif mutation == "core":
+                            run["observation"].pop("E4")
+                        elif mutation == "write":
+                            run["observation"]["guest_writes"] = ["write"]
+                        else:
+                            run["observation"]["window_complete"] = False
+                    rec_paths[target].write_text(json.dumps(data, indent=2) + "\n")
+                    result = tl.compare(
+                        rec_paths["origin"],
+                        rec_paths["parity"],
+                        rec_paths["baseline"],
+                        rec_paths["observed"],
+                        rec_paths["rebuild"],
+                        rec_paths["shift"],
+                        rec_paths["reserve"],
+                    )
+                    self.assertEqual(result["exit_code"], 5, (target, mutation))
+                    self.assertEqual(
+                        result["layout_verdict"], "not-isolated", (target, mutation)
+                    )
 
     def test_conflict_and_preservation(self):
         with tempfile.TemporaryDirectory() as td:
@@ -3862,6 +4069,55 @@ class TrustcacheBootFlow(unittest.TestCase):
             self.assertEqual(observer.samples[-1]["kind"], "panic")
 
 
+class TrustcacheCommitBinding(unittest.TestCase):
+    COMMIT = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+
+    def test_experiment_sha_uses_commit_format(self):
+        with mock.patch.dict(
+            os.environ, {"T970_EXPERIMENT_SHA": self.COMMIT}, clear=False
+        ):
+            self.assertEqual(tl.experiment_sha(), self.COMMIT)
+        for bad in (
+            "a" * 64,
+            "A" * 40,
+            "a" * 39,
+            "a" * 41,
+            "g" * 40,
+            "",
+            " " + "a" * 40,
+        ):
+            with (
+                self.subTest(value=bad),
+                mock.patch.dict(os.environ, {"T970_EXPERIMENT_SHA": bad}, clear=False),
+            ):
+                self.assertIsNone(tl.experiment_sha())
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("T970_EXPERIMENT_SHA", None)
+            self.assertIsNone(tl.experiment_sha())
+
+    def test_records_carry_experiment_sha(self):
+        with (
+            tempfile.TemporaryDirectory() as td,
+            mock.patch.dict(
+                os.environ, {"T970_EXPERIMENT_SHA": self.COMMIT}, clear=False
+            ),
+        ):
+            paths = {}
+            manifests = {}
+            for group in ("baseline", "rebuild", "shift", "reserve"):
+                paths[group], manifests[group] = make_bundle(td, group)
+            parity = tl.parity(
+                paths["baseline"],
+                paths["rebuild"],
+                paths["shift"],
+                paths["reserve"],
+            )
+            self.assertEqual(parity["experiment_sha"], self.COMMIT)
+            self.assertEqual(parity["base_sha"], BASE_SHA)
+            record = audit_pair(td, manifests["baseline"], paths["baseline"])
+            self.assertEqual(record["experiment_sha"], self.COMMIT)
+
+
 class TrustcacheArtifacts(unittest.TestCase):
     def test_patch_files_and_probe_source(self):
         shift = (HERE / "tools/xnu/trustcache-shift.patch").read_text()
@@ -4002,6 +4258,10 @@ class TrustcacheArtifacts(unittest.TestCase):
             ],
         )
         self.assertIn("未完成", doc)
+        self.assertIn("项目基线", doc)
+        self.assertIn("实验提交", doc)
+        self.assertIn("40 位", doc)
+        self.assertNotIn("64 位十六进制", doc)
         readme = (HERE / "README.md").read_text()
         v28 = readme.index("## v0.28")
         v27 = readme.index("## v0.27")
@@ -4018,6 +4278,79 @@ class TrustcacheArtifacts(unittest.TestCase):
         self.assertEqual(status["origin_verdict"], "supported")
         self.assertEqual(status["layout_verdict"], "isolated-layout-effect")
         self.assertTrue(status["missing_inputs"])
+        commit = status["experiment_commit"]
+        self.assertRegex(commit, r"^[0-9a-f]{40}$")
+        self.assertEqual(status["base_sha"], BASE_SHA)
+        self.assertEqual(status["implementation_revision"], 5)
+        self.assertIn(commit, doc)
+        self.assertIn(BASE_SHA, doc)
+        for name in (
+            "baseline.json",
+            "baseline-observed.json",
+            "rebuild.json",
+            "shift.json",
+            "reserve.json",
+            "origin.json",
+            "parity.json",
+            "layout.json",
+        ):
+            data = json.loads((reports / name).read_text())
+            self.assertEqual(data["base_sha"], commit, name)
+            self.assertEqual(data["experiment_sha"], commit, name)
+        for name in ("check-build.json", "check-boot.json"):
+            data = json.loads((reports / name).read_text())
+            self.assertIsNone(data["base_sha"], name)
+            self.assertEqual(data["experiment_sha"], commit, name)
+        parity = json.loads((reports / "parity.json").read_text())
+        self.assertIs(parity["ready"], True)
+        required = {
+            "id",
+            "status",
+            "reason",
+            "run_refs",
+            "evidence_refs",
+            "expected",
+            "actual",
+        }
+        for ident in ("C1", "C2", "C3", "C4", "C5", "C6"):
+            item = parity[ident]
+            self.assertEqual(set(item), required, ident)
+            self.assertEqual(item["status"], "pass", ident)
+            self.assertEqual(item["run_refs"], [], ident)
+            self.assertTrue(item["evidence_refs"], ident)
+            self.assertNotIn(ident, item["evidence_refs"], ident)
+        layout = json.loads((reports / "layout.json").read_text())
+        for entry in layout["groups"]["baseline"]["runs"]:
+            self.assertIsNone(entry["observation"])
+        for label in ("baseline-observed", "rebuild", "shift", "reserve"):
+            runs = layout["groups"][label]["runs"]
+            self.assertEqual(len(runs), 2, label)
+            for entry in runs:
+                self.assertIsInstance(entry["observation"], dict, label)
+                self.assertIsInstance(entry["read_landing"], dict, label)
+                self.assertIsNotNone(entry["read_width"], label)
+                self.assertIsNotNone(entry["read_relative_offset"], label)
+        self.assertIs(
+            layout["groups"]["shift"]["runs"][0]["read_landing"]["lands_on_lock"],
+            True,
+        )
+        self.assertIs(
+            layout["groups"]["reserve"]["runs"][0]["read_landing"][
+                "within_declared_object"
+            ],
+            True,
+        )
+        linked = status["test_summary"]["linked_boot_private_sample"]
+        for key in (
+            "discovered",
+            "ran",
+            "passed",
+            "failed",
+            "errors",
+            "skipped",
+            "exit_code",
+        ):
+            self.assertIn(key, linked)
         for path in reports.glob("*.json"):
             text = path.read_text()
             for forbidden in (
@@ -4036,6 +4369,20 @@ class TrustcacheArtifacts(unittest.TestCase):
             "ruff",
             "git diff --check",
             "exit",
+            "discovered",
+            "ran",
+            "passed",
+            "failed",
+            "errors",
+            "skipped",
+            "exit code",
+            "basis",
+            "unknown",
+            "not-run",
+            "test_linked_boot.py",
+            "test_fileset.py",
+            "test_provider.py",
+            "test_catalogue.py",
         ):
             self.assertIn(token, tests_log)
         for name in (

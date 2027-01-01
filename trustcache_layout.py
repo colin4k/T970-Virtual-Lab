@@ -142,6 +142,7 @@ ENV_KEYS = (
     "adt_canonical_sha256",
 )
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
 
 
 class InputInvalid(ValueError):
@@ -231,7 +232,7 @@ def environment_record():
 def experiment_sha():
     """Return the experiment commit when it has been recorded by the caller."""
     value = os.environ.get("T970_EXPERIMENT_SHA", "")
-    return value if HEX64.match(value or "") else None
+    return value if HEX40.match(value or "") else None
 
 
 def safe_name(name):
@@ -1384,7 +1385,7 @@ def _e6(manifest, normal_runs, observed_runs, normal_present):
         return (
             {
                 "id": "E6",
-                "status": "fail",
+                "status": "unknown",
                 "reason": "missing normal group consistency basis",
                 "run_refs": [],
                 "evidence_refs": ["observed.runs"],
@@ -2917,14 +2918,33 @@ def _collection_diff_check(base_path, other_path, declared):
     return problems
 
 
-def _criterion(ident, problems, expected, actual):
+def _missing(value):
+    return value is None or value == "" or value == [] or value == {}
+
+
+def _criterion(ident, problems, unknown, expected, actual, evidence_refs, run_refs=()):
+    problems = list(dict.fromkeys(problems))
+    unknown = list(dict.fromkeys(unknown))
+    if problems:
+        status = "fail"
+        reason = "; ".join(problems)
+        actual_value = problems
+    elif unknown:
+        status = "unknown"
+        reason = "; ".join(unknown)
+        actual_value = None
+    else:
+        status = "pass"
+        reason = None
+        actual_value = actual
     return {
         "id": ident,
-        "status": "pass" if not problems else "fail",
-        "reason": "; ".join(problems) if problems else None,
+        "status": status,
+        "reason": reason,
+        "run_refs": list(run_refs),
+        "evidence_refs": list(evidence_refs),
         "expected": expected,
-        "actual": actual if not problems else problems,
-        "evidence_refs": [ident],
+        "actual": actual_value,
     }
 
 
@@ -2973,44 +2993,59 @@ def parity(base, rebuild, shift, reserve):
         }
         # C1: object reuse and link inputs.
         c1_problems = []
+        c1_unknown = []
         base_oskext = mbase.get("oskext") or {}
         base_link = mbase.get("link") or {}
         base_kern = mbase.get("kern_trustcache") or {}
         base_filelist = base_link.get("filelist")
         expected_entry = base_kern.get("filelist_entry")
         if not base_oskext.get("sha256"):
-            c1_problems.append("base OSKext object missing")
-        if base_oskext.get("reused_from_b0") is not False:
+            c1_unknown.append("base OSKext object digest missing")
+        if "reused_from_b0" not in base_oskext:
+            c1_unknown.append("base OSKext reuse flag missing")
+        elif base_oskext.get("reused_from_b0") is not False:
             c1_problems.append("base OSKext must record its single compile")
-        if base_oskext.get("compile_count") != 1:
+        if "compile_count" not in base_oskext:
+            c1_unknown.append("base OSKext compile count missing")
+        elif base_oskext.get("compile_count") != 1:
             c1_problems.append("base OSKext compile count is not 1")
         for key in ("compile_record_sha256", "source_sha256", "arguments_sha256"):
             if not base_oskext.get(key):
-                c1_problems.append(f"base OSKext {key} missing")
+                c1_unknown.append(f"base OSKext {key} missing")
         if not isinstance(base_filelist, list) or not base_filelist:
-            c1_problems.append("base link filelist missing")
+            c1_unknown.append("base link filelist missing")
         if not isinstance(expected_entry, str) or expected_entry not in (
             base_filelist if isinstance(base_filelist, list) else []
         ):
-            c1_problems.append("base kern_trustcache filelist entry missing")
+            c1_unknown.append("base kern_trustcache filelist entry missing")
         for group in ("rebuild", "shift", "reserve"):
             m = manifests[group]
             link = m.get("link") or {}
             oskext = m.get("oskext") or {}
             kern = m.get("kern_trustcache") or {}
-            if oskext.get("sha256") != base_oskext.get("sha256"):
+            if not oskext.get("sha256") or not base_oskext.get("sha256"):
+                c1_unknown.append(f"{group} or baseline OSKext digest missing")
+            elif oskext.get("sha256") != base_oskext.get("sha256"):
                 c1_problems.append(f"{group} OSKext object differs from B0")
-            if oskext.get("reused_from_b0") is not True:
+            if "reused_from_b0" not in oskext:
+                c1_unknown.append(f"{group} OSKext reuse flag missing")
+            elif oskext.get("reused_from_b0") is not True:
                 c1_problems.append(f"{group} OSKext not reused from B0")
-            if oskext.get("compile_count") != 0:
+            if "compile_count" not in oskext:
+                c1_unknown.append(f"{group} OSKext compile count missing")
+            elif oskext.get("compile_count") != 0:
                 c1_problems.append(f"{group} OSKext was compiled again")
-            if link.get("args") != base_link.get("args"):
+            if _missing(link.get("args")) or _missing(base_link.get("args")):
+                c1_unknown.append(f"{group} or baseline link args missing")
+            elif link.get("args") != base_link.get("args"):
                 c1_problems.append(f"{group} link args differ")
-            if link.get("order") != base_link.get("order"):
+            if _missing(link.get("order")) or _missing(base_link.get("order")):
+                c1_unknown.append(f"{group} or baseline link order missing")
+            elif link.get("order") != base_link.get("order"):
                 c1_problems.append(f"{group} link order differs")
             filelist = link.get("filelist")
             if not isinstance(filelist, list):
-                c1_problems.append(f"{group} normalized filelist missing")
+                c1_unknown.append(f"{group} normalized filelist missing")
             elif isinstance(base_filelist, list):
                 if len(filelist) != len(base_filelist):
                     c1_problems.append(f"{group} normalized filelist length differs")
@@ -3040,9 +3075,10 @@ def parity(base, rebuild, shift, reserve):
                                 f"{group} link filelist replaces the wrong entry"
                             )
             replaced = link.get("replaced")
-            if (
-                not isinstance(replaced, list)
-                or len(replaced) != 1
+            if not isinstance(replaced, list) or not replaced:
+                c1_unknown.append(f"{group} link replaced list missing")
+            elif (
+                len(replaced) != 1
                 or not isinstance(replaced[0], dict)
                 or replaced[0].get("base_entry") != expected_entry
                 or replaced[0].get("role") != "kern_trustcache_object"
@@ -3050,108 +3086,178 @@ def parity(base, rebuild, shift, reserve):
                 c1_problems.append(
                     f"{group} link filelist must replace only kern_trustcache"
                 )
-            if kern.get("reused_objects") is not True:
+            if "reused_objects" not in kern:
+                c1_unknown.append(f"{group} kern_trustcache reuse flag missing")
+            elif kern.get("reused_objects") is not True:
                 c1_problems.append(f"{group} did not reuse all other objects")
-            if m.get("tree_digest_before") != m.get("tree_digest_after"):
+            before, after = m.get("tree_digest_before"), m.get("tree_digest_after")
+            if not before or not after:
+                c1_unknown.append(f"{group} tree digest missing")
+            elif before != after:
                 c1_problems.append(f"{group} original tree changed during build")
-            if (m.get("oskext") or {}).get("compile_record_sha256") != base_oskext.get(
+            if not oskext.get("compile_record_sha256") or not base_oskext.get(
+                "compile_record_sha256"
+            ):
+                c1_unknown.append(f"{group} or baseline OSKext compile log missing")
+            elif oskext.get("compile_record_sha256") != base_oskext.get(
                 "compile_record_sha256"
             ):
                 c1_problems.append(f"{group} OSKext compile log differs")
-        if mbase.get("tree_digest_before") != mbase.get("tree_digest_after"):
+        if not mbase.get("tree_digest_before") or not mbase.get("tree_digest_after"):
+            c1_unknown.append("baseline tree digest missing")
+        elif mbase.get("tree_digest_before") != mbase.get("tree_digest_after"):
             c1_problems.append("baseline original tree changed during build")
         c1 = _criterion(
             "C1",
             c1_problems,
+            c1_unknown,
             "OSKext compiled once and reused; only kern_trustcache link entry may differ",
-            "all groups reuse B0 objects" if not c1_problems else c1_problems,
+            "all groups reuse B0 objects",
+            [
+                f"{group}.{key}"
+                for group in ("baseline", "rebuild", "shift", "reserve")
+                for key in (
+                    "oskext",
+                    "link",
+                    "kern_trustcache",
+                    "tree_digest_before",
+                    "tree_digest_after",
+                )
+            ],
         )
         # C2: rebuild loaded content identical to B0.
         c2_problems = []
+        c2_unknown = []
         base_segments = _segment_list(mbase)
         rebuild_segments = _segment_list(manifests["rebuild"])
         if not isinstance(base_segments, list) or not base_segments:
-            c2_problems.append("baseline segment list missing")
+            c2_unknown.append("baseline segment list missing")
         if not isinstance(rebuild_segments, list):
-            c2_problems.append("rebuild segment list missing")
+            c2_unknown.append("rebuild segment list missing")
         elif isinstance(base_segments, list):
             if len(base_segments) != len(rebuild_segments):
                 c2_problems.append("segment count differs")
             else:
                 for a, b in zip(base_segments, rebuild_segments, strict=False):
                     for key in ("name", "va_rel", "size", "sha256"):
-                        if a.get(key) != b.get(key):
+                        if _missing(a.get(key)) or _missing(b.get(key)):
+                            c2_unknown.append(
+                                f"segment {a.get('name')} missing {key} evidence"
+                            )
+                        elif a.get(key) != b.get(key):
                             c2_problems.append(
                                 f"segment {a.get('name')} differs in {key}"
                             )
                             break
-        if manifests["rebuild"].get("first_diff") is not None:
+        rebuild_first_diff = manifests["rebuild"].get("first_diff", "missing")
+        if rebuild_first_diff == "missing":
+            c2_unknown.append("rebuild first_diff field missing")
+        elif rebuild_first_diff is not None:
             c2_problems.append("rebuild records a first difference")
         c2 = _criterion(
             "C2",
             c2_problems,
+            c2_unknown,
             "rebuild loaded segments equal B0 byte for byte, including zero fill",
-            "identical segment digests" if not c2_problems else c2_problems,
+            "identical segment digests",
+            [
+                "baseline.loaded_segments",
+                "rebuild.loaded_segments",
+                "rebuild.first_diff",
+            ],
         )
         # C3: paired patches preserve attributes and 64-byte size.
         c3_problems = []
+        c3_unknown = []
         patch_info = {}
         for group, kind in (("shift", "shift"), ("reserve", "reserve")):
             m = manifests[group]
             patches = m.get("patches")
-            if not isinstance(patches, list) or len(patches) != 1:
+            if not isinstance(patches, list) or not patches:
+                c3_unknown.append(f"{group} patch evidence missing")
+                continue
+            if len(patches) != 1:
                 c3_problems.append(f"{group} must apply exactly one local patch")
                 continue
             p = patches[0]
             patch_info[group] = p
             expected_name = f"trustcache-{kind}.patch"
-            if p.get("name") != expected_name:
+            if _missing(p.get("name")):
+                c3_unknown.append(f"{group} patch name missing")
+            elif p.get("name") != expected_name:
                 c3_problems.append(f"{group} patch name mismatch")
             patch_file = HERE / "tools/xnu" / expected_name
             if not patch_file.is_file():
-                c3_problems.append(f"{expected_name} missing from repository")
+                c3_unknown.append(f"{expected_name} missing from repository")
             else:
-                if p.get("patch_sha256") != file_sha256(patch_file):
+                if _missing(p.get("patch_sha256")):
+                    c3_unknown.append(f"{group} patch digest missing")
+                elif p.get("patch_sha256") != file_sha256(patch_file):
                     c3_problems.append(f"{group} patch digest mismatch")
                 c3_problems.extend(
                     f"{group} {msg}" for msg in _patch_file_check(expected_name, kind)
                 )
-            base_symbol = ((base_kern.get("object_symbol") or {}).get("name")) or (
+            base_object = base_kern.get("object_symbol") or {}
+            base_symbol = base_object.get("name") or (
                 base_kern.get("filelist_entry") and STORAGE_SYMBOL
             )
-            base_object = base_kern.get("object_symbol") or {}
-            if p.get("symbol") not in (
+            if _missing(p.get("symbol")):
+                c3_unknown.append(f"{group} patch symbol missing")
+            elif not base_symbol or p.get("symbol") not in (
                 base_symbol,
                 str(base_symbol).lstrip("_"),
             ):
                 c3_problems.append(f"{group} symbol renamed")
-            if p.get("binding") != "external":
+            if _missing(p.get("binding")):
+                c3_unknown.append(f"{group} linkage missing")
+            elif p.get("binding") != "external":
                 c3_problems.append(f"{group} linkage not external")
-            if p.get("section") != base_object.get("section"):
+            if _missing(base_object.get("section")):
+                c3_unknown.append(f"{group} baseline object section missing")
+            elif _missing(p.get("section")):
+                c3_unknown.append(f"{group} patch section missing")
+            elif p.get("section") != base_object.get("section"):
                 c3_problems.append(f"{group} section differs from B0")
-            if p.get("size") != OBJECT_SIZE:
+            if _missing(p.get("size")):
+                c3_unknown.append(f"{group} patch size missing")
+            elif p.get("size") != OBJECT_SIZE:
                 c3_problems.append(f"{group} size is not 64 bytes")
-            if p.get("alignment") != base_object.get("alignment", 8):
+            if _missing(p.get("alignment")):
+                c3_unknown.append(f"{group} patch alignment missing")
+            elif p.get("alignment") != base_object.get("alignment", 8):
                 c3_problems.append(f"{group} alignment changed")
             before, after = p.get("lines_before"), p.get("lines_after")
-            if not isinstance(before, int) or before != after:
+            if not isinstance(before, int) or not isinstance(after, int):
+                c3_unknown.append(f"{group} source line count missing")
+            elif before != after:
                 c3_problems.append(f"{group} source line count changed")
             zero = p.get("zero_range")
             expected_zero = [0, 56] if kind == "shift" else [8, 64]
-            if zero != expected_zero:
+            if _missing(zero):
+                c3_unknown.append(f"{group} zero range missing")
+            elif zero != expected_zero:
                 c3_problems.append(f"{group} zero range is not {expected_zero}")
-            if p.get("payload_offset") != (56 if kind == "shift" else 0):
+            expected_payload = 56 if kind == "shift" else 0
+            if "payload_offset" not in p:
+                c3_unknown.append(f"{group} payload offset missing")
+            elif p.get("payload_offset") != expected_payload:
                 c3_problems.append(f"{group} payload offset mismatch")
-            if p.get("source_sha256") != base_kern.get("source_sha256"):
+            if _missing(p.get("source_sha256")) or _missing(
+                base_kern.get("source_sha256")
+            ):
+                c3_unknown.append(f"{group} or baseline source digest missing")
+            elif p.get("source_sha256") != base_kern.get("source_sha256"):
                 c3_problems.append(f"{group} source base differs from B0")
-            if p.get("object_sha256") != (m.get("kern_trustcache") or {}).get(
-                "object_sha256"
-            ):
+            object_digest = (m.get("kern_trustcache") or {}).get("object_sha256")
+            if _missing(p.get("object_sha256")) or _missing(object_digest):
+                c3_unknown.append(f"{group} object digest evidence missing")
+            elif p.get("object_sha256") != object_digest:
                 c3_problems.append(f"{group} object digest mismatch")
-            if p.get("text_size") is None or (
-                base_kern.get("text_size") is not None
-                and p.get("text_size") != base_kern.get("text_size")
-            ):
+            if p.get("text_size") is None:
+                c3_unknown.append(f"{group} code length missing")
+            elif base_kern.get("text_size") is not None and p.get(
+                "text_size"
+            ) != base_kern.get("text_size"):
                 c3_problems.append(f"{group} code length differs from B0")
         if len(patch_info) == 2:
             a, b = patch_info["shift"], patch_info["reserve"]
@@ -3165,48 +3271,88 @@ def parity(base, rebuild, shift, reserve):
                 "lines_after",
                 "text_size",
             ):
-                if a.get(key) != b.get(key):
+                if _missing(a.get(key)) or _missing(b.get(key)):
+                    c3_unknown.append(f"patch pair {key} evidence missing")
+                elif a.get(key) != b.get(key):
                     c3_problems.append(f"patch pair differs in {key}")
-            if a.get("patch_sha256") == b.get("patch_sha256"):
+            if _missing(a.get("patch_sha256")) or _missing(b.get("patch_sha256")):
+                c3_unknown.append("patch pair digest evidence missing")
+            elif a.get("patch_sha256") == b.get("patch_sha256"):
                 c3_problems.append("shift and reserve patches are identical")
         obj_symbols = {}
         for group in ("shift", "reserve"):
             sym = (manifests[group].get("kern_trustcache") or {}).get("object_symbol")
             obj_symbols[group] = sym
             if not isinstance(sym, dict):
-                c3_problems.append(f"{group} object symbol evidence missing")
+                c3_unknown.append(f"{group} object symbol evidence missing")
                 continue
-            base_symbol = (base_kern.get("object_symbol") or {}).get("name")
             base_object = base_kern.get("object_symbol") or {}
-            if not base_symbol or sym.get("name") != base_symbol:
+            base_symbol = base_object.get("name")
+            if not base_symbol:
+                c3_unknown.append(f"{group} baseline object symbol missing")
+            elif _missing(sym.get("name")):
+                c3_unknown.append(f"{group} object symbol name missing")
+            elif sym.get("name") != base_symbol:
                 c3_problems.append(f"{group} object symbol name mismatch")
-            if sym.get("binding") != "external":
+            if _missing(sym.get("binding")):
+                c3_unknown.append(f"{group} object symbol linkage missing")
+            elif sym.get("binding") != "external":
                 c3_problems.append(f"{group} object symbol not external")
-            if sym.get("section") != base_object.get("section"):
+            if _missing(base_object.get("section")) or _missing(sym.get("section")):
+                c3_unknown.append(f"{group} object symbol section evidence missing")
+            elif sym.get("section") != base_object.get("section"):
                 c3_problems.append(f"{group} object symbol section differs")
-            if sym.get("alignment") != base_object.get("alignment", 8):
+            if _missing(sym.get("alignment")):
+                c3_unknown.append(f"{group} object symbol alignment missing")
+            elif sym.get("alignment") != base_object.get("alignment", 8):
                 c3_problems.append(f"{group} object symbol alignment differs")
-            if sym.get("size") != OBJECT_SIZE:
+            if _missing(sym.get("size")):
+                c3_unknown.append(f"{group} object symbol size missing")
+            elif sym.get("size") != OBJECT_SIZE:
                 c3_problems.append(f"{group} object symbol size mismatch")
         if len(obj_symbols) == 2 and all(
             isinstance(v, dict) for v in obj_symbols.values()
         ):
             for key in ("binding", "section", "size", "alignment"):
-                if obj_symbols["shift"].get(key) != obj_symbols["reserve"].get(key):
+                if _missing(obj_symbols["shift"].get(key)) or _missing(
+                    obj_symbols["reserve"].get(key)
+                ):
+                    c3_unknown.append(f"object symbols {key} evidence missing")
+                elif obj_symbols["shift"].get(key) != obj_symbols["reserve"].get(key):
                     c3_problems.append(f"object symbols differ in {key}")
         c3 = _criterion(
             "C3",
             c3_problems,
+            c3_unknown,
             "paired patches keep symbol, external linkage, section, alignment, lines and 64 bytes",
-            "patch attributes match" if not c3_problems else c3_problems,
+            "patch attributes match",
+            [
+                "shift.patches[0]",
+                "reserve.patches[0]",
+                "tools/xnu/trustcache-shift.patch",
+                "tools/xnu/trustcache-reserve.patch",
+                "baseline.kern_trustcache.object_symbol",
+                "shift.kern_trustcache.object_symbol",
+                "reserve.kern_trustcache.object_symbol",
+            ],
         )
         # C4: symbol drift and collection differences.
         c4_problems = []
+        c4_unknown = []
         base_symbols = mbase.get("symbols") or {}
         object_start = (mbase.get("layout") or {}).get("object_start_rel")
-        shift_symbols = manifests["shift"].get("symbols") or {}
-        reserve_symbols = manifests["reserve"].get("symbols") or {}
-        if shift_symbols != reserve_symbols:
+        shift_symbols = manifests["shift"].get("symbols")
+        reserve_symbols = manifests["reserve"].get("symbols")
+        if not isinstance(base_symbols, dict) or not base_symbols:
+            c4_unknown.append("baseline symbol table missing")
+            base_symbols = {}
+        if not isinstance(shift_symbols, dict) or not shift_symbols:
+            c4_unknown.append("shift symbol table missing")
+            shift_symbols = {}
+        if not isinstance(reserve_symbols, dict) or not reserve_symbols:
+            c4_unknown.append("reserve symbol table missing")
+            reserve_symbols = {}
+        if shift_symbols and reserve_symbols and shift_symbols != reserve_symbols:
             c4_problems.append("shift and reserve symbol addresses differ")
 
         def boundaries(segs):
@@ -3216,15 +3362,19 @@ def parity(base, rebuild, shift, reserve):
                 if isinstance(s, dict)
             ]
 
-        base_bounds = boundaries(mbase.get("segments"))
-        for group in ("shift", "reserve"):
-            if boundaries(manifests[group].get("segments")) != base_bounds:
-                c4_problems.append(f"{group} segment boundaries differ from B0")
-        if boundaries(manifests["shift"].get("segments")) != boundaries(
-            manifests["reserve"].get("segments")
-        ):
-            c4_problems.append("shift and reserve segment boundaries differ")
+        base_segments = mbase.get("segments")
+        base_bounds = boundaries(base_segments)
+        if not base_bounds:
+            c4_unknown.append("baseline segment boundaries missing")
         for group, symbols in (("shift", shift_symbols), ("reserve", reserve_symbols)):
+            group_segments = manifests[group].get("segments")
+            group_bounds = boundaries(group_segments)
+            if not group_bounds:
+                c4_unknown.append(f"{group} segment boundaries missing")
+            elif base_bounds and group_bounds != base_bounds:
+                c4_problems.append(f"{group} segment boundaries differ from B0")
+            if not symbols or not base_symbols:
+                continue
             if set(symbols) != set(base_symbols):
                 missing = set(base_symbols) ^ set(symbols)
                 c4_problems.append(
@@ -3248,7 +3398,7 @@ def parity(base, rebuild, shift, reserve):
                 c4_problems.append(f"{group} symbol {name} drift {delta} unexplained")
                 break
             if not isinstance(object_start, int):
-                c4_problems.append("baseline object start missing")
+                c4_unknown.append("baseline object start missing")
             else:
                 for name, old in base_symbols.items():
                     if (
@@ -3261,54 +3411,96 @@ def parity(base, rebuild, shift, reserve):
                             f"{group} symbol {name} before object drifted"
                         )
                         break
-            base_collection = bundles["baseline"] / next(
-                f["relative_name"] for f in mbase["files"] if f["role"] == "collection"
-            )
-            group_file = next(
-                (f for f in manifests[group]["files"] if f["role"] == "collection"),
+            base_entry = next(
+                (f for f in mbase.get("files") or [] if f.get("role") == "collection"),
                 None,
             )
-            if group_file is None:
-                c4_problems.append(f"{group} collection file missing")
+            group_file = next(
+                (
+                    f
+                    for f in manifests[group].get("files") or []
+                    if f.get("role") == "collection"
+                ),
+                None,
+            )
+            if base_entry is None:
+                c4_unknown.append("baseline collection file entry missing")
+            elif group_file is None:
+                c4_unknown.append(f"{group} collection file entry missing")
             else:
-                declared = manifests[group].get("collection_differences")
-                c4_problems.extend(
-                    f"{group} {p}"
-                    for p in _collection_diff_check(
-                        base_collection,
-                        bundles[group] / group_file["relative_name"],
-                        declared,
-                    )
-                )
-        # shift and reserve difference pair also must stay inside declared lists.
+                base_collection = bundles["baseline"] / base_entry["relative_name"]
+                group_collection = bundles[group] / group_file["relative_name"]
+                if not base_collection.is_file() or not group_collection.is_file():
+                    c4_unknown.append(f"{group} collection file missing")
+                elif "collection_differences" not in manifests[group]:
+                    c4_unknown.append(f"{group} collection difference list missing")
+                else:
+                    declared = manifests[group].get("collection_differences")
+                    for problem in _collection_diff_check(
+                        base_collection, group_collection, declared
+                    ):
+                        if problem == "collection unreadable":
+                            c4_unknown.append(f"{group} {problem}")
+                        else:
+                            c4_problems.append(f"{group} {problem}")
+        shift_bounds = boundaries(manifests["shift"].get("segments"))
+        reserve_bounds = boundaries(manifests["reserve"].get("segments"))
+        if shift_bounds and reserve_bounds and shift_bounds != reserve_bounds:
+            c4_problems.append("shift and reserve segment boundaries differ")
         c4 = _criterion(
             "C4",
             c4_problems,
+            c4_unknown,
             "symbol and segment boundaries pinned; only listed mutableRT pointer diffs",
-            "symbol drift explained by 56 bytes and alignment"
-            if not c4_problems
-            else c4_problems,
+            "symbol drift explained by 56 bytes and alignment",
+            [
+                "baseline.symbols",
+                "rebuild.symbols",
+                "shift.symbols",
+                "reserve.symbols",
+                "baseline.segments",
+                "shift.segments",
+                "reserve.segments",
+                "shift.collection_differences",
+                "reserve.collection_differences",
+                "baseline.files[collection]",
+                "shift.files[collection]",
+                "reserve.files[collection]",
+                "shift.symbol_alignments",
+                "reserve.symbol_alignments",
+                "baseline.layout.object_start_rel",
+            ],
         )
         # C5: layout adjacency, zero init and reserve coverage.
         c5_problems = []
-        origin_max_end = manifests["reserve"].get("layout", {}).get("max_access_end")
+        c5_unknown = []
+        reserve_layout = manifests["reserve"].get("layout") or {}
+        origin_max_end = reserve_layout.get("max_access_end")
         for group, kind in (("shift", "shift"), ("reserve", "reserve")):
             layout = manifests[group].get("layout") or {}
             p = (manifests[group].get("patches") or [{}])[0]
             obj_ref = (manifests[group].get("kern_trustcache") or {}).get(
                 "object_symbol"
             ) or {}
-            if layout.get("object_size") != OBJECT_SIZE:
+            if _missing(layout.get("object_size")):
+                c5_unknown.append(f"{group} object size missing")
+            elif layout.get("object_size") != OBJECT_SIZE:
                 c5_problems.append(f"{group} object size is not 64")
             start = layout.get("object_start_rel")
             if not isinstance(start, int):
-                c5_problems.append(f"{group} object start missing")
+                c5_unknown.append(f"{group} object start missing")
             else:
-                if layout.get("lock_symbol") != LOCK_SYMBOL:
+                if _missing(layout.get("lock_symbol")):
+                    c5_unknown.append(f"{group} lock symbol missing")
+                elif layout.get("lock_symbol") != LOCK_SYMBOL:
                     c5_problems.append(f"{group} lock symbol mismatch")
-                if layout.get("lock_offset_rel") != start + OBJECT_SIZE:
+                if _missing(layout.get("lock_offset_rel")):
+                    c5_unknown.append(f"{group} lock offset missing")
+                elif layout.get("lock_offset_rel") != start + OBJECT_SIZE:
                     c5_problems.append(f"{group} lock not at object start + 64")
-                if layout.get("next_symbol") != LOCK_SYMBOL:
+                if _missing(layout.get("next_symbol")):
+                    c5_unknown.append(f"{group} next symbol missing")
+                elif layout.get("next_symbol") != LOCK_SYMBOL:
                     c5_problems.append(f"{group} symbol after object is not lock")
             zero = layout.get("zero_regions")
             expected = (
@@ -3316,17 +3508,28 @@ def parity(base, rebuild, shift, reserve):
                 if kind == "shift"
                 else [{"start_rel": 8, "end_rel": 64, "all_zero": True}]
             )
-            if zero != expected:
+            if not isinstance(zero, list) or not zero:
+                c5_unknown.append(f"{group} zero region evidence missing")
+            elif zero != expected:
                 c5_problems.append(f"{group} initial zero region invalid")
-            if layout.get("zero_verified") is not True:
+            if "zero_verified" not in layout:
+                c5_unknown.append(f"{group} zero verification flag missing")
+            elif layout.get("zero_verified") is not True:
                 c5_problems.append(f"{group} initial zero bytes not verified")
-            if p.get("zero_range") != ([0, 56] if kind == "shift" else [8, 64]):
+            expected_zero = [0, 56] if kind == "shift" else [8, 64]
+            if _missing(p.get("zero_range")):
+                c5_unknown.append(f"{group} patch zero range missing")
+            elif p.get("zero_range") != expected_zero:
                 c5_problems.append(f"{group} patch zero range disagree")
-            if obj_ref.get("alignment") != 8:
+            if _missing(obj_ref.get("alignment")):
+                c5_unknown.append(f"{group} object alignment missing")
+            elif obj_ref.get("alignment") != 8:
                 c5_problems.append(f"{group} object alignment not 8")
             if kind == "reserve":
-                if not isinstance(origin_max_end, int) or origin_max_end <= 0:
-                    c5_problems.append("reserve max access end missing")
+                if not isinstance(origin_max_end, int):
+                    c5_unknown.append("reserve max access end missing")
+                elif origin_max_end <= 0:
+                    c5_problems.append("reserve max access end invalid")
                 elif origin_max_end > OBJECT_SIZE:
                     c5_problems.append("reserve max access end exceeds 64 bytes")
                 elif (
@@ -3338,51 +3541,77 @@ def parity(base, rebuild, shift, reserve):
         c5 = _criterion(
             "C5",
             c5_problems,
+            c5_unknown,
             "lock follows 64-byte object, zero region covers reserve access end",
-            "layout verified; reserve coverage within 64"
-            if not c5_problems
-            else c5_problems,
+            "layout verified; reserve coverage within 64",
+            [
+                "shift.layout",
+                "reserve.layout",
+                "shift.layout.zero_regions",
+                "reserve.layout.zero_regions",
+                "reserve.layout.max_access_end",
+                "shift.patches[0].zero_range",
+                "reserve.patches[0].zero_range",
+                "shift.kern_trustcache.object_symbol",
+                "reserve.kern_trustcache.object_symbol",
+            ],
         )
         # C6: environment consistency across all four bundles.
         c6_problems = []
+        c6_unknown = []
         envs = {}
         for group in ("baseline", "rebuild", "shift", "reserve"):
             environment = manifests[group].get("environment")
             if not isinstance(environment, dict):
-                c6_problems.append(f"{group} environment template missing")
+                c6_unknown.append(f"{group} environment template missing")
                 continue
             if "observation_switch" not in environment:
-                c6_problems.append(f"{group} observation switch not listed separately")
-            if environment.get("template") != "v0.28-scaled-early-model":
+                c6_unknown.append(f"{group} observation switch not listed separately")
+            if _missing(environment.get("template")):
+                c6_unknown.append(f"{group} boot template missing")
+            elif environment.get("template") != "v0.28-scaled-early-model":
                 c6_problems.append(f"{group} boot template differs")
             missing = [k for k in ENV_KEYS if environment.get(k) in (None, "")]
             if missing:
-                c6_problems.append(f"{group} environment missing " + ",".join(missing))
+                c6_unknown.append(f"{group} environment missing " + ",".join(missing))
             envs[group] = {k: environment.get(k) for k in ENV_KEYS}
         if len(envs) == 4:
             reference = envs["baseline"]
             for group in ("rebuild", "shift", "reserve"):
                 for key in ENV_KEYS:
+                    if reference.get(key) in (None, "") or envs[group].get(key) in (
+                        None,
+                        "",
+                    ):
+                        continue
                     if envs[group].get(key) != reference.get(key):
                         c6_problems.append(f"{group} environment differs in {key}")
         c6 = _criterion(
             "C6",
             c6_problems,
+            c6_unknown,
             "QEMU, firmware, loader, args, cache and canonical ADT match across groups",
-            "environment identical; observation switch separate"
-            if not c6_problems
-            else c6_problems,
+            "environment identical; observation switch separate",
+            [
+                f"{group}.environment"
+                for group in ("baseline", "rebuild", "shift", "reserve")
+            ]
+            + ["environment.template", "environment.observation_switch"],
         )
         criteria = {c["id"]: c for c in (c1, c2, c3, c4, c5, c6)}
         ready = all(c["status"] == "pass" for c in criteria.values())
+        not_passed = [
+            f"{cid}({criterion['status']})"
+            for cid, criterion in criteria.items()
+            if criterion["status"] != "pass"
+        ]
         result.update(
             {
                 "status": "ready" if ready else "not-ready",
                 "exit_code": EXIT_OK if ready else EXIT_NOT_ISOLATED,
                 "reason": None
                 if ready
-                else "parity checks failed: "
-                + ", ".join(k for k, v in criteria.items() if v["status"] != "pass"),
+                else "parity checks failed: " + ", ".join(not_passed),
                 "bundle_digests": digests,
                 "patches": patch_info,
                 "C1": criteria["C1"],
@@ -3568,6 +3797,24 @@ def compare(
         conflicts = []
         control_problems = []
 
+        def observation_problems(label, run):
+            problems = []
+            obs = run.get("observation")
+            if not isinstance(obs, dict):
+                problems.append(f"{label} observation missing")
+                return problems
+            for key in ("E2", "E3", "E4", "E5"):
+                if not isinstance(obs.get(key), dict):
+                    problems.append(f"{label} observation {key} missing")
+            if obs.get("read_only") is not True:
+                problems.append(f"{label} observation is not read-only")
+            writes = obs.get("guest_writes")
+            if not isinstance(writes, list) or writes:
+                problems.append(f"{label} observation records guest writes")
+            if obs.get("window_complete") is not True:
+                problems.append(f"{label} observation window incomplete")
+            return problems
+
         def check_group(label, runs, observed_mode):
             problems = []
             if not isinstance(runs, list) or len(runs) < 2:
@@ -3600,6 +3847,8 @@ def compare(
                     problems.append(f"{label} observation switch is not observe")
                 if not observed_mode and switch != "normal":
                     problems.append(f"{label} observation switch is not normal")
+                if observed_mode:
+                    problems.extend(observation_problems(label, run))
             views = {canonical(_stable_view(r)) for r in runs}
             if len(views) != 1:
                 problems.append(f"{label} repeats disagree")
@@ -3624,13 +3873,11 @@ def compare(
                         "baseline control did not reproduce old fault"
                     )
                     break
-            for run in observed_runs:
-                if not isinstance(run.get("observation"), dict):
-                    control_problems.append("baseline observation missing")
-                    break
+        for label in ("rebuild", "shift", "reserve"):
+            if records[label].get("mode") != "observed":
+                control_problems.append(f"{label} record is not observed mode")
         rebuild_runs = records["rebuild"].get("runs") or []
-        rebuild_observed = records["rebuild"].get("mode") == "observed"
-        control_problems += check_group("rebuild", rebuild_runs, rebuild_observed)
+        control_problems += check_group("rebuild", rebuild_runs, True)
         for run in rebuild_runs:
             if not _is_old_fault(run):
                 control_problems.append("rebuild control did not reproduce old fault")
@@ -3668,17 +3915,47 @@ def compare(
                         break
         if not isinstance(origin_data.get("max_end"), int):
             control_problems.append("origin max_end missing")
+
+        def landing_summary(obs):
+            if not isinstance(obs, dict):
+                return None
+            e2 = obs.get("E2") or {}
+            e3 = obs.get("E3") or {}
+            e4 = obs.get("E4") or {}
+            a, width = e3.get("A"), e3.get("w")
+            s, sizeof = e2.get("S"), e2.get("sizeof")
+            lock, lock_size = e4.get("L"), e4.get("lock_size")
+            if not isinstance(a, int) or not isinstance(width, int):
+                return None
+            summary = {
+                "A_minus_S": a - s if isinstance(s, int) else None,
+                "A_minus_L": a - lock if isinstance(lock, int) else None,
+                "width": width,
+                "lands_on_lock": None,
+                "within_declared_object": None,
+            }
+            if isinstance(lock, int) and isinstance(lock_size, int):
+                summary["lands_on_lock"] = lock <= a and a + width <= lock + lock_size
+            if isinstance(s, int) and isinstance(sizeof, int):
+                summary["within_declared_object"] = s <= a and a + width <= s + sizeof
+            return summary
+
         groups_summary = {}
         for label, runs, observed_mode in (
             ("baseline", baseline_runs, False),
             ("baseline-observed", observed_runs, True),
-            ("rebuild", rebuild_runs, False),
+            ("rebuild", rebuild_runs, True),
             ("shift", shift_runs, True),
             ("reserve", reserve_runs, True),
         ):
             entries = []
             for run in runs:
-                obs = run.get("observation") or {}
+                obs = (
+                    run.get("observation")
+                    if observed_mode and isinstance(run.get("observation"), dict)
+                    else None
+                )
+                obs_fields = obs or {}
                 entries.append(
                     {
                         "run_id": run.get("run_id"),
@@ -3694,23 +3971,21 @@ def compare(
                         if isinstance(run.get("cache"), dict)
                         else None,
                         "read_landing": (
-                            (obs.get("E4") or {}).get("actual")
-                            if observed_mode and isinstance(obs, dict)
-                            else None
+                            landing_summary(obs) if observed_mode else None
                         ),
                         "read_relative_offset": (
-                            (obs.get("E3") or {}).get("A")
-                            - (obs.get("E2") or {}).get("S")
+                            (obs_fields.get("E3") or {}).get("A")
+                            - (obs_fields.get("E2") or {}).get("S")
                             if observed_mode
                             and isinstance(obs, dict)
-                            and isinstance((obs.get("E3") or {}).get("A"), int)
-                            and isinstance((obs.get("E2") or {}).get("S"), int)
+                            and isinstance((obs_fields.get("E3") or {}).get("A"), int)
+                            and isinstance((obs_fields.get("E2") or {}).get("S"), int)
                             else None
                         ),
-                        "read_width": (obs.get("E3") or {}).get("w")
+                        "read_width": (obs_fields.get("E3") or {}).get("w")
                         if observed_mode and isinstance(obs, dict)
                         else None,
-                        "observation": obs if observed_mode else None,
+                        "observation": obs,
                     }
                 )
             groups_summary[label] = {"runs": entries}
