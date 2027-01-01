@@ -3706,6 +3706,12 @@ def _operand_problems(label, operand):
     return problems
 
 
+def _observation_item(obs, key):
+    """Return a dict observation item, treating malformed items as absent."""
+    value = obs.get(key) if isinstance(obs, dict) else None
+    return value if isinstance(value, dict) else {}
+
+
 def observation_field_problems(label, obs, old_fault):
     """Validate E2-E5 subfields, types and slice completeness (spec r2).
 
@@ -4077,9 +4083,8 @@ def compare(
             if not _is_old_fault(run):
                 control_problems.append("shift control did not reproduce old fault")
                 break
-            obs = run.get("observation") or {}
-            e4 = obs.get("E4") or {}
-            if not isinstance(e4, dict) or e4.get("lock_symbol") != LOCK_SYMBOL:
+            e4 = _observation_item(run.get("observation"), "E4")
+            if e4.get("lock_symbol") != LOCK_SYMBOL:
                 control_problems.append("shift second read does not hit lock")
                 break
         reserve_runs = records["reserve"].get("runs") or []
@@ -4108,9 +4113,9 @@ def compare(
         def landing_summary(obs):
             if not isinstance(obs, dict):
                 return None
-            e2 = obs.get("E2") or {}
-            e3 = obs.get("E3") or {}
-            e4 = obs.get("E4") or {}
+            e2 = _observation_item(obs, "E2")
+            e3 = _observation_item(obs, "E3")
+            e4 = _observation_item(obs, "E4")
             a, width = e3.get("A"), e3.get("w")
             s, sizeof = e2.get("S"), e2.get("sizeof")
             lock, lock_size = e4.get("L"), e4.get("lock_size")
@@ -4145,6 +4150,8 @@ def compare(
                     else None
                 )
                 obs_fields = obs or {}
+                obs_e2 = _observation_item(obs_fields, "E2")
+                obs_e3 = _observation_item(obs_fields, "E3")
                 entries.append(
                     {
                         "run_id": run.get("run_id"),
@@ -4163,15 +4170,14 @@ def compare(
                             landing_summary(obs) if observed_mode else None
                         ),
                         "read_relative_offset": (
-                            (obs_fields.get("E3") or {}).get("A")
-                            - (obs_fields.get("E2") or {}).get("S")
+                            obs_e3.get("A") - obs_e2.get("S")
                             if observed_mode
                             and isinstance(obs, dict)
-                            and isinstance((obs_fields.get("E3") or {}).get("A"), int)
-                            and isinstance((obs_fields.get("E2") or {}).get("S"), int)
+                            and isinstance(obs_e3.get("A"), int)
+                            and isinstance(obs_e2.get("S"), int)
                             else None
                         ),
-                        "read_width": (obs_fields.get("E3") or {}).get("w")
+                        "read_width": obs_e3.get("w")
                         if observed_mode and isinstance(obs, dict)
                         else None,
                         "observation": obs,

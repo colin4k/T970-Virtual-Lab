@@ -2826,6 +2826,135 @@ class TrustcacheCompare(unittest.TestCase):
                     self.assertEqual(len(runs), 2, label)
                     self.assertIsNotNone(runs[1]["read_landing"], label)
 
+    def test_non_dict_observation_items_are_rejected(self):
+        for target in CANDIDATE_GROUPS:
+            with tempfile.TemporaryDirectory() as td:
+                rec_paths = self._candidate_records(td)
+                for item in ("E2", "E3", "E4"):
+                    for label, value in (
+                        ("list", ["non", "empty"]),
+                        ("string", "not-a-dict"),
+                    ):
+                        case = (target, item, label)
+
+                        def mutate(data, item=item, value=value):
+                            data["runs"][0]["observation"][item] = value
+
+                        result = self._mutated_compare(rec_paths, target, mutate)
+                        self.assertEqual(result["exit_code"], 5, case)
+                        self.assertEqual(result["layout_verdict"], "not-isolated", case)
+                        self.assertEqual(result["status"], "not-isolated", case)
+                        self.assertIn(
+                            f"{target} observation {item} missing",
+                            result["control_problems"],
+                            case,
+                        )
+                        runs = result["groups"][target]["runs"]
+                        self.assertEqual(len(runs), 2, case)
+                        first, second = runs
+                        self.assertIsNotNone(second["read_landing"], case)
+                        self.assertEqual(second["read_width"], 8, case)
+                        self.assertIsNotNone(second["read_relative_offset"], case)
+                        if item == "E2":
+                            self.assertIsNone(first["read_relative_offset"], case)
+                            self.assertIsNone(
+                                first["read_landing"]["within_declared_object"], case
+                            )
+                            self.assertIsNone(first["read_landing"]["A_minus_S"], case)
+                        elif item == "E3":
+                            self.assertIsNone(first["read_landing"], case)
+                            self.assertIsNone(first["read_relative_offset"], case)
+                            self.assertIsNone(first["read_width"], case)
+                        else:
+                            self.assertIsNone(
+                                first["read_landing"]["lands_on_lock"], case
+                            )
+                            self.assertIsNone(first["read_landing"]["A_minus_L"], case)
+                            self.assertEqual(first["read_width"], 8, case)
+
+    def test_non_dict_observation_is_rejected(self):
+        for target in CANDIDATE_GROUPS:
+            with tempfile.TemporaryDirectory() as td:
+                rec_paths = self._candidate_records(td)
+                for label, value in (
+                    ("list", ["non", "empty"]),
+                    ("string", "not-a-dict"),
+                ):
+                    case = (target, label)
+
+                    def mutate(data, value=value):
+                        data["runs"][0]["observation"] = value
+
+                    result = self._mutated_compare(rec_paths, target, mutate)
+                    self.assertEqual(result["exit_code"], 5, case)
+                    self.assertEqual(result["layout_verdict"], "not-isolated", case)
+                    self.assertIn(
+                        f"{target} observation missing",
+                        result["control_problems"],
+                        case,
+                    )
+                    first = result["groups"][target]["runs"][0]
+                    self.assertIsNone(first["observation"], case)
+                    self.assertIsNone(first["read_landing"], case)
+                    self.assertIsNone(first["read_relative_offset"], case)
+                    self.assertIsNone(first["read_width"], case)
+
+    def test_compare_cli_non_dict_items_write_not_isolated_json(self):
+        for target in CANDIDATE_GROUPS:
+            with tempfile.TemporaryDirectory() as td:
+                rec_paths = self._candidate_records(td)
+                root = Path(rec_paths["origin"]).parent
+                for item in ("E2", "E3", "E4"):
+                    for label, value in (
+                        ("list", ["non", "empty"]),
+                        ("string", "not-a-dict"),
+                    ):
+                        case = (target, item, label)
+                        out = root / f"layout-{target}-{item}-{label}.json"
+
+                        def mutate(data, item=item, value=value):
+                            data["runs"][0]["observation"][item] = value
+
+                        code = self._mutated_cli_compare(rec_paths, target, mutate, out)
+                        self.assertEqual(code, 5, case)
+                        self.assertTrue(out.is_file(), case)
+                        saved = json.loads(out.read_text())
+                        self.assertEqual(saved["layout_verdict"], "not-isolated", case)
+                        self.assertEqual(saved["status"], "not-isolated", case)
+                        self.assertEqual(saved["exit_code"], 5, case)
+                        self.assertTrue(saved["control_problems"], case)
+
+    def _mutated_cli_compare(self, rec_paths, target, mutate, out):
+        path = rec_paths[target]
+        original = path.read_bytes()
+        try:
+            data = json.loads(original)
+            mutate(data)
+            path.write_bytes((json.dumps(data, indent=2) + "\n").encode())
+            return tc.main(
+                [
+                    "compare",
+                    "--origin",
+                    str(rec_paths["origin"]),
+                    "--parity",
+                    str(rec_paths["parity"]),
+                    "--baseline",
+                    str(rec_paths["baseline"]),
+                    "--observed",
+                    str(rec_paths["observed"]),
+                    "--rebuild",
+                    str(rec_paths["rebuild"]),
+                    "--shift",
+                    str(rec_paths["shift"]),
+                    "--reserve",
+                    str(rec_paths["reserve"]),
+                    "--json",
+                    str(out),
+                ]
+            )
+        finally:
+            path.write_bytes(original)
+
     def test_observation_subfields_are_required(self):
         for target in CANDIDATE_GROUPS:
             with tempfile.TemporaryDirectory() as td:
@@ -4610,7 +4739,7 @@ class TrustcacheArtifacts(unittest.TestCase):
         commit = status["experiment_commit"]
         self.assertRegex(commit, r"^[0-9a-f]{40}$")
         self.assertEqual(status["base_sha"], BASE_SHA)
-        self.assertEqual(status["implementation_revision"], 6)
+        self.assertEqual(status["implementation_revision"], 7)
         self.assertIn(commit, doc)
         self.assertIn(BASE_SHA, doc)
         for name in (
