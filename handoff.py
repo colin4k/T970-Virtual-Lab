@@ -17,6 +17,9 @@ from inventory import HERE, require
 
 CASES = ("tablet-window", "validation", "bad-adt")
 PE_CASES = ("a710", "a55", "bad-arg")
+BSD_CASES = ("bsd-970", "bsd-971")
+PARSER_CASES = PE_CASES + BSD_CASES
+NEGATIVE = ("bad-arg", "bsd-971")
 PE_PASS = "PE: XNU_PEXPERT_PASS"
 PE_REJECT = "PE: REJECT_ARGUMENT t970lab=971"
 PE_STEPS = [
@@ -49,7 +52,7 @@ def clean(data):
 
 
 def verdict(log, case):
-    pe = case in PE_CASES
+    pe = case in PARSER_CASES
     require(pe or case in CASES, "unknown scenario")
     steps = [APP, LOADER]
     if case == "validation":
@@ -57,8 +60,11 @@ def verdict(log, case):
     steps += [ENTRY]
     reject = case == "bad-adt"
     if pe:
-        steps += ["owned=0x28000000", EXIT, "PE: ENTER", "PE: ISAR1="]
-        steps += [PE_REJECT] if case == "bad-arg" else PE_STEPS
+        steps += ["owned=0x28000000", EXIT]
+        if case in BSD_CASES:
+            steps.append("BSD: memchr + strsep value=" + case[-3:])
+        steps += ["PE: ENTER", "PE: ISAR1="]
+        steps += [PE_REJECT] if case in NEGATIVE else PE_STEPS
     else:
         steps += [REFUSED, BACK] if reject else ["owned=0x28000000", EXIT, PASS]
     found = []
@@ -77,6 +83,11 @@ def verdict(log, case):
     if log.count(APP) != 1 or log.count(LOADER) != 1 or log.count(ENTRY) != 1:
         reasons.append("incomplete or repeated boot")
     if pe:
+        bsd_lines = [line for line in log.splitlines() if "BSD:" in line]
+        if bsd_lines != (
+            ["BSD: memchr + strsep value=" + case[-3:]] if case in BSD_CASES else []
+        ):
+            reasons.append("unexpected BSD marker count")
         features = registers(log)
         expected = case != "a55"
         if not features or any(
@@ -89,7 +100,7 @@ def verdict(log, case):
             if line.startswith("PE: ") and not line.startswith("PE: ISAR1=")
         ]
         if observed_pe != ["PE: ENTER"] + (
-            [PE_REJECT] if case == "bad-arg" else PE_STEPS
+            [PE_REJECT] if case in NEGATIVE else PE_STEPS
         ):
             reasons.append("unexpected parser transcript")
         if "boot refused" in log or BACK in log or PASS in log or log.count(EXIT) != 1:
@@ -122,8 +133,8 @@ def verdict(log, case):
 def collect(cmd, case, seconds):
     # The fixture parks in WFE. Terminate only our own QEMU after a terminal marker.
     terminal = BACK if case == "bad-adt" else PASS
-    if case in PE_CASES:
-        terminal = PE_REJECT if case == "bad-arg" else PE_PASS
+    if case in PARSER_CASES:
+        terminal = PE_REJECT if case in NEGATIVE else PE_PASS
     data = bytearray()
     stop = "timeout"
     with subprocess.Popen(
@@ -149,7 +160,7 @@ def collect(cmd, case, seconds):
                         stop = "guest-error"
                         break
                     if terminal in tail or (
-                        case in PE_CASES and (PE_PASS in tail or PE_REJECT in tail)
+                        case in PARSER_CASES and (PE_PASS in tail or PE_REJECT in tail)
                     ):
                         stop = "terminal-marker"
                         break
@@ -173,9 +184,11 @@ def hashes(esp):
 
 
 def run_case(case, config, efi=None, seconds=60, base=None):
-    pe = case in PE_CASES
+    pe = case in PARSER_CASES
     require((pe or case in CASES) and 1 <= seconds <= 300, "invalid case or timeout")
     require(config["tablet"]["owned_mib"] == 640, "unexpected tablet window")
+    if base is None and case in BSD_CASES:
+        base = HERE / "out/xnu/bsd"
     if base is None:
         marker = HERE / ("out/pe-current" if pe else "out/current")
         require(
@@ -208,12 +221,22 @@ def run_case(case, config, efi=None, seconds=60, base=None):
             info = json.loads((base / "build-info.json").read_text())
             require(
                 info["image_sha256"] == manifest["EFI/UniXNU/Payloads/kernel.macho"]
-                and info["guest_arch"] == "arm64"
+                and info["guest_arch"] == ("arm64e" if case in BSD_CASES else "arm64")
                 and info["full_kernel"] is False,
                 "unexpected parser build",
             )
+            if case in BSD_CASES:
+                with (payload / "kernel.macho").open("rb") as f:
+                    header = f.read(16)
+                require(
+                    len(header) == 16
+                    and int.from_bytes(header[8:11], "little") == 2
+                    and header[12:] == bytes.fromhex("02000000")
+                    and set(info["bsd_objects"]) == {"memchr.o", "strsep.o"},
+                    "expected ARM64e BSD component build",
+                )
             require(cfg.read_text().count("t970lab=970") == 1, "expected lab argument")
-            if case == "bad-arg":
+            if case in NEGATIVE:
                 cfg.write_text(cfg.read_text().replace("t970lab=970", "t970lab=971"))
         if case == "validation":
             cfg.write_text(
@@ -240,6 +263,7 @@ def run_case(case, config, efi=None, seconds=60, base=None):
         for x in log.splitlines()
         if x.startswith(
             (
+                "BSD:",
                 "PE:",
                 "UEFI firmware",
                 "UNIXNU:",

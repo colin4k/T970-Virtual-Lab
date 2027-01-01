@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Linux only. The working directory is a private, disposable build root.
+set -euo pipefail
+base=$PWD
+export GIT_CEILING_DIRECTORIES="$base"
+suffix=${LAB_SUFFIX:-}
+action=${1:?expected prepare, headers, libs or build}
+sdk="$base/sdk"
+clt="$base/local/CommandLineTools/usr"
+xc="$base/local/XcodeDefault.xctoolchain/usr"
+shim="$base/core/scripts/linux"
+profile="$base/core/profiles/os/macos-27.3-26C5035r"
+jobs=${JOBS:-4}
+mkdir -p "$sdk" "$clt/bin" "$base/local/bin"
+if [[ $action == prepare ]]; then
+  for tool in clang clang++ cc install gm4; do cp "$shim/$tool" "$clt/bin/"; done
+  for tool in xcrun plutil; do cp "$shim/$tool" local/bin/; done
+  # Build only. Never install a system shim or create a signed image.
+  if [[ ! -d xnu ]]; then
+    tmp=$(mktemp -d "$base/work.XXXXXX")
+    tar -xf xnu.tgz -C "$tmp" --strip-components=1
+    cp -R old-xnu/EXTERNAL_HEADERS/TrustCache "$tmp/EXTERNAL_HEADERS/"
+    for p in "$base/core/patches/xnu-12377/bcm2837-machine-config.patch" \
+             "$base/core/patches/xnu-12377/public-entitlements-v2-header.patch" \
+             "$profile/patches/xnu-12377/macos-machine-config.patch"; do
+      (cd "$tmp" && git apply --whitespace=nowarn "$p")
+    done
+    sed -i -e 's|/usr/bin/xcrun|xcrun|g' -e 's|/usr/bin/plutil|plutil|g' "$tmp/makedefs/MakeInc.cmd"
+    sed -i '1s|^#!/bin/csh -f|#!/usr/bin/env -S tcsh -f|' "$tmp/SETUP/config/doconf"
+    mv "$tmp" xnu
+  fi
+  export PATH="$base/local/bin:$PATH"
+  make -C availability27 install -j"$jobs" OBJROOT="$base/availability-obj" \
+    SYMROOT="$base/availability-obj" DSTROOT="$sdk" CMAKE="$(command -v cmake)" NINJA="$(command -v ninja)"
+  mkdir -p "$sdk/usr/include" "$sdk/usr/local/include/os" "$sdk/usr/local/include/kernel" \
+    "$base/obj/EXPORT_HDRS/libsa" "$sdk/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/platform"
+  cp "$shim/TargetConditionals.h" "$sdk/usr/include/"
+  cp -R platform27/{include,private}/. "$sdk/usr/local/include/"
+  cp -R platform27/private/platform/. "$sdk/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/platform/"
+  for hdr in dispatch27/os/*.h; do
+    unifdef -DKERNEL=1 -DOS_FIREHOSE_SPI=1 -DOS_VOUCHER_ACTIVITY_SPI_TYPES=1 -UOS_VOUCHER_ACTIVITY_SPI \
+      "$hdr" >"$sdk/usr/local/include/os/${hdr##*/}" || [[ $? == 1 ]]
+  done
+  exit 0
+fi
+[[ $action == headers || $action == libs || $action == build ]] || exit 2
+export XNU_TOOLCHAIN_BIN="$clt/bin $xc/bin"
+export CROSS_CLANG="${CROSS_CLANG:-$base/local/llvm/bin/clang}"
+[[ -x $CROSS_CLANG ]] || { echo "missing cross compiler" >&2; exit 2; }
+export PATH="$clt/bin:$base/local/bin:$PATH" LC_ALL=C PLATFORM=iPhoneOS
+export HOST_CC="$clt/bin/xnu-host-cc" MIGCOM="$clt/libexec/migcom"
+export UNIXNU_SDKROOT="$sdk" KERNEL_SDKROOT="$sdk" UNIXNU_SDK_VERSION=27.0
+export UNIXNU_PLATFORM_PATH="$sdk/Platforms/iPhoneOS.platform" UNIXNU_SDK_BUILD=26C5035r
+export DARWIN_TRIPLE=arm64e-apple-ios27.0
+if [[ $action == libs ]]; then
+  source "$(dirname "$0")/libs.sh"
+  exit 0
+fi
+common=(HOST_CODESIGN="$(realpath "$(dirname "$0")/check-host-elf.py")" ARCH_CONFIGS=ARM64 MACHINE_CONFIGS=BCM2837 KERNEL_CONFIGS=DEVELOPMENT
+  RC_DARWIN_KERNEL_VERSION=25.5.0 RC_ProjectSourceVersion=12377.121.6 MAKEJOBS=-j"$jobs"
+  TIGHTBEAMC=tightbeamc-not-supported BUILD_DSYM=0
+  MEMORY_SIZE="$(( $(getconf _PHYS_PAGES) * $(getconf PAGE_SIZE) ))"
+  SYSCTL_HW_PHYSICALCPU="$(nproc)" SYSCTL_HW_LOGICALCPU="$(nproc)")
+if [[ $action == headers ]]; then
+  exec make -C xnu installhdrs SDKROOT=macosx "${common[@]}" OBJROOT="$base/obj$suffix" \
+    SYMROOT="$base/sym$suffix" DSTROOT="$sdk"
+fi
+exec make -C xnu build SDKROOT=iphoneos "${common[@]}" \
+  ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e LARGE_MEMORY_DEFINE=-UARM_LARGE_MEMORY \
+  ARM64_LINK_ADDR=0xfffffff007004000 ARM64_PLKSEG_ADDR=0xfffffff004004000 \
+  DEPLOYMENT_TARGET_FLAGS="-miphoneos-version-min=27.0 -DXNU_TARGET_OS_OSX" \
+  DEPLOYMENT_LINKER_FLAGS="-Wl,-ios_version_min,27.0" BUILD_LTO=0 BOUND_CHECKS=0 BUILD_WERROR=0 \
+  OBJROOT="$base/ios-obj$suffix" SYMROOT="$base/ios-sym$suffix" DSTROOT="$base/ios-dst$suffix"

@@ -2,6 +2,10 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+**v0.4 已在 QEMU 运行 XNU 自身 Makefile 编出的两个 BSD 目标文件。** 启动参数正反两组测试通过。ld64 对 ARM64e ABI 发出警告。尚未启动完整内核或 macOS，不具备真机刷写认证能力。
+
+[0.4 Linux 构建与复现](docs/xnu-0.4.md) · [编译记录](reports/xnu-baseline.json) · [QEMU 启动结果](reports/bsd.json) · [测试记录](reports/tests-0.4.txt)
+
 **v0.3 已在 QEMU 中运行 XNU 的启动参数和设备树解析代码。** 两个虚拟 CPU 型号均通过，错误参数也按预期被拒绝。运行的是独立 arm64 测试程序。完整 XNU 内核、macOS 和 SM8250 真机兼容性仍待验证。
 
 [0.3 实验与复现指南](docs/pexpert-0.3.md) · [三次启动记录](reports/pexpert.json) · [回归结果](reports/tests-0.3.txt)

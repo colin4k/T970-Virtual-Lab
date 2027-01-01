@@ -10,7 +10,7 @@ from pathlib import Path
 
 from boards import boards, smoke, validate_payload
 from cpu_features import cpuinfo
-from handoff import CASES, PE_CASES, run_case
+from handoff import BSD_CASES, CASES, PE_CASES, run_case
 from inventory import compare_pit, profile, require, scan
 from macos_audit import audit
 from model import plan, replay
@@ -65,6 +65,7 @@ def parser():
     cpu.add_argument("file", type=Path, help="saved /proc/cpuinfo or - for stdin")
     for name, cases, desc in (
         ("handoff", CASES, "run the synthetic DarwinBoot guest"),
+        ("bsd", BSD_CASES, "run ARM64e kernel object checks"),
         ("pexpert", PE_CASES, "run standalone XNU parser tests"),
     ):
         boot = sub.add_parser(name, help=desc)
@@ -91,7 +92,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.3.0",
+        "version": "0.4.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -138,8 +139,8 @@ def execute(args):
                 data = f.read((1 << 20) + 1)
         out["cpuinfo"] = cpuinfo(data)
         print(json.dumps(out["cpuinfo"], indent=2))
-    if args.command in ("handoff", "pexpert"):
-        cases = PE_CASES if args.command == "pexpert" else CASES
+    if args.command in ("handoff", "pexpert", "bsd"):
+        cases = {"handoff": CASES, "pexpert": PE_CASES, "bsd": BSD_CASES}[args.command]
         out[args.command] = []
         for case in cases if args.case == "all" else (args.case,):
             r = run_case(case, cfg, args.efi, args.seconds, args.bundle)
@@ -204,7 +205,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.3.0 |",
+            "T970 Virtual Lab 0.4.0 |",
             result["layout"],
             "|",
             result["entries"],
