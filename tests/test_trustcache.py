@@ -960,6 +960,101 @@ class TrustcacheCheck(unittest.TestCase):
             self.assertEqual(saved["exit_code"], 3)
             self.assertEqual(saved["status"], "not-run")
 
+    def test_qemu_info_reads_full_output(self):
+        def fake_run(cmd, **_kwargs):
+            if "--version" in cmd:
+                return SimpleNamespace(
+                    returncode=0,
+                    stdout=(
+                        "QEMU emulator version 10.0.13 "
+                        "(Debian 1:10.0.13+ds-0+deb13u1)\n"
+                    ),
+                    stderr="",
+                )
+            if "-accel" in cmd:
+                return SimpleNamespace(
+                    returncode=0,
+                    stdout="Accelerators supported in QEMU binary:\ntcg\nkvm\n",
+                    stderr="",
+                )
+            return SimpleNamespace(
+                returncode=0,
+                stdout=(
+                    "usage: qemu-system-aarch64 [options]\n"
+                    "-gdb dev         wait for gdb connection on 'dev'\n"
+                ),
+                stderr="",
+            )
+
+        with (
+            mock.patch.object(
+                tl.shutil, "which", return_value="/usr/bin/qemu-system-aarch64"
+            ),
+            mock.patch.object(tl.subprocess, "run", side_effect=fake_run),
+            mock.patch.object(tl, "file_sha256", return_value="0" * 64),
+        ):
+            info = tl._qemu_info()
+        self.assertTrue(info["present"])
+        self.assertEqual(
+            info["version"],
+            "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+        )
+        self.assertTrue(info["tcg"])
+        self.assertTrue(info["gdbstub"])
+
+    def test_qemu_info_requires_tcg_and_gdbstub_in_output(self):
+        def fake_run(cmd, **_kwargs):
+            if "--version" in cmd:
+                return SimpleNamespace(
+                    returncode=0,
+                    stdout="QEMU emulator version 10.0.13\n",
+                    stderr="",
+                )
+            if "-accel" in cmd:
+                return SimpleNamespace(
+                    returncode=0,
+                    stdout="Accelerators supported in QEMU binary:\nkvm\n",
+                    stderr="",
+                )
+            return SimpleNamespace(
+                returncode=0, stdout="usage: qemu-system-aarch64 [options]\n", stderr=""
+            )
+
+        with (
+            mock.patch.object(
+                tl.shutil, "which", return_value="/usr/bin/qemu-system-aarch64"
+            ),
+            mock.patch.object(tl.subprocess, "run", side_effect=fake_run),
+            mock.patch.object(tl, "file_sha256", return_value="0" * 64),
+        ):
+            info = tl._qemu_info()
+        self.assertFalse(info["tcg"])
+        self.assertFalse(info["gdbstub"])
+
+    def test_xnu_version_from_archived_build_profiles(self):
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td) / "work"
+            rec = (
+                work / "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/"
+                "kern_trustcache.o.json"
+            )
+            rec.parent.mkdir(parents=True)
+            rec.write_text(
+                json.dumps({"arguments": ["clang", "--target=arm64e-apple-ios27.0"]})
+            )
+            old = work / "core/profiles/os/ipados-17.7.11-21H461/profile.toml"
+            old.parent.mkdir(parents=True)
+            old.write_text('"xnu_version" = "10063.141.1"\n"version" = "17.7.11"\n')
+            good = work / "core/profiles/os/macos-27.3-26C5035r/profile.toml"
+            good.parent.mkdir(parents=True)
+            good.write_text('"xnu_version" = "12377.121.6"\n"ios_version" = "27.0"\n')
+            self.assertEqual(tl._detect_xnu_version(work), "12377.121.6")
+            other = work / "core/profiles/os/ipados-27.0.1-24A446/profile.toml"
+            other.parent.mkdir(parents=True)
+            other.write_text('"xnu_version" = "12377.999.1"\n"ios_version" = "27.0"\n')
+            self.assertIsNone(tl._detect_xnu_version(work))
+            self.assertIsNone(tl._profile_xnu_version(work))
+
     def test_status_mapping_and_disk_measurement(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

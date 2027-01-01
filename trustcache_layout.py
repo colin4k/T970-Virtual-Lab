@@ -299,6 +299,40 @@ def _detect_xnu_version(work):
         match = re.search(r"12377\.\d+\.\d+", text)
         if match:
             return match.group(0)
+    return _profile_xnu_version(work)
+
+
+def _profile_xnu_version(work):
+    """Read the XNU version from the archived UniXNU build profile records."""
+    root = Path(work) / "core/profiles/os"
+    if not root.is_dir():
+        return None
+    rec = (
+        Path(work)
+        / "ios-obj-kernel"
+        / "DEVELOPMENT_ARM64_BCM2837"
+        / "bsd/DEVELOPMENT/kern_trustcache.o.json"
+    )
+    target = None
+    if rec.is_file():
+        match = re.search(r"apple-ios(\d+)(?:\.\d+)?", rec.read_text(errors="replace"))
+        if match:
+            target = match.group(1)
+    wanted, others = set(), set()
+    for path in sorted(root.glob("*/profile.toml")):
+        text = path.read_text(errors="replace")
+        version = re.search(r'"xnu_version"\s*=\s*"([^"]+)"', text)
+        if not version:
+            continue
+        ios = re.search(r'"ios_version"\s*=\s*"(\d+)(?:\.\d+)?"', text)
+        if target is not None and ios and ios.group(1) == target:
+            wanted.add(version.group(1))
+        else:
+            others.add(version.group(1))
+    if len(wanted) == 1:
+        return wanted.pop()
+    if not wanted and len(others) == 1:
+        return others.pop()
     return None
 
 
@@ -336,16 +370,29 @@ def _gnu_tools():
     return status
 
 
+def _command_output(cmd):
+    try:
+        out = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=15, check=False
+        )
+        text = (out.stdout or "") + "\n" + (out.stderr or "")
+        return out.returncode, text
+    except (OSError, subprocess.SubprocessError):
+        return None, ""
+
+
 def _qemu_info():
     exe = shutil.which("qemu-system-aarch64")
     if not exe:
         return {"present": False}
-    rc, version = _first_line([exe, "--version"])
-    help_rc, help_text = _first_line([exe, "-help"])
-    accel_rc, accel_text = _first_line([exe, "-accel", "help"])
+    rc, version = _command_output([exe, "--version"])
+    lines = version.strip().splitlines()
+    first = lines[0] if rc == 0 and lines else None
+    help_rc, help_text = _command_output([exe, "-help"])
+    accel_rc, accel_text = _command_output([exe, "-accel", "help"])
     return {
         "present": True,
-        "version": version if rc == 0 else None,
+        "version": first,
         "sha256": file_sha256(exe),
         "gdbstub": help_rc == 0 and "-gdb" in help_text,
         "tcg": accel_rc == 0 and "tcg" in accel_text.split(),
