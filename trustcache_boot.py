@@ -2352,11 +2352,11 @@ class GdbStubObserver:
             "elapsed_seconds": elapsed,
             "packets": sorted(set(self.packets)),
         }
-        boot = boot.clean(bytes(serial))
+        serial_text = boot.clean(bytes(serial))
         trace_bytes = bytes(trace)
         if marker is not None and marker in trace_bytes:
             trace_bytes = trace_bytes[trace_bytes.find(marker) :]
-        return boot, trace_bytes.decode("ascii", "replace"), self.raw
+        return serial_text, trace_bytes.decode("ascii", "replace"), self.raw
 
 
 def _load_run_meta(manifest, bundle):
