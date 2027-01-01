@@ -243,7 +243,7 @@ def _macho_text_size(obj):
         match = re.search(
             r"^\s*\d+\s+__text\s+([0-9a-fA-F]+)\s+[0-9a-fA-F]+\s+TEXT\b",
             result.stdout,
-            re.M,
+            re.MULTILINE,
         )
     if not match:
         raise layout.InputInvalid("object __text section not found")
