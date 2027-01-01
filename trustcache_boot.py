@@ -2797,6 +2797,36 @@ def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
     return record
 
 
+def normal_ref(path, result):
+    """Bind an observed record to the sibling normal baseline record."""
+    baseline = Path(path).parent / "baseline.json"
+    if not baseline.is_file():
+        return None
+    raw = baseline.read_bytes()
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    if (
+        not isinstance(data, dict)
+        or data.get("kind") != "trustcache_runs"
+        or data.get("mode") != "normal"
+        or data.get("bundle_sha256") != result.get("bundle_sha256")
+        or not isinstance(data.get("runs"), list)
+        or not data["runs"]
+    ):
+        return None
+    run_ids = [run.get("run_id") for run in data["runs"]]
+    if any(not isinstance(run_id, str) or not run_id for run_id in run_ids):
+        return None
+    return {
+        "file": "baseline.json",
+        "sha256": layout.sha256_hex(raw),
+        "bundle_sha256": result.get("bundle_sha256"),
+        "run_ids": run_ids,
+    }
+
+
 def compare(
     origin,
     parity,
@@ -2907,6 +2937,10 @@ def main(argv=None):
                     "unverified": [],
                     "runs": [],
                 }
+            if args.observe and result.get("status") == "ok":
+                ref = normal_ref(args.json, result)
+                if ref is not None:
+                    result["normal_ref"] = ref
             layout.write_json_new(args.json, result)
             return result["exit_code"]
         result = compare(

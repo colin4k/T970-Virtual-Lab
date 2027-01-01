@@ -3284,6 +3284,31 @@ class TrustcacheBootFlow(unittest.TestCase):
             self.assertFalse(run2["trace_manifest"]["window_complete"])
             self.assertEqual(run2["timing"]["total_limit_seconds"], 900)
 
+    def test_normal_ref_binds_sibling_baseline(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            result = {"bundle_sha256": "ab" * 32, "status": "ok"}
+            observed = root / "baseline-observed.json"
+            self.assertIsNone(tc.normal_ref(observed, result))
+            raw = json.dumps(
+                {
+                    "kind": "trustcache_runs",
+                    "mode": "normal",
+                    "bundle_sha256": "ab" * 32,
+                    "runs": [
+                        {"run_id": "baseline-normal-1"},
+                        {"run_id": "baseline-normal-2"},
+                    ],
+                }
+            ).encode()
+            (root / "baseline.json").write_bytes(raw)
+            ref = tc.normal_ref(observed, result)
+            self.assertEqual(ref["file"], "baseline.json")
+            self.assertEqual(ref["sha256"], tl.sha256_hex(raw))
+            self.assertEqual(ref["bundle_sha256"], "ab" * 32)
+            self.assertEqual(ref["run_ids"], ["baseline-normal-1", "baseline-normal-2"])
+            self.assertIsNone(tc.normal_ref(observed, {"bundle_sha256": "cd" * 32}))
+
     def test_build_run_stops_evidence_at_first_panic(self):
         with tempfile.TemporaryDirectory() as td:
             manifest = make_bundle(td, "baseline")[1]

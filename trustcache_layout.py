@@ -1814,6 +1814,12 @@ def _evaluate_observation(run, manifest, abi):
                 if isinstance(a_rec, int) and isinstance(l_addr, int):
                     landing_name = _object_contains(ranges, a_rec)
                     if landing_name != LOCK_SYMBOL:
+                        if (
+                            l_addr <= a_rec
+                            and isinstance(w_rec, int)
+                            and a_rec + w_rec <= l_addr + lock_size
+                        ):
+                            landing_name = LOCK_SYMBOL
                         e4_landing = landing_name or "padding"
             else:
                 e4_status, sub, e4_reason = problem
