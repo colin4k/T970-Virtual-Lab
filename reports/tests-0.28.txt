@@ -1,5 +1,7 @@
 Host: local Mac (macOS arm64, Darwin 27.2.0), Python 3.13.12, Ruff 0.17.8
-No GitHub Actions. Private Q2 inputs (out/xnu, 25F71 cache, prelink, EFI) are not delivered.
+No GitHub Actions. Q2 private input archives (out/xnu, 25F71 cache, prelink, EFI) were
+delivered to the Mac and their SHA-256 manifest was verified by the Scheduler read-only;
+this round does not extract them or run private experiments (offline scope only).
 Ruff was installed only in a temporary virtual environment for offline checks:
   python3.13 -m venv <temp-venv>
   <temp-venv>/bin/pip install ruff==0.17.8
@@ -8,7 +10,10 @@ Ruff was not added to the repository or to PATH persistently. No VM was installe
 
 Environment notes:
 - build profile on macOS reports the Linux ELF toolchain unavailable and exits 3 (no downgrade).
-- boot private experiments are not-run / BLOCKED; no B0 bundle or cold-boot record exists.
+- boot private experiments are not-run / BLOCKED; archives are not extracted and no
+  B0 bundle or cold-boot record exists.
+- experiment host convention change is pending later design/spec revision; no remote host
+  was connected and no VM or software was installed in this round.
 - historical nine observations in docs/trustcache-0.28.md are archive review only, not reruns.
 
 ----------------------------------------------------------------------

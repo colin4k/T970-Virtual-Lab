@@ -5,11 +5,13 @@
   "milestone": "v0.28",
   "milestone_status": "not-complete",
   "milestone_complete": false,
-  "private_inputs_delivered": false,
+  "private_inputs_delivered": true,
   "host_context": {
-    "experiment_host": "user Mac (macOS arm64)",
+    "experiment_host": "user Mac (macOS arm64); environment host change pending later design/spec revision",
     "offline_checks_recorded": true,
-    "virtual_machine_prepared": false
+    "virtual_machine_prepared": false,
+    "environment_change_pending_revision": true,
+    "remote_host_connected": false
   },
   "steps": [
     {
@@ -22,7 +24,7 @@
         "reports/trustcache-0.28/check-boot.json",
         "reports/trustcache-0.28/check-build.json"
       ],
-      "reason": "required private inputs are missing; check is read-only and reports not-run"
+      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
     },
     {
       "step": "step-2",
@@ -31,7 +33,7 @@
       "private_status": "not-run",
       "exit_code": 3,
       "evidence": [],
-      "reason": "no B0 bundle was produced; no cold boot or observation record exists"
+      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
     },
     {
       "step": "step-3",
@@ -40,7 +42,7 @@
       "private_status": "not-run",
       "exit_code": 3,
       "evidence": [],
-      "reason": "no baseline-observed record or work tree is available for audit"
+      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
     },
     {
       "step": "step-4",
@@ -49,7 +51,7 @@
       "private_status": "not-run",
       "exit_code": 3,
       "evidence": [],
-      "reason": "origin is not supported yet; no candidate bundle was built"
+      "reason": "Q2 input archives are delivered and SHA-256 verified but not extracted; this round runs offline work only, so no private build/boot/observation was executed"
     },
     {
       "step": "step-5",
@@ -65,11 +67,9 @@
     }
   ],
   "missing_inputs": [
-    "original build tree out/xnu (running plus compile records)",
-    "25F71 decompressed VMA2 cache (sha256 9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73)",
-    "out/extension-review/prelink reader (kc_image.py and fileset_names.py)",
-    "EFI firmware (v0.27 digest 86493b7d...e0d69)",
-    "Debian 13 arm64 virtual machine and x86_64 translation environment"
+    "private input archives are delivered and SHA-256 verified on the Mac, but not yet extracted: original out/xnu tree, 25F71 VMA2 cache (sha256 9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73), prelink reader, EFI firmware",
+    "Debian 13 arm64 virtual machine and x86_64 translation environment not prepared",
+    "experiment host convention change (separate Debian 13 host) pending PLANNING design_revision 3 / BA spec_revision 2; not connected in this round"
   ],
   "not_run": [
     "trustcache_boot.py build --group baseline",
@@ -88,8 +88,13 @@
   "layout_verdict": null,
   "limitations": [
     "Offline artifacts are delivered; they do not constitute v0.28 completion (Q3).",
+    "Q2 input archives are delivered and SHA-256 verified on this Mac, but this round does not extract them or run private build, cold boot, observation, ABI audit, parity or compare; all remain not-run / BLOCKED.",
+    "Experiment host convention change is pending later design/spec revision; no remote host was connected and no software was installed in this round.",
     "macOS native build profile explicitly reports the Linux ELF toolchain unavailable and returns 3 without downgrade.",
     "Read-only gdbstub observer and local patches are statically reviewed offline only; no real build or VM boot was executed.",
     "Historical nine observations are archive review only; no v0.28 rerun was performed."
-  ]
+  ],
+  "private_inputs_archive_verified": true,
+  "private_inputs_extracted": false,
+  "archive_status": "delivered-verified-not-extracted"
 }

@@ -1,6 +1,6 @@
 # v0.28 · TrustCache 可变运行时 ABI 与布局对照（离线实现）
 
-**状态**：离线工具、测试与脱敏文档已实现并自测；私有构建、冷启动、观测与布局对照因用户尚未交付 Q2 输入而全部为 `not-run` / `BLOCKED`（退出码 3）。按 Q3 决定，离线成果**不构成 v0.28 里程碑完成**，v0.28 **尚未完成**。
+**状态**：离线工具、测试与脱敏文档已实现并自测。Q2 私有输入归档已由用户交付到本机且 SHA-256 清单已由 Scheduler 只读核对通过，但归档尚未解压、实验环境尚未准备；本轮范围仅限离线实现，构建、冷启动、观测与布局对照全部为 `not-run` / `BLOCKED`（退出码 3）。按 Q3 决定，离线成果**不构成 v0.28 里程碑完成**，v0.28 **尚未完成**。实验主机约定变更（见调度记录）待后续 PLAN/SPEC 修订，本轮未连接任何远程主机。
 
 - [交接手册](T970_Virtual_Lab_Agent_Handoff_2027-01-01.md) · [v0.27 Image4 实验](image4-0.27.md) · [v0.27 对照](../reports/image4-0.27/controls.json) · [v0.27 早期注册](../reports/image4-0.27/early.json)
 - [测试记录](../reports/tests-0.28.txt) · [状态汇总](../reports/trustcache-0.28/status.json) · [check boot](../reports/trustcache-0.28/check-boot.json) · [check build](../reports/trustcache-0.28/check-build.json)
@@ -15,14 +15,14 @@
 
 | 输入 | 来源或摘要 | 当前状态 |
 | --- | --- | --- |
-| 原构建树 `out/xnu` | 含 `running` 与编译记录 | **未交付** |
-| 25F71 解压缓存 | SHA-256 `9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73` | **未交付** |
-| `out/extension-review/prelink` | 固定 `kc_image.py`、`fileset_names.py` | **未交付** |
-| EFI 固件 | v0.27 摘要 `86493b7d…e0d69` | **未交付** |
-| Debian 13 arm64 虚拟机与 x86_64 转译 | Q5 已批准，本轮未安装 | 未准备 |
+| 原构建树 `out/xnu` | 含 `running` 与编译记录 | 用户提供的本机归档已交付并核对 SHA-256，**尚未解压** |
+| 25F71 解压缓存 | SHA-256 `9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73` | 本机归档已交付并核对 SHA-256，**尚未解压** |
+| `out/extension-review/prelink` | 固定 `kc_image.py`、`fileset_names.py` | 本机归档已交付并核对 SHA-256，**尚未解压** |
+| EFI 固件 | v0.27 摘要 `86493b7d…e0d69` | 本机归档已交付并核对 SHA-256，**尚未解压** |
+| Debian 13 arm64 虚拟机与 x86_64 转译 | Q5 已批准，环境主机约定变更待后续 PLAN/SPEC 修订，本轮未安装或连接 | 未准备 |
 | Ruff | 本轮以临时虚拟环境安装 0.17.8，仅用于离线检查 | 已记录 |
 
-Q2 未授权重建或重新获取 25F71 输入。`check` 只读，不安装、不下载、不建虚拟机、不启动 QEMU。macOS 原生请求 `build` profile 时明确报告 Linux ELF 工具链不可用并返回 3，不尝试降级编译。
+Q2 未授权重建或重新获取 25F71 输入；已交付归档保持只读，不解压到仓库，不复制产物流入提交。`check` 只读，不安装、不下载、不建虚拟机、不启动 QEMU。macOS 原生请求 `build` profile 时明确报告 Linux ELF 工具链不可用并返回 3，不尝试降级编译。
 
 ## 唯一变量与对照组
 
@@ -91,7 +91,8 @@ T970_TEST_TRUSTCACHE="$PWD/results/tc28" python3.13 -B -m unittest discover -s t
 
 ## 局限与未验证项
 
-- Q2 输入未交付：step-2 的 B0 构建与冷启动、step-3 的真实 ABI 探针与审计、step-4 的对照构建、启动与比较全部 `not-run`，未生成任何真实冷启动记录。
+- Q2 私有输入归档已交付且 SHA-256 已核对，但归档尚未解压；本轮未获准运行私有实验：step-2 的 B0 构建与冷启动、step-3 的真实 ABI 探针与审计、step-4 的对照构建、启动与比较全部 `not-run`，未生成任何真实冷启动记录。
+- 环境主机约定变更（调度记录所述独立主机）待后续 PLANNING（design_revision 3）→ DESIGN_REVIEW → BA（spec_revision 2）→ SPEC_REVIEW 修订；本轮未连接该主机、未安装任何软件。
 - macOS 原生无法运行 Linux ELF 构建工具链；`check --profile build` 明确报不可用并退出 3。虚拟机与转译未在本轮安装。
 - 只读 gdbstub 观测器只实现了只读协议封装；在未取得真实输入前没有可验证的观测会话，`boot --observe` 不会伪造观测记录。
 - 本地补丁只做了静态审查与离线 `git apply --check`；未在真实 Clang 24 构建中核对目标对象布局、锁邻接或 `__common`/`__bss` 节归属。
