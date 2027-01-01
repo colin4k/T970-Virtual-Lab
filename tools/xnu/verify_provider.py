@@ -194,7 +194,7 @@ def relink(
         order.insert(order.index("__DATA_CONST") + 1, "__LASTDATA_CONST")
         if reserve is not None:
             check(
-                reserve.stat().st_size == 16384 and "," not in str(reserve),
+                reserve.stat().st_size in (16384, 32768) and "," not in str(reserve),
                 "bad lab reservation",
             )
             cmd.append("-Wl,-no_zero_fill_sections")

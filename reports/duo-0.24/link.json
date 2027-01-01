@@ -1,0 +1,13 @@
+{
+  "control_sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
+  "chained_sha256": "3a9564ce774d5aeaee44e236450014a3158fd651956b256690869ae9239978d1",
+  "member_offset": 16384,
+  "threaded_relink_identical": true,
+  "undefined_symbols": 0,
+  "probe_sha256": "5e8c8262fdf6c4eb35e950a9ce3df5f1434bd5b8650e1fc299748d6f1fa539fa",
+  "sources": {
+    "source": "84d920186c5e5e5d72dd08eeb3f6b46f910c7a645816e08c05748173b2946a22",
+    "reject": "a3544904398b77b82a7c39562c7676faf1d7285e6cbc49855f5987f13f065b1f"
+  },
+  "chained_boot_verified": false
+}

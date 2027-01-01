@@ -181,7 +181,8 @@ def capture(cmd, watch, seconds):
     stops = tuple(
         f" PC={pc:016x} ".encode()
         for pc, name in watch.items()
-        if name == "_panic" or name.startswith("vector-")
+        if name == "_panic"
+        or (name.startswith("vector-") and "summary_cleared" not in watch.values())
     )
     started = False
     with (
@@ -244,6 +245,8 @@ def analyze(boot, trace, watch, sy, image, *, module_points=None):
         }
         require(len(regs) == 32, "incomplete CPU frame")
         rows.append((watch[pc], regs, m.start()))
+    if module_points and "adjust" in module_points:
+        rows = lab_module.classify_summary(rows, trace, sy)
     names = [name for name, _, _ in rows]
     is_fileset = len(image) >= 16 and struct.unpack_from("<I", image, 12)[0] == 12
     if is_fileset:
@@ -452,7 +455,7 @@ def experiment(
         member_info = info
         source = image.read_bytes()
         require(digest(source) == member_info["sha256"], "member changed")
-        obj = None
+        obj = source_obj = None
         if probe_link is not None:
             from tools.xnu.fetch_kc import pinned
 
@@ -465,8 +468,22 @@ def experiment(
                 "probe build mismatch",
             )
             obj = pinned(image.with_name("probe.o"), link["probe_sha256"])
+            require(
+                ("sources" in link) == (probe_mode in lab_module.DUO),
+                "probe mode and build mismatch",
+            )
+            if probe_mode in lab_module.DUO:
+                variant = "reject" if probe_mode == "reject" else "source"
+                source_obj = pinned(
+                    image.with_name(variant + ".o"), link["sources"][variant]
+                )
         binary, layout = assemble(
-            fileset, source, codeless=codeless, module=obj, mode=probe_mode
+            fileset,
+            source,
+            codeless=codeless,
+            module=obj,
+            mode=probe_mode,
+            source_obj=source_obj,
         )
         info = {
             **member_info,
@@ -575,7 +592,7 @@ if __name__ == "__main__":
     mode.add_argument(
         "--fileset-prelink",
         type=Path,
-        help="verified reader directory for a one-member fileset",
+        help="verified reader directory for a lab fileset",
     )
     mode.add_argument(
         "--chained-control",
@@ -600,7 +617,9 @@ if __name__ == "__main__":
     p.add_argument(
         "--probe-link", type=Path, help="link report from kc_link.py --member --probe"
     )
-    p.add_argument("--probe-mode", choices=("ready", "missing"), default="ready")
+    p.add_argument(
+        "--probe-mode", choices=("ready", "missing", *lab_module.DUO), default="ready"
+    )
     p.add_argument("--seconds", type=int, default=150)
     p.add_argument("--json", type=Path, required=True)
     a = p.parse_args()

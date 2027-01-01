@@ -211,7 +211,9 @@ def prelink_info(codeless):
     return plistlib.dumps({"_PrelinkInfoDictionary": records}) + b"\0"
 
 
-def assemble(reader, source, *, codeless=False, module=None, mode="ready"):
+def assemble(
+    reader, source, *, codeless=False, module=None, mode="ready", source_obj=None
+):
     image = reader.Image(source)
     require(
         image.kind == 2
@@ -220,6 +222,7 @@ def assemble(reader, source, *, codeless=False, module=None, mode="ready"):
         and not image.entries,
         "unexpected member",
     )
+    require(source_obj is None or module is not None, "source without consumer")
     require(not (codeless and module is not None), "incompatible fixtures")
     roots, top, data_end = root_segments(image, module=module is not None)
     raw = bytearray(source)
@@ -241,11 +244,12 @@ def assemble(reader, source, *, codeless=False, module=None, mode="ready"):
     more = []
     report = {}
     if module is not None:
-        info, entry, detail, points = lab_module.install(
-            image, raw, fixups, module, mode, seg
+        info, members, detail, points = lab_module.install(
+            image, raw, fixups, module, mode, seg, source_obj
         )
-        more.append(entry)
-        entries[lab_module.BUNDLE] = struct.unpack_from("<QQ", entry, 8)
+        for bundle, entry in members.items():
+            more.append(entry)
+            entries[bundle] = struct.unpack_from("<QQ", entry, 8)
         report = {"module": detail, "points": points}
     require(len(info) <= PAD, "metadata overflow")
     pos = (len(raw) + PAD - 1) // PAD * PAD + PAD
@@ -343,7 +347,7 @@ def assemble(reader, source, *, codeless=False, module=None, mode="ready"):
         "code_identical": True,
         "fixups_equal": True,
         "external_extensions": 0,
-        **({"lab_executables": 1} if module is not None else {}),
+        **({"lab_executables": len(more)} if module is not None else {}),
         "lab_metadata_records": int(codeless),
         "sha256": hashlib.sha256(result).hexdigest(),
     }

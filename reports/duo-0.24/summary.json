@@ -1,0 +1,93 @@
+{
+  "members": [
+    "com.apple.kernel",
+    "org.t970lab.StartProbe",
+    "org.t970lab.TickSource"
+  ],
+  "fixups": 116553,
+  "authenticated": 43053,
+  "explicit_request": "org.t970lab.StartProbe",
+  "import": "_t970_adjust",
+  "observations": {
+    "paired": [
+      {
+        "load": "0x0",
+        "starts": [
+          "source_start",
+          "probe_start"
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "calls": [
+          [
+            970,
+            993
+          ]
+        ],
+        "handled_summary_faults": 5
+      },
+      {
+        "load": "0x0",
+        "starts": [
+          "source_start",
+          "probe_start"
+        ],
+        "returns": [
+          0,
+          0
+        ],
+        "calls": [
+          [
+            970,
+            993
+          ]
+        ],
+        "handled_summary_faults": 5
+      }
+    ],
+    "incompatible": [
+      {
+        "load": "0xdc00800e",
+        "starts": [],
+        "returns": [],
+        "calls": [],
+        "handled_summary_faults": 0
+      },
+      {
+        "load": "0xdc00800e",
+        "starts": [],
+        "returns": [],
+        "calls": [],
+        "handled_summary_faults": 0
+      }
+    ],
+    "reject": [
+      {
+        "load": "0xdc008015",
+        "starts": [
+          "source_start"
+        ],
+        "returns": [
+          5
+        ],
+        "calls": [],
+        "handled_summary_faults": 0
+      },
+      {
+        "load": "0xdc008015",
+        "starts": [
+          "source_start"
+        ],
+        "returns": [
+          5
+        ],
+        "calls": [],
+        "handled_summary_faults": 0
+      }
+    ]
+  },
+  "all_stop_at": "image4-unavailable",
+  "boot_complete_verified": false
+}

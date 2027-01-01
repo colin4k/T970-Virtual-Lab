@@ -12,7 +12,7 @@ else:
 BOOTSTRAP = "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7"
 
 
-def prepare(work, base, out, env, objects):
+def prepare(work, base, out, env, objects, *, duo=False):
     original = work / "xnu-kernel/libsa/bootstrap.cpp"
     build.check(build.sha(original) == BOOTSTRAP, "unexpected libsa source")
     cpp = out / "bootstrap.cpp"
@@ -51,33 +51,40 @@ static void bootstrapRecordStartupExtensions(void);""",
     cmd[cmd.index("-o") + 1] = str(out / old.name)
     subprocess.run(cmd, cwd=old.parent, env=env, check=True)
     src = Path(__file__).resolve().with_name("start_probe.c")
-    subprocess.run(
-        [
-            work / "local/llvm/bin/clang",
-            "-target",
-            "arm64e-apple-ios27.0",
-            "-isysroot",
-            work / "sdk",
-            "-DKERNEL",
-            "-DKERNEL_PRIVATE",
-            "-I",
-            work / "sdk/System/Library/Frameworks/Kernel.framework/Headers",
-            "-I",
-            work / "ios-obj-kernel/EXPORT_HDRS/osfmk",
-            "-ffreestanding",
-            "-fptrauth-function-pointer-type-discrimination",
-            "-O2",
-            "-c",
-            src,
-            "-o",
-            out / "probe.o",
-        ],
-        env=env,
-        check=True,
-    )
+    flags = [
+        work / "local/llvm/bin/clang",
+        "-target",
+        "arm64e-apple-ios27.0",
+        "-isysroot",
+        work / "sdk",
+        "-DKERNEL",
+        "-DKERNEL_PRIVATE",
+        "-I",
+        work / "sdk/System/Library/Frameworks/Kernel.framework/Headers",
+        "-I",
+        work / "ios-obj-kernel/EXPORT_HDRS/osfmk",
+        "-ffreestanding",
+        "-fptrauth-function-pointer-type-discrimination",
+        "-O2",
+        "-c",
+    ]
+
+    def compile_object(source, name, *args):
+        subprocess.run([*flags, *args, source, "-o", out / name], env=env, check=True)
+
+    if duo:
+        compile_object(src, "probe.o", "-DLAB_CONSUMER")
+        for name, status in [("source", 0), ("reject", 5)]:
+            compile_object(
+                src.with_name("tick_source.c"),
+                name + ".o",
+                f"-DLAB_START_RESULT={status}",
+            )
+    else:
+        compile_object(src, "probe.o")
     lines = build.replace_one(objects.read_text().splitlines(), old, out / old.name)
     new = out / "probe.filelist"
     new.write_text("\n".join(lines) + "\n")
     blank = out / "reserve.bin"
-    blank.write_bytes(bytes(16384))
+    blank.write_bytes(bytes(32768 if duo else 16384))
     return new, blank

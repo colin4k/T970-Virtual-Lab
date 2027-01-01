@@ -12,7 +12,8 @@ else:
     import verify_provider as build
 
 
-def link(work, root, report, out, *, member=False, probe=False):
+def link(work, root, report, out, *, member=False, probe=False, duo=False):
+    build.check(not duo or probe, "duo requires probe")
     build.check(not probe or member, "probe requires member")
     meta = json.loads(report.read_text())
     base = work / "ios-obj-kernel" / build.TARGET
@@ -48,7 +49,7 @@ def link(work, root, report, out, *, member=False, probe=False):
                 from .probe_build import prepare
             else:
                 from probe_build import prepare
-            filelist, reserve = prepare(work, base, out, env, filelist)
+            filelist, reserve = prepare(work, base, out, env, filelist, duo=duo)
         build.relink(
             base,
             filelist,
@@ -86,6 +87,16 @@ def link(work, root, report, out, *, member=False, probe=False):
         "threaded_relink_identical": True,
         "undefined_symbols": 0,
         **({"probe_sha256": build.sha(out / "probe.o")} if probe else {}),
+        **(
+            {
+                "sources": {
+                    name: build.sha(out / (name + ".o"))
+                    for name in ("source", "reject")
+                }
+            }
+            if duo
+            else {}
+        ),
         "chained_boot_verified": False,
     }
 
@@ -102,6 +113,9 @@ if __name__ == "__main__":
     p.add_argument(
         "--probe", action="store_true", help="compile and request the lab module"
     )
+    p.add_argument(
+        "--duo", action="store_true", help="build a consumer and both provider variants"
+    )
     a = p.parse_args()
     build.check(not a.json.exists(), "use a new report path")
     result = link(
@@ -111,6 +125,7 @@ if __name__ == "__main__":
         a.out.resolve(),
         member=a.member,
         probe=a.probe,
+        duo=a.duo,
     )
     with a.json.open("x") as f:
         f.write(json.dumps(result, indent=2) + "\n")

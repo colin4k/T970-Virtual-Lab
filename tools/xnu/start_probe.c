@@ -5,11 +5,19 @@
 _Static_assert(sizeof(kmod_info_t) == 196, "unexpected kmod ABI");
 _Static_assert(__builtin_offsetof(kmod_info_t, start) == 180, "unexpected start offset");
 
+#ifdef LAB_CONSUMER
+extern unsigned t970_adjust(unsigned);
+#endif
+
 kern_return_t probe_start(kmod_info_t *info, void *data)
 {
     (void)data;
     if (!info || info->info_version != KMOD_INFO_VERSION) return 4;
+#ifdef LAB_CONSUMER
+    return t970_adjust(970) == 993 ? 0 : 5;
+#else
     return mach_absolute_time() != 0 ? 0 : 5;
+#endif
 }
 
 kern_return_t probe_stop(kmod_info_t *info, void *data)

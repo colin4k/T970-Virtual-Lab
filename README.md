@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.24 · XNU 按依赖顺序启动两个实验扩展
+
+云端 QEMU 的六次冷启动验证了正常调用、依赖版本不兼容和提供方启动失败。正常组中，XNU 先启动 TickSource，再启动 StartProbe。StartProbe 跨扩展传入 970，取得 993。两个失败组都没有执行调用方的启动函数。所有启动仍因缺少 Image4 接口停在信任缓存初始化。
+
+[研究与复现](docs/duo-0.24.md) · [六次冷启动对照](reports/duo-0.24/summary.json) · [提供方源码](tools/xnu/tick_source.c) · [回归测试](reports/tests-0.24.txt)
+
 ## v0.23 · XNU 成功启动自编译 ARM64e 实验扩展
 
 云端 QEMU 中，实验内核显式请求加载 StartProbe。提供 Mach KPI 资源记录时，两次冷启动都执行了扩展回调，成功读取内核时钟并返回 0。省略这条记录时，两次都在解析依赖时返回 `0xdc00800e`，回调未执行。四次启动最终都因缺少 Image4 接口停在信任缓存初始化。

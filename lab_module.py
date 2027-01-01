@@ -8,13 +8,17 @@ import struct
 from inventory import require
 
 BUNDLE = "org.t970lab.StartProbe"
+SOURCE = "org.t970lab.TickSource"
+CLOCK = "_mach_absolute_time"
+ADJUST = "_t970_adjust"
+DUO = ("paired", "incompatible", "reject")
 MACH = "com.apple.kpi.mach"
 SLOTS = ("__LAB_HEADER", "__LAB_CONST", "__LAB_CODE", "__LAB_DATA")
 SIZE = 16384
 
 
-def parse_object(raw):
-    """Only the two-section clang output of tools/xnu/start_probe.c is supported."""
+def parse_object(raw, *, bundle=BUNDLE, imported=CLOCK):
+    """Only the two-section clang output of our compiled lab probes is supported."""
 
     def read(fmt, at):
         require(
@@ -56,7 +60,7 @@ def parse_object(raw):
         name = raw[strings + index : strings + limit].split(b"\0")[0].decode()
         symbols.append((name, kind, sec, value))
     require(
-        [s for s in symbols if s[1] == 1] == [("_mach_absolute_time", 1, 0, 0)],
+        [s for s in symbols if s[1] == 1] == [(imported, 1, 0, 0)],
         "unexpected imports",
     )
     parts = []
@@ -96,25 +100,37 @@ def parse_object(raw):
                     "invalid callback",
                 )
             else:
-                require(sym == "_mach_absolute_time", "unexpected call")
+                require(sym == imported, "unexpected call")
             relocs[sym] = (pos, value)
     code, data = parts
     require(
         len(data) == 196
-        and data[16:80].rstrip(b"\0") == BUNDLE.encode()
-        and set(relocs) == {"_mach_absolute_time", "_probe_start", "_probe_stop"}
-        and relocs["_probe_start"][1]
-        <= relocs["_mach_absolute_time"][0]
-        < relocs["_probe_stop"][1]
+        and data[16:80].rstrip(b"\0") == bundle.encode()
+        and set(relocs) == {imported, "_probe_start", "_probe_stop"}
+        and relocs["_probe_start"][1] <= relocs[imported][0] < relocs["_probe_stop"][1]
         and ("_kmod_info", 15, 2, len(code)) in symbols
         and relocs["_probe_start"][0] == 180
         and relocs["_probe_stop"][0] == 188,
         "wrong kmod ABI",
     )
+    exports = [s for s in symbols if s[0] == ADJUST and s[1] != 1]
+    if bundle == SOURCE:
+        require(len(exports) == 1, "missing or duplicate lab export")
+        _, kind, sec, delta = exports[0]
+        require(
+            kind == 15
+            and sec == 1
+            and delta % 4 == 0
+            and relocs["_probe_stop"][1] < delta < len(code),
+            "bad lab export",
+        )
+        relocs[ADJUST] = (None, delta)
+    else:
+        require(not exports, "unexpected lab export")
     return code, data, relocs
 
 
-def metadata(header, kmod, mode):
+def metadata(header, kmod, mode, source=None):
     records = [
         {
             "CFBundleIdentifier": MACH,
@@ -144,6 +160,27 @@ def metadata(header, kmod, mode):
             "_PrelinkKmodInfo": kmod,
         }
     )
+    if source is not None:
+        require(mode in DUO, "unknown pair fixture")
+        consumer = records[-1]
+        # Register consumer first to distinguish dictionary order from startup order.
+        records.append(
+            {
+                **consumer,
+                "CFBundleIdentifier": SOURCE,
+                "OSBundleCompatibleVersion": "1.0.0",
+                "CFBundleExecutable": "TickSource",
+                "_PrelinkBundlePath": "/Library/Extensions/TickSource.kext",
+                "_PrelinkExecutableRelativePath": "Contents/MacOS/TickSource",
+                "_PrelinkExecutableLoadAddr": source[0],
+                "_PrelinkExecutableSourceAddr": source[0],
+                "_PrelinkKmodInfo": source[1],
+            }
+        )
+        consumer["OSBundleLibraries"] = {
+            MACH: "25.5.0",
+            SOURCE: "2.0.0" if mode == "incompatible" else "1.0.0",
+        }
     xml = plistlib.dumps({"_PrelinkInfoDictionary": records})
     return (
         re.sub(
@@ -155,25 +192,33 @@ def metadata(header, kmod, mode):
     )
 
 
-def install(image, raw, fixups, obj, mode, seg):
-    require(mode in ("missing", "ready"), "unknown fixture")
-    code, data, relocs = parse_object(obj)
+def slots(image, index, count):
     pages = [next(s for s in image.segments if s["name"] == name) for name in SLOTS]
+    require(0 <= index < count and count in (1, 2), "invalid lab slot")
     for s in pages:
         require(
-            s["size"] == s["filesize"] == SIZE and not any(image.read(s["va"], SIZE)),
-            "nonempty reservation",
+            s["size"] == s["filesize"] == SIZE * count
+            and not any(image.read(s["va"], SIZE * count)),
+            "invalid reservation",
         )
+    return [
+        dict(s, va=s["va"] + SIZE * index, fileoff=s["fileoff"] + SIZE * index)
+        for s in pages
+    ]
+
+
+def place(image, raw, fixups, obj, seg, pages, bundle, target=None):
+    imported = ADJUST if target is not None else CLOCK
+    code, data, relocs = parse_object(obj, bundle=bundle, imported=imported)
     base, _const, pc, kmod = [s["va"] for s in pages]
     require(
         len({s["va"] for s in pages}) == 4 and all(s["va"] % SIZE == 0 for s in pages),
         "unaligned or duplicate slots",
     )
-    (clock,) = [
-        a for a, names in image.symbols().items() if "_mach_absolute_time" in names
-    ]
-    pos, _ = relocs["_mach_absolute_time"]
-    diff = clock - (pc + pos)
+    if target is None:
+        (target,) = [a for a, names in image.symbols().items() if CLOCK in names]
+    pos, _ = relocs[imported]
+    diff = target - (pc + pos)
     require(
         diff % 4 == 0
         and -(1 << 27) <= diff < (1 << 27)
@@ -241,34 +286,67 @@ def install(image, raw, fixups, obj, mode, seg):
         pages[0]["fileoff"] + SIZE,
         32,
         0,
-        BUNDLE.encode(),
+        bundle.encode(),
     )
     report = {
-        "mode": mode,
         "object_sha256": hashlib.sha256(obj).hexdigest(),
         "code_bytes": len(code),
-        "imported": "_mach_absolute_time",
+        "imported": imported,
         "callbacks": 2,
     }
     points = {
         "probe_start": pc + relocs["_probe_start"][1],
         "probe_stop": pc + relocs["_probe_stop"][1],
-        "clock_return": pc + pos + 4,
+        ("adjust_return" if imported == ADJUST else "clock_return"): pc + pos + 4,
         "kmod": kmod,
     }
-    return metadata(base, kmod, mode), entry, report, points
+    if bundle == SOURCE:
+        points["adjust"] = pc + relocs[ADJUST][1]
+    return entry, report, points
 
 
-def verify(reader, kc, source, points):
-    """Re-read the output, independently checking mappings and the sole call."""
-    base, offset = kc.entries[BUNDLE]
+def install(image, raw, fixups, obj, mode, seg, source_obj=None):
+    duo = source_obj is not None
+    require(mode in (DUO if duo else ("ready", "missing")), "wrong lab fixture")
+    pages = slots(image, 0, 1 + int(duo))
+    target = source_info = None
+    if duo:
+        src = slots(image, 1, 2)
+        other, detail, trace = place(image, raw, fixups, source_obj, seg, src, SOURCE)
+        source_info = (src[0]["va"], trace["kmod"])
+        target = trace["adjust"]
+    entry, report, points = place(image, raw, fixups, obj, seg, pages, BUNDLE, target)
+    report["mode"] = mode
+    entries = {BUNDLE: entry}
+    if duo:
+        entries[SOURCE] = other
+        report["source"] = detail
+        points.update(
+            {
+                "source_start": trace["probe_start"],
+                "source_stop": trace["probe_stop"],
+                "source_kmod": trace["kmod"],
+                "clock_return": trace["clock_return"],
+                "adjust": target,
+            }
+        )
+    return (
+        metadata(pages[0]["va"], points["kmod"], mode, source_info),
+        entries,
+        report,
+        points,
+    )
+
+
+def verify_mapping(reader, kc, source, bundle, index, count):
+    base, offset = kc.entries[bundle]
     child = reader.Image(kc.data, offset)
     require(
         child.kind == 11 and child.base == base and len(child.segments) == 4,
         "bad extension header",
     )
-    slots = [next(s for s in source.segments if s["name"] == n) for n in SLOTS]
-    for s, slot, prot in zip(child.segments, slots, (1, 1, 5, 3), strict=True):
+    pages = slots(source, index, count)
+    for s, slot, prot in zip(child.segments, pages, (1, 1, 5, 3), strict=True):
         require(
             s["va"] == slot["va"]
             and s["fileoff"] == kc.offset(s["va"], SIZE)
@@ -277,15 +355,34 @@ def verify(reader, kc, source, points):
             == (prot, prot),
             "bad module mapping",
         )
-    call = points["clock_return"] - 4
+    return pages[2]["va"]
+
+
+def branch(kc, after):
+    call = after - 4
     word = struct.unpack("<I", kc.read(call, 4))[0]
     target = call + 4 * (((word & 0x3FFFFFF) ^ 0x2000000) - 0x2000000)
+    require(word >> 26 == 0b100101, "invalid clock import or lab call")
+    return target
+
+
+def verify(reader, kc, source, points):
+    duo = "adjust" in points
+    pc = verify_mapping(reader, kc, source, BUNDLE, 0, 1 + int(duo))
+    if duo:
+        provider = verify_mapping(reader, kc, source, SOURCE, 1, 2)
+        require(
+            pc <= points["adjust_return"] - 4 < pc + SIZE
+            and provider <= points["adjust"] < provider + SIZE
+            and branch(kc, points["adjust_return"]) == points["adjust"],
+            "incorrect inter-module branch",
+        )
     require(
-        word >> 26 == 0b100101
-        and "_mach_absolute_time" in source.symbols().get(target, ()),
+        CLOCK in source.symbols().get(branch(kc, points["clock_return"]), ()),
         "incorrect clock import",
     )
     return {
+        **({"cross_call_verified": True} if duo else {}),
         "branch_verified": True,
         "mappings_verified": True,
         "payload_sha256": hashlib.sha256(kc.data[SIZE:-SIZE]).hexdigest(),
@@ -310,8 +407,15 @@ def extend(binary, sy, watch, points):
         "validateKextMapping": sy["__ZN6OSKext19validateKextMappingEb"],
         "initialize_cpp": sy["_OSRuntimeInitializeCPP"],
     }
+    if "adjust" in points:
+        from provider_trace import call_return
+
+        update = sy["__ZN6OSKext25updateLoadedKextSummariesEv"]
+        extra["summary_cleared"] = call_return(
+            binary, update, sy["_bzero"], min(v for v in sy.values() if v > update)
+        )
     for n, addr in {**points, **extra}.items():
-        if n != "kmod":
+        if n not in ("kmod", "source_kmod"):
             require(addr not in watch, "duplicate module checkpoint")
             watch[addr] = n
 
@@ -324,7 +428,24 @@ def summarize(rows, watch, points):
         return [r["X00"] & 0xFFFFFFFF for r in frames(label)]
 
     after = next(a for a, n in watch.items() if n == "callback_return")
+    pair = {}
+    if "adjust" in points:
+        pair = {
+            "source_entries": len(frames("source_start")),
+            "source_stop_entries": len(frames("source_stop")),
+            "source_callers": sum(r["X30"] == after for r in frames("source_start")),
+            "source_arguments": sum(
+                r["X00"] == points["source_kmod"] and r["X01"] == 0
+                for r in frames("source_start")
+            ),
+            "adjust_callers": sum(
+                r["X30"] == points["adjust_return"] for r in frames("adjust")
+            ),
+            "adjust_inputs": status("adjust"),
+            "adjust_outputs": status("adjust_return"),
+        }
     return {
+        **pair,
         "load_results": status("probe_result"),
         "start_entries": len(frames("probe_start")),
         "stop_entries": len(frames("probe_stop")),
@@ -335,3 +456,51 @@ def summarize(rows, watch, points):
         "clock_nonzero": [bool(r["X00"]) for r in frames("clock_return")],
         "callback_results": status("callback_return"),
     }
+
+
+def classify_summary(rows, trace, sy):
+    """Recognize a completed summary clear, never a partial exception sequence."""
+    names = [n for n, _, _ in rows]
+    if "callback_return" not in names:
+        return rows
+    first = names.index("callback_return") + 1
+    end = first + 10
+    if names[first - 3 : end + 1] != [
+        "source_start",
+        "clock_return",
+        "callback_return",
+    ] + ["vector-0", "_sleh_synchronous"] * 5 + ["summary_cleared"]:
+        return rows
+    # X30 holds an opaque signed value inside bzero. Compare it across
+    # faults and the observed return, never against an unsigned PC.
+    returned = rows[end][1]["X30"]
+    # Fixed kernel, 4 KiB pages. Retain every exception in the public path.
+    for j in range(5):
+        idx = first + 2 * j
+        _, regs, at = rows[idx]
+        fault = trace[rows[idx - 1][2] : at]
+        pc = sy["_bzero"] + (0x20 if j == 0 else 0x48)
+        far = re.search(r"with FAR (0x[0-9a-f]+)", fault)
+        if not (
+            regs["X30"] == returned
+            and f"Exception return from AArch64 EL1 to AArch64 EL1 PC {pc:#x}\n"
+            in trace[rows[idx + 1][2] : rows[idx + 2][2]]
+            and fault.count("Taking exception ") == 1
+            and "Taking exception 4 [Data Abort] on CPU 0" in fault
+            and "with ESR 0x25/0x9600004f\n" in fault
+            and f"with ELR {pc:#x}\n" in fault
+            and far
+        ):
+            return rows
+        if j == 0:
+            base = int(far[1], 16)
+        if base % 4096 or int(far[1], 16) != base + 4096 * j:
+            return rows
+    return [
+        (
+            "summary_write_fault" if first <= i < end and n == "vector-0" else n,
+            regs,
+            pos,
+        )
+        for i, (n, regs, pos) in enumerate(rows)
+    ]
