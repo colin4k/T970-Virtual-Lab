@@ -25,3 +25,8 @@ results/
 out/
 vendor/
 .env*
+provider-check/
+corecrypto-2023*/
+corecrypto-2023*.tgz
+*.macho
+*.macho.*

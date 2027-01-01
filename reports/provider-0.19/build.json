@@ -1,0 +1,19 @@
+{
+  "source_revision": "11fba65b12d8830630e248dfa8344caf8b065f26",
+  "source_archive_sha256": "fd04cb46cb733fdd8e6334702081a33b202ae7645140f59fa55b7d47de7e688f",
+  "source_authenticated_by_apple": false,
+  "target": "arm64e-apple-ios27.0",
+  "compiled_sources": 529,
+  "provider_archive_sha256": "58be23b5025fa0600fc5019ba39ec33bbde66ede3b9b98ef749d101c65e0fd0d",
+  "namespace_collisions_before": 64,
+  "namespace_collisions_remaining": 0,
+  "baseline_sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
+  "control_link_identical": true,
+  "replaced_objects": [
+    "prng_random.o"
+  ],
+  "kernel_sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
+  "undefined_symbols": 0,
+  "post_integrity_field_populated": true,
+  "runtime_selftests_executed": false
+}

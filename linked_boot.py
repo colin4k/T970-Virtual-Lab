@@ -13,6 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import provider_trace
 import running_check
 from boards import boards, validate_payload, vm_command, vm_tools
 from handoff import clean, hashes
@@ -111,7 +112,7 @@ def tree(source, case):
     return bytes(data)
 
 
-def identify(path, case):
+def identify(path, case, extra=()):
     raw = path.read_bytes()
     require(
         len(raw) >= 32
@@ -137,7 +138,7 @@ def identify(path, case):
     for line in tool("llvm-nm").splitlines():
         row = line.split()
         if len(row) == 3 and row[1] in "SsTt":
-            if row[2] in POINTS + TARGETS:
+            if row[2] in POINTS + TARGETS + extra:
                 require(row[2] not in sy, "duplicate checkpoint")
             sy[row[2]] = int(row[0], 16)
     require(
@@ -174,6 +175,12 @@ def capture(cmd, watch, seconds):
     deadline = time.monotonic() + seconds
     serial, trace = bytearray(), bytearray()
     marker = f" PC={next(k for k, v in watch.items() if v == '__start'):016x} ".encode()
+    verifying = provider_trace.ENTRY in watch.values()
+    stops = tuple(
+        f" PC={pc:016x} ".encode()
+        for pc, name in watch.items()
+        if name == "_panic" or name.startswith("vector-")
+    )
     started = False
     with (
         subprocess.Popen(
@@ -195,7 +202,16 @@ def capture(cmd, watch, seconds):
                     require(len(serial) + len(trace) <= 8 << 20, "trace limit exceeded")
                     if not started and marker in trace[-70000:]:
                         started = True
-                        deadline = min(deadline, time.monotonic() + 8)
+                        deadline = min(
+                            deadline, time.monotonic() + (75 if verifying else 8)
+                        )
+                    if (
+                        verifying
+                        and started
+                        and key.data is trace
+                        and any(pattern in trace[-70000:] for pattern in stops)
+                    ):
+                        deadline = min(deadline, time.monotonic() + 0.25)
             require(started, "kernel entry timed out")
             return clean(serial), trace[trace.index(marker) :].decode(
                 "ascii", "replace"
@@ -252,6 +268,10 @@ def analyze(boot, trace, watch, sy, image):
             labels = {
                 b"Unable to find 'dram-base'": "missing-dram-base",
                 b"no random seed": "missing-seed",
+                b"image4 interface not available": "image4-unavailable",
+                b"amfi interface not available": "amfi-unavailable",
+                b"FIPS Kernel POST Failed": "post-failed",
+                b"source corecrypto initialization failed": "provider-failed",
                 b"(start: %llu, end: %llu)": "timeout",
             }
             stop = {
@@ -297,6 +317,11 @@ def analyze(boot, trace, watch, sy, image):
                 require(r["X00"] == proc, "wrong timer owner")
                 ids.append(r["X01"])
     return {
+        **(
+            {"provider": provider_trace.summarize(progress, sy)}
+            if provider_trace.ENTRY in watch.values()
+            else {}
+        ),
         "path": path,
         "stop": stop,
         "boot_timer_indices": ids,
@@ -310,10 +335,13 @@ def analyze(boot, trace, watch, sy, image):
     }
 
 
-def experiment(work, case, kernel=None, seconds=150):
+def experiment(work, case, kernel=None, seconds=150, *, provider=False):
     require(case in CASES and 10 <= seconds <= 300, "invalid linked kernel profile")
     image = kernel or work / "ios-obj-kernel" / TARGET / IMAGE
-    sy, info = identify(image, case)
+    require(
+        not provider or case == "scaled", "use scaled profile for provider verification"
+    )
+    sy, info = identify(image, case, provider_trace.REQUIRED if provider else ())
     watch = watchpoints(sy)
     base = work / "running"
     config = boards()
@@ -334,6 +362,8 @@ def experiment(work, case, kernel=None, seconds=150):
         shutil.copyfile(image, dst)
         binary = dst.read_bytes()
         require(digest(binary) == info["sha256"], "kernel changed")
+        if provider:
+            provider_trace.extend(binary, sy, watch)
         raw = (base / "clock.adt").read_bytes()
         require(
             digest(raw)
@@ -362,6 +392,9 @@ def experiment(work, case, kernel=None, seconds=150):
             "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
         )
         result = analyze(boot, trace, watch, sy, binary)
+        if provider:
+            # Host-side run label only. Do not hash or expose the ADT seed.
+            result["observation_id"] = secrets.token_hex(12)
     return {
         "case": case,
         "kernel": info,
@@ -379,11 +412,16 @@ if __name__ == "__main__":
     p.add_argument("--work", type=Path, default=HERE / "out/xnu")
     p.add_argument("--case", choices=CASES, default="headless")
     p.add_argument("--kernel", type=Path)
+    p.add_argument(
+        "--provider",
+        action="store_true",
+        help="trace the internal provider and its return codes",
+    )
     p.add_argument("--seconds", type=int, default=150)
     p.add_argument("--json", type=Path, required=True)
     a = p.parse_args()
     require(not a.json.exists(), "use a new result path")
-    report = experiment(a.work, a.case, a.kernel, a.seconds)
+    report = experiment(a.work, a.case, a.kernel, a.seconds, provider=a.provider)
     with a.json.open("x") as f:
         json.dump(report, f, indent=2)
         f.write("\n")

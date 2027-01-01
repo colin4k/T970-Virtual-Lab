@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.19 · XNU 完成 CoreCrypto 注册，进入信任缓存初始化
+
+两次云端 QEMU 冷启动都观察到 19 项内核自检入口，自检、注册和模块启动均返回 0。虚拟内存初始化已能调用注册的组件，原来的 0x150 异常消失。两次都在 trust_cache_runtime_init 报告 Image4 接口不可用，尚未进入 IOKit 驱动匹配或 BSD 初始化。仓库只提供验证工具和记录，没有可刷入平板的系统。
+
+[实验与复现](docs/provider-0.19.md) · [构建摘要](reports/provider-0.19/build.json) · [对照](reports/provider-0.19/control.json) · [首次长测](reports/provider-0.19/first.json) · [重复长测](reports/provider-0.19/repeat.json) · [回归测试](reports/tests-0.19.txt)
+
 ## v0.18 · 完整 ARM64e XNU 内核已链接，在 QEMU 中进入 InitIOKit
 
 云端直接构建了 1,091 个 ARM64e 目标文件。独立内核在两次无显示器冷启动中都经过内存映射初始化、内核引导线程和 InitIOKit。随后在 `crypto_random_kmem_ctx_size+0xc` 读取地址 `0x150` 时异常。尚未进入 IOKit 驱动匹配或 BSD 初始化。当前没有 macOS 用户空间或可供真机刷写的系统。
