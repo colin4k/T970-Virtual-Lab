@@ -1522,6 +1522,40 @@ def _object_contains(ranges, address):
     return None
 
 
+def _load_operand(opcode):
+    """Return (width, displacement) for a supported AArch64 load, else None."""
+    if not isinstance(opcode, int) or opcode < 0 or opcode > 0xFFFFFFFF:
+        return None
+    family = (opcode >> 24) & 0x3F
+    opc = (opcode >> 22) & 0x3
+    size_bits = (opcode >> 30) & 0x3
+    if family == 0x39 and opc == 1:
+        return 1 << size_bits, ((opcode >> 10) & 0xFFF) << size_bits
+    if family == 0x38 and opc == 1 and ((opcode >> 10) & 0x3) == 0:
+        imm9 = (opcode >> 12) & 0x1FF
+        return 1 << size_bits, imm9 - 0x200 if imm9 & 0x100 else imm9
+    if (
+        family == 0x38
+        and opc == 2
+        and ((opcode >> 21) & 1) == 1
+        and ((opcode >> 16) & 0x1F) == 0x1F
+        and ((opcode >> 10) & 0x3F) == 0x30
+    ):
+        return 1 << size_bits, 0
+    return None
+
+
+def _derived_from(pointer, size, base):
+    """True when base is the mutableRT pointer or a whole-element step past it."""
+    if not isinstance(pointer, int) or not isinstance(base, int):
+        return False
+    if base == pointer:
+        return True
+    if not isinstance(size, int) or size <= 0 or base < pointer:
+        return False
+    return (base - pointer) % size == 0
+
+
 def _evaluate_observation(run, manifest, abi):
     """Evaluate E2-E5 for one observed run and return items plus reasons."""
     obs = run.get("observation")
@@ -1634,23 +1668,13 @@ def _evaluate_observation(run, manifest, abi):
                 problem = ("fail", "load-unknown", "negative load operand")
             elif w not in (1, 2, 4, 8):
                 problem = ("fail", "load-unknown", "invalid load width")
-            elif (
-                ((opcode >> 22) & 0x3) != 1
-                or ((opcode >> 24) & 0x3F) not in (0x38, 0x39)
-                or (((opcode >> 24) & 0x3F) == 0x38 and ((opcode >> 10) & 0x3) != 0)
-            ):
+            elif _load_operand(opcode) is None:
                 problem = ("fail", "load-unknown", "opcode is not an AArch64 load")
             else:
-                size_bits = (opcode >> 30) & 0x3
-                op_w = 1 << size_bits
-                if ((opcode >> 24) & 0x3F) == 0x39:
-                    op_disp = ((opcode >> 10) & 0xFFF) << size_bits
-                else:
-                    imm9 = (opcode >> 12) & 0x1FF
-                    op_disp = imm9 - 0x200 if imm9 & 0x100 else imm9
+                op_w, op_disp = _load_operand(opcode)
                 if op_w != w or disp != op_disp:
                     problem = ("fail", "load-unknown", "width or displacement mismatch")
-                elif base != pointer:
+                elif not _derived_from(pointer, size, base):
                     problem = ("fail", "load-unknown", "base register is not mutableRT")
                 elif base + index + disp >= 1 << 64:
                     problem = ("fail", "load-unknown", "unsigned address wrapped")

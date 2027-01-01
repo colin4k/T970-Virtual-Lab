@@ -993,7 +993,8 @@ def _decode_load(opcode):
         ((opcode >> 24) & 0x3F) == 0x38
         and ((opcode >> 22) & 0x3) == 2
         and ((opcode >> 21) & 1) == 1
-        and ((opcode >> 10) & 0x3F) == 0
+        and ((opcode >> 16) & 0x1F) == 0x1F
+        and ((opcode >> 10) & 0x3F) == 0x30
     ):
         # LDAPR (ARMv8.3-RCPC load-acquire RCpc), immediate form without offset.
         return {
