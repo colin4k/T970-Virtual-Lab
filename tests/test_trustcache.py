@@ -2604,13 +2604,17 @@ class TrustcacheBootGuards(unittest.TestCase):
             with mock.patch.object(tc.subprocess, "run", return_value=done):
                 self.assertEqual(tc._macho_text_size("obj"), 0x2986C)
         failed = SimpleNamespace(returncode=1, stdout="", stderr="boom")
-        with mock.patch.object(tc.subprocess, "run", return_value=failed):
-            with self.assertRaises(tl.InputInvalid):
-                tc._macho_text_size("obj")
+        with (
+            mock.patch.object(tc.subprocess, "run", return_value=failed),
+            self.assertRaises(tl.InputInvalid),
+        ):
+            tc._macho_text_size("obj")
         missing = SimpleNamespace(returncode=0, stdout="Sections:\n", stderr="")
-        with mock.patch.object(tc.subprocess, "run", return_value=missing):
-            with self.assertRaises(tl.InputInvalid):
-                tc._macho_text_size("obj")
+        with (
+            mock.patch.object(tc.subprocess, "run", return_value=missing),
+            self.assertRaises(tl.InputInvalid),
+        ):
+            tc._macho_text_size("obj")
 
     def test_build_missing_inputs_exit_3_and_no_bundle(self):
         with tempfile.TemporaryDirectory() as td:
