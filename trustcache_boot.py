@@ -2395,6 +2395,7 @@ def _build_run(
         except ValueError:
             rows = []
     row_names = [name for name, _regs, _pos in rows]
+    fault = image4_boot.fault_details(trace, rows) if trace else None
     summary = None
     stop_reason = None
     if "_panic" in row_names or "panic_npx" in row_names:
@@ -2403,7 +2404,14 @@ def _build_run(
             stop_reason = summary["stop"]
         except ValueError:
             stop_reason = "unclassified"
-    fault = image4_boot.fault_details(trace, rows) if trace else None
+    if stop_reason is None and isinstance(fault, dict):
+        expected = symbols.get(layout.SEARCH_SYMBOL)
+        if (
+            isinstance(expected, int)
+            and fault["elr"] - VA == expected + layout.FAULT_OFFSET
+            and fault["esr"] == layout.FAULT_ESR
+        ):
+            stop_reason = "static-cache-search-fault"
     trace_info = (
         trace_events(rows, watch, binary, sy, meta, manifest, symbols)
         if rows

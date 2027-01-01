@@ -1114,6 +1114,22 @@ class TrustcacheCheck(unittest.TestCase):
         self.assertEqual(info["address"], 0x11C38)
         tl._DWARF_CACHE.clear()
 
+    def test_fault_details_accepts_qemu_spsr_line(self):
+        trace = (
+            "Taking exception 4 [Data Abort] on CPU 0\n"
+            "...from EL1 to EL1\n"
+            "...with ESR 0x25/0x96000005\n"
+            "...with FAR 0x33000009\n"
+            "...with SPSR 0x200003c4\n"
+            "...with ELR 0xfffffff00846b5fc\n"
+            "...to EL1 PC 0xfffffff009307000 PSTATE 0x4013c5\n"
+        )
+        rows = [("a", {}, 0), ("b", {}, len(trace))]
+        fault = image4_boot.fault_details(trace, rows)
+        self.assertEqual(fault["esr"], 0x96000005)
+        self.assertEqual(fault["far"], 0x33000009)
+        self.assertEqual(fault["elr"], 0xFFFFFFF00846B5FC)
+
     def test_status_mapping_and_disk_measurement(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -1224,6 +1240,39 @@ class TrustcacheAudit(unittest.TestCase):
             )
 
     def test_refuted_positive_and_boundaries(self):
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+
+            def derived(observed):
+                for run in observed["runs"]:
+                    e3 = run["observation"]["E3"]
+                    e3.update(
+                        opcode=0xF8BFC000,
+                        base=0x1008,
+                        index=0,
+                        displacement=0,
+                        A=0x1008,
+                    )
+
+            record = audit_pair(td, manifest, bundle, mutate_obs=derived)
+            self.assertEqual(record["exit_code"], 0, record)
+            self.assertEqual(record["origin_verdict"], "supported")
+            self.assertEqual(record["E3"]["status"], "pass")
+        with tempfile.TemporaryDirectory() as td:
+            bundle, manifest = make_bundle(td, "baseline")
+
+            def drifted(observed):
+                for run in observed["runs"]:
+                    run["observation"]["E3"].update(base=0x1003)
+
+            record = audit_pair(td, manifest, bundle, mutate_obs=drifted)
+            self.assertEqual(record["exit_code"], 4)
+            self.assertNotEqual(record["origin_verdict"], "supported")
+            self.assertEqual(record["E3"]["status"], "fail")
+
+        self._refuted_case()
+
+    def _refuted_case(self):
         with tempfile.TemporaryDirectory() as td:
             bundle, manifest = make_bundle(td, "baseline")
 
@@ -2623,6 +2672,15 @@ class TrustcacheCompare(unittest.TestCase):
 
 
 class TrustcacheBootGuards(unittest.TestCase):
+    def test_decode_load_supports_ldapr(self):
+        self.assertEqual(
+            tc._decode_load(0xF8BFC000),
+            {"width": 8, "disp": 0, "index": 0, "rn": 0, "rt": 0},
+        )
+        self.assertEqual(tl._load_operand(0xF8BFC000), (8, 0))
+        self.assertIsNone(tc._decode_load(0))
+        self.assertIsNone(tl._load_operand(0))
+
     def test_macho_text_size_accepts_both_objdump_layouts(self):
         apple = (
             "Mach header\n"

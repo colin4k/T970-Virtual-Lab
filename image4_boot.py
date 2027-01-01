@@ -252,6 +252,7 @@ def fault_details(trace, rows):
     match = re.findall(
         r"with ESR 0x[0-9a-f]+/(0x[0-9a-f]+)\n"
         r"\.\.\.with FAR (0x[0-9a-f]+)\n"
+        r"(?:\.\.\.with (?!ELR )\w+ 0x[0-9a-f]+\n)*"
         r"\.\.\.with ELR (0x[0-9a-f]+)",
         window,
     )
