@@ -4,7 +4,7 @@ set -euo pipefail
 base=$PWD
 export GIT_CEILING_DIRECTORIES="$base"
 suffix=${LAB_SUFFIX:-}
-action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state, entry, kernel or tablet}
+action=${1:?expected prepare, headers, libs, build, machine, combined, components, thread-state, entry, kernel, network or tablet}
 sdk="$base/sdk"
 clt="$base/local/CommandLineTools/usr"
 xc="$base/local/XcodeDefault.xctoolchain/usr"
@@ -44,7 +44,7 @@ if [[ $action == prepare ]]; then
   exit 0
 fi
 case "$action" in
-  headers|libs|build|machine|combined|components|thread-state|entry|kernel|tablet) ;;
+  headers|libs|build|machine|combined|components|thread-state|entry|kernel|network|tablet) ;;
   *) exit 2 ;;
 esac
 export XNU_TOOLCHAIN_BIN="$clt/bin $xc/bin"
@@ -94,11 +94,14 @@ if [[ $action != build ]]; then
       grep -qxF 'do_build_all:: do_all' "$conf"
       sed -i "s/^do_build_all:: do_all$/do_build_all:: $2/" "$conf"
     }
-    if [[ $action == components || $action == thread-state || $action == entry || $action == tablet ]]; then
+    if [[ $action == components || $action == thread-state || $action == entry || $action == network || $action == tablet ]]; then
       # Stop at the requested objects. No kernel or global compilation database.
       sed -i '/^do_build_all:: do_build_kernel$/d; /^do_build_all:: do_build_compile_commands_json$/d' "$tmp/makedefs/MakeInc.kernel"
     fi
-    if [[ $action == thread-state || $action == entry || $action == kernel ]]; then
+    if [[ $action == network ]]; then
+      sed -i 's/^COMP_SUBDIRS_ARM64 = $(ALL_SUBDIRS)$/COMP_SUBDIRS_ARM64 = bsd/' "$tmp/Makefile"
+      targets bsd 'necp_client.o kern_exec.o'
+    elif [[ $action == thread-state || $action == entry || $action == kernel ]]; then
       # Board capability declarations only. No key setup code or guest execution.
       (cd "$tmp" && git apply -C2 --include=pexpert/pexpert/arm64/BCM2837.h \
         "$base/core/patches/xnu-12377/native-pac-keys.patch")
@@ -143,6 +146,19 @@ if [[ $action != build ]]; then
     fi
     mv "$tmp" "$source_dir"
   fi
+fi
+# Apply the public header adapter to fresh trees and existing 0.6 build caches.
+# Check both directions so a partial application cannot be silently reused.
+if [[ $action == kernel || $action == network ]]; then
+  patch="$base/core/patches/xnu-12377/public-entitlements-header.patch"
+  (
+    cd "$source_dir"
+    if git apply --check "$patch" 2>/dev/null; then
+      git apply "$patch"
+    else
+      git apply --reverse --check "$patch"
+    fi
+  )
 fi
 exec make -C "$source_dir" build SDKROOT=iphoneos "${common[@]}" \
   ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e LARGE_MEMORY_DEFINE=-UARM_LARGE_MEMORY \

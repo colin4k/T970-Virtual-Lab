@@ -33,11 +33,16 @@ void *memcpy(void *dst,const void *src,size_t n) {
     return dst;
 }
 
+#ifdef LAB_NATIVE
+extern void lab_put(unsigned byte);
+static void put(char c) { lab_put((unsigned char)c); }
+#else
 static void put(char c) {
     volatile uint32_t *uart=(volatile uint32_t *)0x09000000;
     while (uart[6] & (1u << 5)) {}
     uart[0]=(unsigned char)c;
 }
+#endif
 static void say(const char *s) { while (*s) put(*s++); }
 static void hex(uint64_t v) {
     for(int i=60; i>=0; i-=4) put("0123456789abcdef"[(v>>i)&15]);
@@ -55,7 +60,14 @@ void lab_main(boot_args *args) {
     say("PE: ISAR1="); hex(READ_REG(ID_AA64ISAR1_EL1));
     say(" ISAR2="); hex(READ_REG(S3_0_C0_C6_2));
     say(" MMFR0="); hex(READ_REG(ID_AA64MMFR0_EL1)); say("\n");
-    if ((READ_REG(SCTLR_EL1)&1) || args->Version!=2 || args->Revision!=2 ||
+#ifdef LAB_NATIVE
+    if (!(READ_REG(SCTLR_EL1)&1) || args->memSize < sizeof(*args) ||
+        (uintptr_t)args - args->virtBase > args->memSize - sizeof(*args))
+        panic("virtual boot_args");
+#else
+    if (READ_REG(SCTLR_EL1)&1) panic("identity entry expected");
+#endif
+    if (args->Version!=2 || args->Revision!=2 ||
         args->memSize!=0x28000000 || args->memSizeActual!=args->memSize)
         panic("ABI");
     cmdline=args->CommandLine;
@@ -72,7 +84,11 @@ void lab_main(boot_args *args) {
     uintptr_t offset=(uintptr_t)args->deviceTreeP-args->virtBase;
     if (offset>=args->memSize || !args->deviceTreeLength ||
         args->deviceTreeLength>args->memSize-offset) panic("tree range");
+#ifdef LAB_NATIVE
+    SecureDTInit((void *)args->deviceTreeP,args->deviceTreeLength);
+#else
     SecureDTInit((void *)(args->physBase+offset),args->deviceTreeLength);
+#endif
     DTEntry chosen,map;
     const void *val;
     unsigned int n;
@@ -88,8 +104,12 @@ void lab_main(boot_args *args) {
         panic("ramdisk property");
     uint64_t range[2];
     memcpy(range,val,16);
-    if(range[1]!=0x4000 || range[0]-args->physBase>window-range[1] ||
-       memcmp((void *)range[0],"DRAMDISK",8)) panic("ramdisk data");
+    if(range[1]!=0x4000 || range[0]-args->physBase>window-range[1])
+        panic("ramdisk range");
+#ifdef LAB_NATIVE
+    range[0] = args->virtBase + (range[0] - args->physBase);
+#endif
+    if(memcmp((void *)range[0],"DRAMDISK",8)) panic("ramdisk data");
 #ifdef LAB_TOPOLOGY
     check_topology();
 #endif

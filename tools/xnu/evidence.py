@@ -17,17 +17,24 @@ BUILTINS = (
 )
 
 
+def is_error(line):
+    # A compiler can repeat a line of C that contains a literal "error:".
+    return re.search(
+        r"^(?:.*?:\s+)?(?:fatal )?error:", line
+    ) is not None and not re.match(r"^\s*\d+\s*\|", line)
+
+
 def diagnostics(text):
     hits = {}
     for line in text.splitlines():
         if "No rule to make target" in line:
             match = re.search(
-                r"/xnu(?:-machine|-combined|-components|-thread-state|-tablet|-entry|-kernel)?/([A-Za-z0-9_./+-]+)'",
+                r"/xnu(?:-machine|-combined|-components|-thread-state|-tablet|-entry|-kernel|-network)?/([A-Za-z0-9_./+-]+)'",
                 line,
             )
             if match and ".." not in match[1]:
                 hits.setdefault("missing_sources", set()).add(match[1])
-        if "error:" not in line:
+        if not is_error(line):
             continue
         if (
             "qualifier must take between 1 and 3 arguments" in line
@@ -144,6 +151,29 @@ def inspect(work, log, baseline, machine=False, stage=None, exit_code=None):
             (xnu / f"{prefix}.development.bcm2837.unstripped.noctf").is_file()
             for prefix in ("kernel", "mach")
         )
+    if stage in ("kernel", "network"):
+        extra["header_adapter"] = {
+            "patch_sha256": sha(
+                work / "core/patches/xnu-12377/public-entitlements-header.patch"
+            ),
+            "sources": {
+                name: sha(sources / name)
+                for name in (
+                    "EXTERNAL_HEADERS/CoreEntitlements/CoreEntitlements.h",
+                    "bsd/net/necp_client.c",
+                    "bsd/kern/kern_exec.c",
+                )
+            },
+            "objects": {
+                path: obj
+                for path, obj in inventory.items()
+                if path
+                in (
+                    "bsd/DEVELOPMENT/necp_client.o",
+                    "bsd/DEVELOPMENT/kern_exec.o",
+                )
+            },
+        }
     return {
         **extra,
         "inputs_lock_sha256": sha(LOCK),
@@ -160,7 +190,7 @@ def inspect(work, log, baseline, machine=False, stage=None, exit_code=None):
         "osfmk_sources": {
             name: sha(osfmk / name) for name in checks if (osfmk / name).is_file()
         },
-        "compiler_error_count": sum("error:" in line for line in text.splitlines()),
+        "compiler_error_count": sum(is_error(line) for line in text.splitlines()),
         "custom_clang_feature_probe": status,
         "four_argument_qualifier_probe": qualifier,
         "custom_compiler_version": subprocess.check_output(
@@ -225,7 +255,7 @@ if __name__ == "__main__":
     mode.add_argument(
         "--components", dest="stage", action="store_const", const="components"
     )
-    for name in ("tablet", "thread-state", "entry", "kernel"):
+    for name in ("tablet", "thread-state", "entry", "kernel", "network"):
         mode.add_argument("--" + name, dest="stage", action="store_const", const=name)
     p.add_argument(
         "--exit-code", type=int, help="record make status if the build finished"

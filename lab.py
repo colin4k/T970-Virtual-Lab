@@ -14,6 +14,7 @@ from handoff import BSD_CASES, CASES, PE_CASES, run_case
 from inventory import compare_pit, profile, require, scan
 from macos_audit import audit
 from model import plan, replay
+from native import run_native
 from serial_trace import analyze
 
 
@@ -65,6 +66,7 @@ def parser():
     cpu.add_argument("file", type=Path, help="saved /proc/cpuinfo or - for stdin")
     for name, cases, desc in (
         ("handoff", CASES, "run the synthetic DarwinBoot guest"),
+        ("native", BSD_CASES, "trace cold entry and virtual-address parser"),
         ("bsd", BSD_CASES, "run ARM64e kernel object checks"),
         ("pexpert", PE_CASES, "run standalone XNU parser tests"),
     ):
@@ -92,7 +94,7 @@ def execute(args):
     layout = profile(args.layout)
     cfg = boards(args.tablet_repo, args.qemu_repo)
     out = {
-        "version": "0.6.0",
+        "version": "0.7.0",
         "command": args.command,
         "layout": args.layout,
         "entries": len(layout["rows"]),
@@ -139,11 +141,17 @@ def execute(args):
                 data = f.read((1 << 20) + 1)
         out["cpuinfo"] = cpuinfo(data)
         print(json.dumps(out["cpuinfo"], indent=2))
-    if args.command in ("handoff", "pexpert", "bsd"):
-        cases = {"handoff": CASES, "pexpert": PE_CASES, "bsd": BSD_CASES}[args.command]
+    if args.command in ("handoff", "pexpert", "bsd", "native"):
+        cases = {
+            "handoff": CASES,
+            "pexpert": PE_CASES,
+            "bsd": BSD_CASES,
+            "native": BSD_CASES,
+        }[args.command]
         out[args.command] = []
         for case in cases if args.case == "all" else (args.case,):
-            r = run_case(case, cfg, args.efi, args.seconds, args.bundle)
+            runner = run_native if args.command == "native" else run_case
+            r = runner(case, cfg, args.efi, args.seconds, args.bundle)
             out[args.command].append(r)
             print(
                 case,
@@ -156,7 +164,11 @@ def execute(args):
                 print(
                     "  Control reproduced unsigned wrap for the excluded-memory sample."
                 )
-            if r.get("smp_verified"):
+            if r.get("mmu_verified"):
+                print(
+                    "  XNU assembly switched to virtual addressing. Lab parser returned. No XNU C startup."
+                )
+            elif r.get("smp_verified"):
                 print(
                     "  All 8 QEMU CPUs reported local IDs and clusters at EL1. Seven secondaries acknowledged release."
                 )
@@ -215,7 +227,7 @@ def main():
                 json.dump(result, f, indent=2, ensure_ascii=False)
                 f.write("\n")
         print(
-            "T970 Virtual Lab 0.6.0 |",
+            "T970 Virtual Lab 0.7.0 |",
             result["layout"],
             "|",
             result["entries"],

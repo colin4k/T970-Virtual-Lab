@@ -285,6 +285,10 @@ def run_case(case, config, efi=None, seconds=60, base=None, *, omit_cpu7=False):
                 "unexpected parser build",
             )
             if case in BSD_CASES:
+                require(
+                    info.get("osfmk_mode") != "native",
+                    "use lab.py native for this bundle",
+                )
                 with (payload / "kernel.macho").open("rb") as f:
                     header = f.read(16)
                 require(

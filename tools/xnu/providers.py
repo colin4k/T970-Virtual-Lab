@@ -32,6 +32,22 @@ def candidates(folder, paths, missing):
     return {key: sorted(value) for key, value in sorted(found.items())}
 
 
+def direct_references(entry, found):
+    """Only count direct references also present in the strict ld64 errors."""
+    missing = set(entry["strict"]["missing"])
+    result = {}
+    for name, refs in entry["dependencies"].items():
+        direct = set(refs["missing_in_strict"])
+        if not direct <= missing:
+            raise ValueError("inconsistent strict link report")
+        result[name] = {
+            "direct_missing_count": len(direct),
+            "with_candidates": sorted(direct & found.keys()),
+            "without_candidates": sorted(direct - found.keys()),
+        }
+    return result
+
+
 def audit(work, report):
     entry = json.loads(report.read_text())
     missing = set(entry["strict"]["missing"])
@@ -58,6 +74,7 @@ def audit(work, report):
         "other_objects_scanned": len(extra),
         "missing_in_entry_link": len(missing),
         "symbols_with_candidates": len(found),
+        "direct_references": direct_references(entry, found),
         "candidate_objects": {path: objects[path]["sha256"] for path in sources},
         "candidates": found,
         "link_attempted": False,

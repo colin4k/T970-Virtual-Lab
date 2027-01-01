@@ -50,6 +50,7 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
         "control": "ios-obj-combined",
         "tablet": "ios-obj-tablet",
         "smp": "ios-obj-tablet",
+        "native": "ios-obj-entry",
         "topology": "ios-obj-components",
         "accounting": "ios-obj-components",
     }
@@ -75,8 +76,22 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
     arch = [cc, "-target", "arm64e-apple-ios27.0"]
     if osfmk == "smp":
         arch.append("-DLAB_SMP")
-    entry = folder / "entry.o"
-    run(*arch, "-DLAB_BSD", "-c", source / "entry.S", "-o", entry)
+    native = osfmk == "native"
+    if native:
+        arch.append("-DLAB_NATIVE")
+        entry = folder / "boundary.o"
+        assembly = ROOT / "guest/native/boundary.S"
+        machine = bsd.parents[1] / "osfmk/DEVELOPMENT"
+        cold = [
+            machine / name for name in ("start.o", "data.o", "machine_routines_asm.o")
+        ]
+        objects.extend(cold)
+        info["cold_objects"] = {o.name: sha(o) for o in cold}
+        info["arm_init"] = "lab boundary, no XNU C initialization"
+    else:
+        entry = folder / "entry.o"
+        assembly = source / "entry.S"
+    run(*arch, "-DLAB_BSD", "-c", assembly, "-o", entry)
     objects.append(entry)
     src = pe / "xnu/pexpert"
     if kernel_objects:
@@ -89,13 +104,22 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
             arch.append("-DLAB_OSFMK")
             machine = bsd.parents[1] / "osfmk/DEVELOPMENT"
             extra = [machine / "machine_routines_common.o"]
-            if osfmk in ("topology", "tablet", "smp"):
+            if osfmk in ("topology", "tablet", "smp", "native"):
                 arch.append("-DLAB_TOPOLOGY")
+                if native:
+                    machine = (
+                        work
+                        / "ios-obj-tablet"
+                        / bsd.parents[1].name
+                        / "osfmk/DEVELOPMENT"
+                    )
                 extra = [machine / "topology_probe.o"]
                 adt = esp / "EFI/UniXNU/Payloads/kernel.macho.adt"
-                if osfmk in ("tablet", "smp"):
+                if osfmk in ("tablet", "smp", "native"):
                     arch.append("-DLAB_TABLET")
-                adt.write_bytes(cpu_tree(adt.read_bytes(), osfmk in ("tablet", "smp")))
+                adt.write_bytes(
+                    cpu_tree(adt.read_bytes(), osfmk in ("tablet", "smp", "native"))
+                )
             elif osfmk == "control":
                 arch.append("-DLAB_MEMORY_CONTROL")
             objects.extend(extra)
@@ -142,7 +166,7 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
             "27.0",
             "27.0",
             "-e",
-            "_lab_start",
+            "__start" if native else "_lab_start",
             "-static",
             "-S",
             "-kernel",
@@ -174,7 +198,7 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
         if row.strip()
     }
     expected = {
-        "_lab_start",
+        "__start" if native else "_lab_start",
         "_kernel_test",
         "_memchr",
         "_strsep",
@@ -182,9 +206,9 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
         "_SecureDTGetProperty",
     }
     if osfmk:
-        if osfmk not in ("topology", "tablet", "smp"):
+        if osfmk not in ("topology", "tablet", "smp", "native"):
             expected.update({"_ml_get_booter_memory_size", "_ml_get_current_core_type"})
-        if osfmk in ("topology", "tablet", "smp"):
+        if osfmk in ("topology", "tablet", "smp", "native"):
             expected.update(
                 {
                     "_ml_parse_cpu_topology",
@@ -192,12 +216,33 @@ def bundle(work, folder, custom=False, kernel_objects=False, osfmk=None):
                     "_ml_get_cpu_number_local",
                 }
             )
-    if osfmk in ("tablet", "smp"):
+    if osfmk in ("tablet", "smp", "native"):
         expected.add("_lab_verify_clusters")
     if osfmk == "smp":
         expected.update(
             {"_lab_secondary", "_lab_report_core", "_ml_get_cluster_number_local"}
         )
+    if native:
+        expected.update(
+            {
+                "_lab_boundary",
+                "_arm_init",
+                "_lab_done",
+                "_lab_failed",
+                "_lab_put",
+                "_set_mmu_ttb",
+                "_intstack_top",
+                "_excepstack_top",
+                "_start_first_cpu",
+                "_bootstrap_pagetables",
+                "_ExceptionVectorsBase",
+                "common_start",
+            }
+        )
+        if link.stderr.count("incompatible arm64e ABI") or set(
+            info["object_caps"].values()
+        ) != {128}:
+            raise ValueError("native entry requires matching ARM64e objects")
     if not expected <= symbols:
         raise ValueError("missing linked symbol")
     info["linked_symbols"] = sorted(expected)
@@ -221,7 +266,7 @@ if __name__ == "__main__":
     )
     p.add_argument(
         "--osfmk",
-        choices=("control", "accounting", "topology", "tablet", "smp"),
+        choices=("control", "accounting", "topology", "tablet", "smp", "native"),
         help="compare memory accounting or parse the synthetic CPU tree",
     )
     args = p.parse_args()

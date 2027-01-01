@@ -13,7 +13,7 @@ from serial_trace import analyze
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/xnu"))
 import bootstrap as boot
 from bsd import arm64e
-from evidence import diagnostics, object_inventory
+from evidence import diagnostics, is_error, object_inventory
 
 
 def transcript(arg="970"):
@@ -77,6 +77,11 @@ class KernelObjects(unittest.TestCase):
             found = object_inventory(root)
             self.assertEqual(set(found), {"memchr.o", "iokit.cpo"})
             self.assertEqual(found["iokit.cpo"]["caps"], 128)
+
+    def test_source_excerpt(self):
+        self.assertFalse(is_error('  109 | IOLog("syntax error: %s")'))
+        self.assertTrue(is_error("x.c:10:1: fatal error: no input"))
+        self.assertTrue(is_error("ld: error: missing"))
 
     def test_build_diagnostics(self):
         raw = """

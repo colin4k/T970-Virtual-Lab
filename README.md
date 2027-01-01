@@ -2,6 +2,12 @@
 
 在电脑上预检三星 Galaxy Tab S7+ Wi-Fi（SM-T970）的固件和 UniXNU 启动目录。工具不访问 USB，不生成刷写命令。
 
+## v0.7 · 从 XNU 冷启动汇编进入高位虚拟地址
+
+云端 QEMU 已执行 XNU 的 `__start` 和页表切换代码。启动参数、代码、设备树和栈的四项地址转换全部通过，参数解析测试也在新地址空间中返回。实验程序在 `arm_init` 处接管，尚未执行完整 XNU 的 C 初始化或启动 macOS。
+
+[实验与复现](docs/native-0.7.md) · [两组运行记录](reports/native.json) · [完整构建进度](reports/build-kernel-0.7.json) · [符号来源](reports/providers-0.7.json) · [回归验证](reports/tests-0.7.txt)
+
 ## v0.6 · 八个虚拟 CPU 均已执行代码
 
 云端 QEMU 启动了七个从核。八个核分别报告了自身编号和所在簇，分组为 4＋3＋1。保留八核设备树、仅提供七个 vCPU 时，测试明确定位到 CPU7 启动失败。另行编译的 52 个 XNU 入口相关目标文件已通过部分链接，严格链接仍缺少 598 个符号。完整 XNU 和 macOS 尚未启动，无法据此判断真机刷写结果。

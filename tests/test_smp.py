@@ -91,6 +91,17 @@ class EntryObjects(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unexpected llvm-nm path"):
                 providers.candidates(ROOT, ["a.o"], {"_x"})
 
+    def test_direct_dependencies(self):
+        link = saved("entry-link")
+        result = providers.direct_references(
+            link, {"_early_random": ["x.o"], "_OSAddAtomic": ["y.o"]}
+        )
+        self.assertEqual(result["arm_init.o"]["with_candidates"], ["_early_random"])
+        self.assertEqual(len(result["arm_init.o"]["without_candidates"]), 17)
+        self.assertEqual(result["start.o"]["direct_missing_count"], 0)
+        link["strict"]["missing"].remove("_early_random")
+        self.assertRaises(ValueError, providers.direct_references, link, {})
+
     def test_incomplete_input(self):
         with self.assertRaisesRegex(ValueError, "incomplete entry build"):
             entry_link.check(ROOT / "tests", "kernel")

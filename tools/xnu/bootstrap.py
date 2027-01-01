@@ -45,6 +45,7 @@ STAGES = (
     "thread-state",
     "entry",
     "kernel",
+    "network",
     "tablet",
 )
 
