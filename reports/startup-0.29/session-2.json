@@ -2,10 +2,11 @@
   "schema_version": "1.0",
   "kind": "session_public",
   "session_id": "session-2",
+  "raw_session_id": "53459022-ea89-4d86-a0e4-91532491e42f",
   "matrix_id": "p1",
   "matrix_sha256": null,
   "status": "not-run",
-  "reason": "private steps (step-0 prerequisites, Q1 rebuild of six pieces, step-6 two independent sessions, step-7 final report) are not part of the offline implementation segment",
+  "reason": "callsite-count",
   "completed": 0,
   "coverage": [],
   "coverage_missing": [
@@ -16,6 +17,25 @@
   ],
   "coverage_sources": [],
   "tc_return": "not-observed",
-  "exit_code": null,
-  "rows": {}
+  "exit_code": 3,
+  "launches": 0,
+  "rows": {},
+  "admission": {
+    "decision": "refused",
+    "reason": "callsite-count",
+    "exit_code": 3,
+    "started": false,
+    "launches": 0,
+    "checks": {
+      "versions-unknown": true,
+      "versions": true,
+      "commit": true,
+      "attachment": true,
+      "controlled": true,
+      "tool": true,
+      "receipt": true,
+      "tool-command": true,
+      "resolve": false
+    }
+  }
 }

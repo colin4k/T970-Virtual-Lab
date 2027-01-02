@@ -1,8 +1,19 @@
-# v0.29 · 启动观察与可信输入管理（P1 · 离线实现段 r1）
+# v0.29 · 启动观察与可信输入管理（P1 · 离线实现 + 私有步骤段 r2）
 
-**状态**：离线实现段（IMPLEMENTING）已完成仓库内代码、离线测试、文档与脱敏骨架；私有步骤（step-0 私有前置、Q1 重建 6 件、step-6 两次会话、step-7 最终报告）尚未执行，P1 未完成。基线 `dc87b310889c89fedc4c38f05d5f412d75d208c7`（已合并的 v0.28），设计修订 r3、规格修订 r3（[Plan r3](https://github.com/colin4k/T970-Virtual-Lab/issues/2#issuecomment-8295679858) · [规格 r3](https://github.com/colin4k/T970-Virtual-Lab/issues/2#issuecomment-8296110057)）。
+**状态**：r2 在 r1 离线实现之上执行了私有步骤段：step-0 前置门禁通过，controls 冻结并复现公开摘要，B0 与 reserve 旧包核对可用，Q1 六件重建五件与历史 pin 完全一致、一件不等价单列；preflight 通过。step-6 的两次会话、aux 标定与旧入口冒烟在准入阶段被拒绝（`callsite-count`，零启动），因此矩阵未冻结、`repeat`/`publish` 未运行，**P1 未完成**。基线 `dc87b310889c89fedc4c38f05d5f412d75d208c7`，实验提交 `35c71446ce6655eee2598546f9b150abc2ad2e40`；设计修订 r3、规格修订 r3（[Plan r3](https://github.com/colin4k/T970-Virtual-Lab/issues/2#issuecomment-8295679858) · [规格 r3](https://github.com/colin4k/T970-Virtual-Lab/issues/2#issuecomment-8296110057)）。
 
-- 证据骨架：[状态](../reports/startup-0.29/status.json) · [会话 1](../reports/startup-0.29/session-1.json) · [会话 2](../reports/startup-0.29/session-2.json) · [重复性](../reports/startup-0.29/repeat.json) · [符号](../reports/startup-0.29/symbols.json) · [预检](../reports/startup-0.29/preflight.json) · [测试记录](../reports/tests-0.29.txt)
+- 证据：[状态](../reports/startup-0.29/status.json) · [会话 1](../reports/startup-0.29/session-1.json) · [会话 2](../reports/startup-0.29/session-2.json) · [重复性](../reports/startup-0.29/repeat.json) · [符号](../reports/startup-0.29/symbols.json) · [预检](../reports/startup-0.29/preflight.json) · [测试记录](../reports/tests-0.29.txt)
+
+## 私有步骤段 r2 结果与阻塞（LABVM）
+
+私有步骤在 LAB 内、LABVM 的独立受限层（`lab-dev`，由 `lab-restore` 派生；`lab-restore` 在停机后首次冻结）中执行；未修改 Tester/前段派生层或记录层，未使用 sudo（LABHOST），LABVM 内只按既有流程提权挂载只读输入盘。真实词表只在本机与私有记录中使用，公开正文只记数量、摘要与结果。
+
+- **step-0（E1–E8）通过**：F1 四个工具摘要与 Plan r6 一致；真实词表 12 项（普通文件、0600、逐行 LF，覆盖 `redact.py` 全部必填实值与本轮私有别名实值）；自检 `OK 30`（zsh；bash 3.2 因全角标点解析失败，沿用既有说明）；每词单独注入返回 1、干净对照 0、缺项或坏权限 2。断网启动后 `restrict=on` 出现 1 次、仅回环监听；无 IPv4/IPv6 默认路由，DNS、镜像、宿主端口与外联全部关闭；输入盘只读挂载，九个输入逐一核对摘要一致；构建与启动 profile 检查均 `ready`；extra 分卷只读列目录（274,952 条目），按名单解出历史样本到独立历史目录：8 个对象两侧、`clock.adt`、内核镜像、`verify19/trial/internal.macho`（`75e0f359…`）共 19 项全部与公开摘要一致；B0、reserve 旧包清单（`7bf1e77f…`、`8dfcd455…`）与发布记录一致，未覆盖旧包、无需重建。
+- **Q1 六件重建（独立副本，仅用交付归档内的源码、编译器与工具）**：副本位于 LABVM 内新建的独立目录（别名 `rebuild-root`，其目录别名复现历史构建根前缀，使链接器内嵌对象路径字符串与历史一致）；从 extra 分卷解出 `verify19` 树作 provider 根、其余从主包副本逐项迁移路径；只用归档内工具（`local/llvm/bin/clang-24`、`local/CommandLineTools/usr/bin/ld` 及配套库、仓库脚本）。五件与历史 pin 逐字节一致：`fileset-0.22 ordered/member.macho`（`df4f24d9…`）、`lab.macho`（`794f7fef…`）、`catalogue-0.26 linked/source.o`（`84d92018…`）、`attempt2.o`（`919683ec…`）、`attempt4.o`（`8271e0dd…`）。第六件 `catalogue-0.26 linked/member.macho` 实测 `d710bb7d…` 与历史 pin `3c0d5b53…` 不符：链接输出内嵌对象路径（N_OSO），同一输入改换输出目录即得到第三种摘要（已实测），历史云端仓库根路径不可从交付归档恢复，因此按规格单列差异、不改 pin，受影响套件判非等价。六件即使一致仍全部标重建件。逐件证据（构建方法、命令、工具版本、输入与来源成员摘要、历史字段、期望/实际/差异、独立副本别名与地点）保存在私有重建记录，公开摘要见 [状态](../reports/startup-0.29/status.json)。
+- **step-1/step-4 符号与冻结对照**：固定缓存解析出的两个故障锚点为 `null-iokit-node`（AppleImage4 的节点读取函数内 `+0x24`）与 `static-cache-search-fault`（`_searchChainForUUID+0x20`，边界来源 `next-symbol`），接口字段 `amfi_interface_rel=0xa69f30` 与 v0.28 一致；探针记录 `TCReturn_t` 布局（4 字节，偏移 0/1/2）、23 项错误码表（`FF` 不入表）、3 种缓存版本与 20/22/24 字节条目及 152 个头文件摘要。`freeze controls` 在 LABVM 上得到成员 `64ce9ba9…`、集合 `ddaa497e…`，与发布值一致；真实缓存副本单改一字节后 `preflight` 退出 3、`run` 退出 3，启动 0 且无 `started` 记录。
+- **step-6 准入阻塞（`callsite-count`）**：`preflight` 在真实环境通过（已准入、启动 0）。随后按规格解析静态加载外层函数 `_load_static_trust_cache`（相对区间 `0x26a7374..0x26a7878`）时，`static_load_sites` 在该区间找到 **三个**带链接间接调用 `blraa x8, x17`（相对偏移 `0x26a7494`、`0x26a758c`、`0x26a76a8`），而规格 BR-5/AC-R3-14 要求唯一调用点并对零/多处一律拒绝。准入因此以 `callsite-count` 拒绝：两个会话各写 `not-run`/退出 3/启动 0/无 `started`，四个 `aux`（旧入口一条 manifest+sha384、一条 early model，标定，重建）同样零启动拒绝，矩阵因未标定未冻结，`repeat`/`publish` 未运行。未猜测或挑选任何调用点，也未改动规格门槛。
+- **step-5 逐套台账**：35 项环境变量套件与 5 项其他条件、P1 新增 1 项逐一登记并实跑：41 行中 5 行 `ran`（`linked_boot` 用已核 extra 样本 3 项通过、`provider` 10 项通过、`fileset` 用等价重建件 6 项通过并标重建、`trustcache` 旧私有结果 107 项通过、主机 C 编译器 1 项通过）、36 行 `not-run` 有原因（20 项 launching 因输入未交付 `input-missing` 且零启动；`catalogue` 因重建件不等价 `digest-mismatch` 且标 unverified；其余 offline 与 P1 会话套件 `input-missing`；OdinMac 3 项 `odinmac-missing`）。汇总非零但台账完整；`catalogue` 重建件另行实跑记录实际失败（历史 pin 校验拒绝，退出 1），不抹掉。
+- **step-7**：本地与 LABVM 全量回归、Ruff/格式、`git diff --check`、真实词表 F1 自检与扫描、冻结路径与历史文档核对均通过；`T970_TEST_BOOT_RUNS` 显式运行因缺 `repeat.json` 如实失败（退出 1），不记为通过。
 
 ## 范围与假设
 
@@ -12,7 +23,7 @@
 
 ## 路径与改动边界
 
-改动只落在 18 项非冻结允许路径内：`README.md`、`boot_evidence.py`、`boot_runs.py`、`docs/startup-0.29.md`、`docs/trustcache-0.28.md`（仅末尾追加勘误）、`image4_boot.py`、`image4_collection.py`、`linked_boot.py`、`reports/startup-0.29/**`、`reports/tests-0.29.txt`、`tests/test_accounting.py`、`tests/test_boot_evidence.py`、`tests/test_boot_runs.py`、`tests/test_negative_inputs.py`、`tests/test_trustcache.py`、`tools/test_accounting.py`、`tools/xnu/trustcache_return_abi.c`、`trustcache_boot.py`。
+改动只落在 18 项非冻结允许路径内：`README.md`、`boot_evidence.py`、`boot_runs.py`、`docs/startup-0.29.md`、`docs/trustcache-0.28.md`（仅末尾追加勘误）、`image4_boot.py`、`image4_collection.py`、`linked_boot.py`、`reports/startup-0.29/**`、`reports/tests-0.29.txt`、`tests/test_accounting.py`、`tests/test_boot_evidence.py`、`tests/test_boot_runs.py`、`tests/test_negative_inputs.py`、`tests/test_trustcache.py`、`tools/test_accounting.py`、`tools/xnu/trustcache_return_abi.c`、`trustcache_boot.py`。r2 的代码改动为 `boot_evidence.py`、`boot_runs.py`、`tools/test_accounting.py`、`tests/test_boot_evidence.py`、`tests/test_boot_runs.py`（实验提交），之后只改 `docs/`、`reports/`。
 
 六项冻结路径零改动：`reports/tests-0.28.txt`、`reports/trustcache-0.28/**`、`tools/xnu/trustcache-reserve.patch`、`tools/xnu/trustcache-shift.patch`、`tools/xnu/trustcache_abi.c`、`trustcache_layout.py`。`tests/test_image4.py`、`docs/T970_Virtual_Lab_Agent_Handoff_2027-01-01.md` 与其他历史文档零改动；不改 v0.28 的判定与结论。不使用或新增 GitHub Actions；提交带 `[skip ci]`。
 
@@ -135,7 +146,19 @@ git diff --check dc87b310889c89fedc4c38f05d5f412d75d208c7 HEAD
 git diff --exit-code dc87b310889c89fedc4c38f05d5f412d75d208c7 HEAD -- reports/tests-0.28.txt reports/trustcache-0.28 tools/xnu/trustcache-reserve.patch tools/xnu/trustcache-shift.patch tools/xnu/trustcache_abi.c trustcache_layout.py tests/test_image4.py
 ```
 
-LABVM 私有命令（留待下一段，含 step-0 前置、重建六件、`boot_runs.py` 的 `preflight`/`freeze`/`aux`/`run`/`repeat`/`publish` 与 `tools.test_accounting --all --private`）见 Plan r3 各步骤 `test_commands`；本段未执行。
+LABVM 私有命令（r2 已执行；输入与产物留在私有环境，不重组公开路径）：
+
+```bash
+python3 -B trustcache_layout.py check --profile build|boot --work ... --prelink ... --cache ... --json results/p1/env/check-*.json
+python3 -B boot_runs.py preflight --work ... --prelink ... --cache ... --json results/p1/preflight.json
+python3 -B boot_runs.py freeze --group controls --work ... --prelink ... --cache ... --bundle results/p1/controls
+python3 -B boot_runs.py run --matrix ... --controls ... --b0 ... --reserve ... --work ... --prelink ... --cache ... --session results/p1/session-1|session-2
+python3 -B boot_runs.py aux --purpose legacy-smoke|calibration|rebuild --out ... -- <entry> ...
+python3 -B -m tools.test_accounting --all --private --receipt ... --resolved ... --json ... --text ...
+python3 -B -m unittest discover -s tests
+```
+
+`repeat` 与 `publish` 未运行（无有效会话）；矩阵未冻结（标定被拒）。
 
 ## 离线实测结果
 
@@ -143,9 +166,9 @@ MACHOST（本地 Mac，macOS arm64，Python 3.13.12，Ruff 0.17.5 由离线 uv �
 
 | 检查 | 命令 | 退出码 | 结果 |
 | --- | --- | --- | --- |
-| 全量默认发现 | `python3.13 -B -m unittest discover -s tests -v` | 0 | Ran 452 tests；通过 412；跳过 40（35 环境变量 + OdinMac 3 + 私有 trustcache 1 + P1 `T970_TEST_BOOT_RUNS` 1）；失败 0；错误 0 |
-| 证据模型套件 | `python3.13 -B -m unittest discover -s tests -p test_boot_evidence.py -v` | 0 | Ran 39 tests；通过 39；跳过 0 |
-| 会话与准入套件 | `python3.13 -B -m unittest discover -s tests -p test_boot_runs.py -v` | 0 | Ran 49 tests；通过 48；跳过 1（`T970_TEST_BOOT_RUNS` 未设） |
+| 全量默认发现 | `python3.13 -B -m unittest discover -s tests -v` | 0 | Ran 458 tests；通过 418；跳过 40（35 环境变量 + OdinMac 3 + 私有 trustcache 1 + P1 `T970_TEST_BOOT_RUNS` 1）；失败 0；错误 0 |
+| 证据模型套件 | `python3.13 -B -m unittest discover -s tests -p test_boot_evidence.py -v` | 0 | Ran 43 tests；通过 43；跳过 0 |
+| 会话与准入套件 | `python3.13 -B -m unittest discover -s tests -p test_boot_runs.py -v` | 0 | Ran 51 tests；通过 50；跳过 1（`T970_TEST_BOOT_RUNS` 未设） |
 | 八类反例矩阵 | `python3.13 -B -m unittest discover -s tests -p test_negative_inputs.py -v` | 0 | Ran 38 tests；通过 38；跳过 0 |
 | 记账套件 | `python3.13 -B -m unittest discover -s tests -p test_accounting.py -v` | 0 | Ran 33 tests；通过 33；跳过 0 |
 | 旧套件回归 | `python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v` | 0 | Ran 107 tests；通过 106；跳过 1（私有变量未设）；原 94 项保留 |
@@ -211,17 +234,18 @@ MACHOST（本地 Mac，macOS arm64，Python 3.13.12，Ruff 0.17.5 由离线 uv �
 | AC-R2-33 | 八配置与九行历史映射存档复核（`test_image4.py` 8 项通过） |
 | AC-R2-34 | 私有门禁与计数离线对照（`PrivateTrustcache` 跳过并计数） |
 | AC-R2-35 | 历史四套登记与新套件准入离线实现（`SuiteAdmission`/`RebuildEvidence`） |
-| AC-R2-36 | 两端回归、链接与差异检查（MACHOST 全量通过；LABVM not-run） |
+| AC-R2-36 | 两端回归、链接与差异检查（MACHOST 与 LABVM 默认发现均通过） |
 | AC-R2-37 | 旧版变更范围与宣告存档复核；本轮范围检查在离线测试中 |
-| AC-R2-38 | 两端回归与差异检查（MACHOST 通过；LABVM not-run） |
-| AC-R2-39 | 两端回归与差异检查（MACHOST 通过；LABVM not-run） |
-| AC-R2-40 | 私有门禁与计数（离线记账通过；私有 not-run） |
+| AC-R2-38 | 两端回归与差异检查（MACHOST 与 LABVM 默认发现均通过） |
+| AC-R2-39 | 两端回归与差异检查（MACHOST 与 LABVM 默认发现均通过） |
+| AC-R2-40 | 私有门禁与计数（离线记账通过；私有逐套台账已记录，launching 均准入拒绝零启动） |
 | AC-R2-41 | 旧版宣告存档复核；本轮宣告见本文件与 README |
 
 ## 限制与未验证项
 
-- 私有步骤全部未执行：step-0 的 E1–E8、Q1 六件重建、step-6 的两个独立会话（20 次冷启动）与 `repeat`/`publish` 真实产物、step-7 的 LABVM 全量与真实词表 F1 扫描，均记 `not-run`；`reports/startup-0.29/**` 只是脱敏骨架。
-- 离线证据均来自合成镜像、合成帧与假进程；真实 QEMU、真实缓存附件与真实符号表的结论待私有步骤确认。缓存容器格式与返回码表以公开头文件与探针为准，未在 25F71 AMFI 上复核。
-- 两个会话不构成统计稳定性；不证明内容信任验证、完整系统启动、IOKit 匹配或真机行为。真实 `tc-return` 可能不出现，届时结论为 `coverage-insufficient`。
-- 旧入口的故障归因依赖探针给出的固定来源；旧跟踪缺向量入口寄存器时五项核对不成立，属允许差异 D1。
+- **step-6 未启动任何 QEMU**：规格 BR-5/AC-R3-14 要求静态加载函数内唯一带链接间接调用，而真实 `_load_static_trust_cache` 有 3 处 `blraa x8, x17`（同一接口字段 `TrustCache.loadModule`），准入按 `callsite-count` 拒绝。需要规格/架构决定如何在该函数的多条编译分支中唯一识别实际执行的调用点（或修改规则），本段不猜测、不改门槛。
+- 两次会话与 `repeat`/`publish` 因此为 `not-run`，没有 20 次冷启动、没有 `tc-return` 观测、没有覆盖类别，P1 的私有实测条目 61–66 与 70 未满足。
+- `catalogue-0.26 linked/member.macho` 重建件与历史 pin 不等价（链接输出内嵌对象路径，历史构建根路径不可恢复），受影响套件已标 `unverified` 并单列；其余五件与 pin 一致但仍为重建件，不冒充历史原件。
+- 35 项环境变量套件中 20 项 launching 与多数 offline 的私有夹具未随交付归档提供或未提取，按 `input-missing` 记 `not-run`、计数 unknown；历史旧私有结果（v0.28）实跑通过，但不作为 P1 证据。
+- 离线证据仍来自合成镜像、合成帧与假进程；真实探针在本机与 LABVM 上已编译并解析，但未在 25F71 AMFI 上完成返回码运行复核。
 - 本段未修改架构、规格或验收标准，不代表 P1 完成，也不构成评审或测试通过。

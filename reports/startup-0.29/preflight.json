@@ -1,15 +1,107 @@
 {
   "schema_version": "1.0",
   "kind": "admission",
-  "status": "not-run",
-  "decision": "refused",
-  "reason": "input-missing",
-  "exit_code": 3,
+  "stage": "step-6-preflight",
+  "status": "admitted",
+  "decision": "admitted",
+  "reason": null,
+  "exit_code": 0,
   "started": false,
   "launches": 0,
-  "items": [],
-  "checks": {},
+  "checks": {
+    "versions-unknown": true,
+    "versions": true,
+    "commit": true,
+    "attachment": true,
+    "controlled": true,
+    "tool": true,
+    "receipt": true,
+    "tool-command": true
+  },
+  "items": [
+    {
+      "input": "kernel-image",
+      "required": true,
+      "expected": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
+      "actual": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
+      "identity_status": "verified",
+      "content_origin": "real",
+      "decision": "admitted",
+      "reason": null
+    },
+    {
+      "input": "prelink-kc_image",
+      "required": true,
+      "expected": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
+      "actual": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
+      "identity_status": "verified",
+      "content_origin": "real",
+      "decision": "admitted",
+      "reason": null
+    },
+    {
+      "input": "prelink-fileset_names",
+      "required": true,
+      "expected": "6c6bd6cdf8f4029c13afb8c116d8069fbd8ed8f408ef66dec0b90b51fdc3da80",
+      "actual": "6c6bd6cdf8f4029c13afb8c116d8069fbd8ed8f408ef66dec0b90b51fdc3da80",
+      "identity_status": "verified",
+      "content_origin": "real",
+      "decision": "admitted",
+      "reason": null
+    },
+    {
+      "input": "prelink-fileset_layout",
+      "required": true,
+      "expected": "3cb3a835d28fd2a345d5f5e1e1a60feb6c8cdddf63206690eeb2999b40d41de1",
+      "actual": "3cb3a835d28fd2a345d5f5e1e1a60feb6c8cdddf63206690eeb2999b40d41de1",
+      "identity_status": "verified",
+      "content_origin": "real",
+      "decision": "admitted",
+      "reason": null
+    },
+    {
+      "input": "cache",
+      "required": true,
+      "expected": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+      "actual": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+      "identity_status": "verified",
+      "content_origin": "real",
+      "decision": "admitted",
+      "reason": null
+    },
+    {
+      "input": "efi",
+      "required": true,
+      "expected": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+      "actual": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+      "identity_status": "verified",
+      "content_origin": "real",
+      "decision": "admitted",
+      "reason": null
+    }
+  ],
+  "tool": {
+    "ok": true,
+    "reason": null,
+    "version": "@(#)PROGRAM:ld  PROJECT:ld64-956.6"
+  },
+  "negative_single_byte_copy": {
+    "entry": "preflight",
+    "decision": "refused",
+    "reason": "digest-mismatch",
+    "exit_code": 3,
+    "started": false,
+    "launches": 0
+  },
+  "negative_single_byte_run": {
+    "session_status": "not-run",
+    "reason": "digest-mismatch",
+    "exit_code": 3,
+    "launches": 0,
+    "started_records": 0
+  },
   "notes": [
-    "private walk-through of step-0 and preflight is deferred"
+    "preflight admitted on the private host with the real term list and the frozen receipt",
+    "a copy of the real cache with one byte flipped is refused with digest-mismatch, exit 3, zero launches and no started record"
   ]
 }
