@@ -186,17 +186,30 @@ def post_entry_deadline(now, verifying):
     return now + (75 if verifying else 8)
 
 
-def capture(cmd, watch, seconds, *, through_faults=False, tolerant=False, status=None):
+def capture(
+    cmd,
+    watch,
+    seconds,
+    *,
+    through_faults=False,
+    tolerant=False,
+    status=None,
+    after_entry_seconds=None,
+    on_launch=None,
+):
     filt = ",".join(hex(pc) + "+4" for pc in watch)
     info = status if status is not None else {}
     verifying = through_faults or provider_trace.ENTRY in watch.values()
+    after_entry_limit = (
+        (75 if verifying else 8) if after_entry_seconds is None else after_entry_seconds
+    )
     started_at = time.monotonic()
     deadline = started_at + seconds
     info.update(
         {
             "mode": "normal",
             "total_limit_seconds": seconds,
-            "after_entry_limit_seconds": 75 if verifying else 8,
+            "after_entry_limit_seconds": after_entry_limit,
             "started": False,
             "stop_seen": False,
             "timed_out": False,
@@ -205,6 +218,15 @@ def capture(cmd, watch, seconds, *, through_faults=False, tolerant=False, status
             "elapsed_seconds": None,
         }
     )
+    if on_launch is not None:
+        on_launch(
+            "about-to-launch",
+            {
+                "total_limit_seconds": seconds,
+                "after_entry_limit_seconds": after_entry_limit,
+                "started": False,
+            },
+        )
     serial, trace = bytearray(), bytearray()
     marker = f" PC={next(k for k, v in watch.items() if v == '__start'):016x} ".encode()
     stops = tuple(
@@ -252,8 +274,17 @@ def capture(cmd, watch, seconds, *, through_faults=False, tolerant=False, status
                         info["started"] = True
                         deadline = min(
                             deadline,
-                            post_entry_deadline(time.monotonic(), verifying),
+                            time.monotonic() + after_entry_limit,
                         )
+                        if on_launch is not None:
+                            on_launch(
+                                "entered-kernel",
+                                {
+                                    "total_limit_seconds": seconds,
+                                    "after_entry_limit_seconds": after_entry_limit,
+                                    "started": True,
+                                },
+                            )
                     if (
                         verifying
                         and started
@@ -272,10 +303,14 @@ def capture(cmd, watch, seconds, *, through_faults=False, tolerant=False, status
                     require(started, "kernel entry timed out")
             if not started:
                 info["elapsed_seconds"] = round(time.monotonic() - started_at, 3)
+                if on_launch is not None:
+                    on_launch("finished", dict(info))
                 return clean(serial), ""
             info["elapsed_seconds"] = round(time.monotonic() - started_at, 3)
             if not info["stop_seen"] and not info.get("early_exit"):
                 info["timed_out"] = True
+            if on_launch is not None:
+                on_launch("finished", dict(info))
             return clean(serial), trace[trace.index(marker) :].decode(
                 "ascii", "replace"
             )
@@ -637,6 +672,8 @@ def launch(
     observe=None,
     tolerant=False,
     status=None,
+    after_entry_seconds=None,
+    on_launch=None,
 ):
     base = work / "running"
     config = boards()
@@ -691,8 +728,15 @@ def launch(
                 through_faults=through_faults,
                 tolerant=tolerant,
                 status=status,
+                after_entry_seconds=after_entry_seconds,
+                on_launch=on_launch,
             )
         else:
+            if on_launch is not None:
+                on_launch(
+                    "about-to-launch",
+                    {"total_limit_seconds": seconds, "started": False},
+                )
             boot, trace, observed = observe.capture(
                 cmd,
                 watch,
@@ -701,6 +745,8 @@ def launch(
                 tolerant=tolerant,
                 status=status,
             )
+            if on_launch is not None:
+                on_launch("finished", dict(status or {}))
         require(
             "DARWINBOOT: command line: " + args + "\n" in boot, "boot arguments changed"
         )

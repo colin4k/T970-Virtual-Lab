@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 import boards
+import boot_evidence
 import extension_audit
 import image4_boot
 import image4_collection
@@ -2588,6 +2589,38 @@ class GdbStubObserver:
         return serial_text, trace_bytes.decode("ascii", "replace"), self.raw
 
 
+def fault_rules_for(manifest, member_path, binary, sy):
+    """Resolve the fault rules and the interface source before any launch."""
+    del binary
+    checkpoints = manifest.get("checkpoints") or {}
+    amfi = checkpoints.get("__amfi_interface__")
+    if not isinstance(amfi, int) or isinstance(amfi, bool):
+        raise layout.InputInvalid("missing-interface-source")
+    probe = manifest.get("return_abi")
+    if not isinstance(probe, dict):
+        raise layout.InputInvalid("abi-invalid: return ABI probe missing")
+    path = Path(member_path)
+    if not path.is_file():
+        raise layout.InputInvalid("member-missing")
+    try:
+        return boot_evidence.resolve_fault_rules(path.read_bytes(), sy, probe)
+    except ValueError as exc:
+        raise layout.InputInvalid(str(exc)) from None
+
+
+def _fault_regs(rows):
+    return next(
+        (regs for name, regs, _pos in reversed(rows) if name.startswith("vector-")), {}
+    )
+
+
+def _opcode_at(binary, address):
+    relative = address - VA
+    if 0 <= relative and relative + 4 <= len(binary):
+        return int.from_bytes(binary[relative : relative + 4], "little")
+    return None
+
+
 def _load_run_meta(manifest, bundle):
     member_entry = next(f for f in manifest["files"] if f["role"] == "member")
     collection_entry = next(f for f in manifest["files"] if f["role"] == "collection")
@@ -2612,6 +2645,7 @@ def _build_run(
     launch_error,
     interface,
     work,
+    fault_rules=None,
 ):
     mode = "observed" if observe else "normal"
     symbols = manifest.get("symbols") or {}
@@ -2636,22 +2670,55 @@ def _build_run(
     fault = image4_boot.fault_details(trace, rows) if trace else None
     summary = None
     stop_reason = None
-    if "_panic" in row_names or "panic_npx" in row_names:
+    had_panic_row = "_panic" in row_names or "panic_npx" in row_names
+    unclassified_only = False
+    if had_panic_row:
         try:
             summary = image4_boot.summarize(
-                full_rows, watch, binary, interface, meta, trace
+                full_rows,
+                watch,
+                binary,
+                interface,
+                meta,
+                trace,
+                fault_rules=fault_rules,
             )
             stop_reason = summary["stop"]
-        except ValueError:
-            stop_reason = "unclassified"
-    if stop_reason is None and isinstance(fault, dict):
-        expected = symbols.get(layout.SEARCH_SYMBOL)
-        if (
-            isinstance(expected, int)
-            and fault["elr"] - VA == expected + layout.FAULT_OFFSET
-            and fault["esr"] == layout.FAULT_ESR
-        ):
-            stop_reason = "static-cache-search-fault"
+        except ValueError as exc:
+            unclassified_only = "unclassified" in str(exc)
+            stop_reason = None
+    if (
+        stop_reason is None
+        and isinstance(fault, dict)
+        and (not had_panic_row or unclassified_only)
+    ):
+        if fault_rules is None:
+            expected = symbols.get(layout.SEARCH_SYMBOL)
+            if (
+                isinstance(expected, int)
+                and fault["elr"] - VA == expected + layout.FAULT_OFFSET
+                and fault["esr"] == layout.FAULT_ESR
+            ):
+                stop_reason = "static-cache-search-fault"
+        else:
+            attributed = boot_evidence.attribute_fault(
+                {
+                    **fault,
+                    "opcode": _opcode_at(binary, fault["elr"])
+                    if isinstance(fault.get("elr"), int)
+                    else None,
+                    "regs": _fault_regs(rows),
+                },
+                fault_rules,
+                list(row_names),
+            )
+            if (
+                attributed["known_site"]
+                and attributed["category"] == "static-cache-search-fault"
+            ):
+                stop_reason = "static-cache-search-fault"
+    if stop_reason is None and had_panic_row:
+        stop_reason = "unclassified"
     trace_info = (
         trace_events(rows, watch, binary, sy, meta, manifest, symbols)
         if rows
@@ -2855,6 +2922,7 @@ def _build_run(
         run["first_stop"] = classified["first_stop"]
         run["next_stop"] = classified["next_stop"]
         run["target_tc_return"] = classified["target_tc_return"]
+        run["target_tc_return_scope"] = "amfi-extension-start"
         run["outer_returned"] = classified["outer_returned"]
         run["registered_only"] = classified["registered_only"]
     else:
@@ -2862,6 +2930,7 @@ def _build_run(
         run["first_stop"] = None
         run["next_stop"] = None
         run["target_tc_return"] = None
+        run["target_tc_return_scope"] = "amfi-extension-start"
         run["outer_returned"] = False
         run["registered_only"] = False
     if observe:
@@ -2916,13 +2985,15 @@ def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
             "without the delivered inputs"
         )
     member_path, binary = _load_run_meta(manifest, bundle)
-    meta = {
-        "extensions": manifest["collection"]["extensions"],
-        "early_amfi": manifest["collection"].get("early_amfi", True),
-    }
     sy, info = boot.identify(member_path, "chained", extra=KERNEL_SYMBOLS)
     if info["sha256"] != manifest["members"]["member_sha256"]:
         raise layout.InputInvalid("bundle member digest mismatch")
+    rules = fault_rules_for(manifest, member_path, binary, sy)
+    meta = {
+        "extensions": manifest["collection"]["extensions"],
+        "early_amfi": manifest["collection"].get("early_amfi", True),
+        "amfi_interface_rel": manifest["checkpoints"]["__amfi_interface__"],
+    }
     symbols = manifest.get("symbols") or {}
     points = {
         VA + offset: name
@@ -2998,6 +3069,7 @@ def boot_runs(bundle, work, prelink, cache, observe, repeat, efi=None):
                 launch_error,
                 interface,
                 work,
+                rules,
             )
         )
     launch_errors = [

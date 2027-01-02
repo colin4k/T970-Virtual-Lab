@@ -162,3 +162,16 @@ python3 -B trustcache_boot.py compare --origin results/tc28/origin.json --parity
 ## 脱敏与提交边界
 
 公开报告与提交只保留版本、去路径参数、摘要、相对偏移、宽度、分类、计数、事件序列摘要与计数、返回状态、布尔判断、局限与跳过依据；不含固件、组合内核、SDK、随机种子、原始地址/字节、完整寄存器或内存转储、设备标识或宿主绝对路径。报告 JSON 为私有原始记录的脱敏摘要/投影；原始记录只存放在 LABVM 的未提交 `results/` 与 MACHOST 私有工作区。本轮按 F1 用 `redact_selftest.sh`（OK 30）、`scan_commit.sh HEAD`（CLEAN diff / CLEAN commits）与 16 份发布文件逐一 `redact_scan.sh`（全部 CLEAN）复核。未新增或使用 GitHub Actions，提交沿用 `[skip ci]`。
+
+## 勘误（v0.29 追加，不改正文）
+
+以下八项由 v0.29 规格 r3 的勘误清单追加，只澄清字段含义与复现前置，不改写 v0.28 的任何判定、结论或存档记录：
+
+1. `target_tc_return` 是 AMFI 扩展启动回调的返回值，不能作为静态 `loadModule` 的返回码；v0.29 起该字段的适用范围在运行记录中另记 `target_tc_return_scope: "amfi-extension-start"`。
+2. `static_returned` 表示观测中出现了 `outer_return` 事件，`outer_returned` 表示旧分类器采纳了该事件；`reserve` 存档为前者 true、后者 false，不能据此断言外层已配对。
+3. 旧的 `truncated` 出自裸模块解析。缓存附件的容器结构与模块数以本轮实测为准，未证实的写待确认；v0.29 的 `parse_cache_container` 只按容器格式解析，不据此认定附件可信。
+4. 链接前须先由构建树设置 `PATH` 与 `LD_LIBRARY_PATH`，并实际试运行链接器确认可执行（`boot_runs.tool_environment` 与 `boot_runs.check_linker`）。
+5. `ios-obj-running` 缺件指旧三主包恢复范围；`extra` 分卷另按 v0.29 的 step-0 清单核对。
+6. `early model` 的摘要与集合差异条数仅属当次构建实例，不是固定值。
+7. 旧 `status` 里的 `base_sha` 是项目基线，八份核心记录里的是实验提交，两份 check 记录为 null；v0.29 的新记录分开写 `project_base_sha` 与 `experiment_commit`。
+8. 修复前三个方法均报错：`E2`–`E4` 的 18 例在旧记录第 4115 行，整个 `observation` 的 6 例中 2 例在旧记录第 4081 行报错、另 4 例正常拒绝；旧测试记录第 63、79 行同此说明。

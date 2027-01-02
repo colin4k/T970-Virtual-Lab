@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "kind": "symbols",
+  "status": "not-run",
+  "reason": "step-1/step-6 private symbol and metadata listing deferred",
+  "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
+  "rules": [],
+  "notes": [
+    "fault functions are resolved from the member symbol table at run time",
+    "published anchors come from the return ABI probe, never hard-coded in the entry points"
+  ]
+}

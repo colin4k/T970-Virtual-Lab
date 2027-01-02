@@ -1,0 +1,182 @@
+v0.29 implementation r1 test record (offline implementation segment; private steps not-run)
+=====================================================================================
+
+Hosts:
+- MACHOST: local Mac (macOS arm64, Darwin), Python 3.13.12, Ruff 0.17.5 via the
+  offline uv tool cache (uvx --offline ruff) for offline checks.
+- LABHOST/LABVM: not contacted in this segment. No private archive, no VM, no QEMU,
+  no sudo. Every private suite below is not-run with unknown counts.
+
+Project baseline: dc87b310889c89fedc4c38f05d5f412d75d208c7 (merged v0.28).
+Design revision: 3 (Plan r3). Spec revision: 3 (spec r3).
+Branch: ai/issue-2-impl-r1. Experiment commit: null (fixed in step-6; not-run).
+Not-run suites keep unknown counts as null and never become skipped; known zero
+launches are written as 0. No GitHub Actions were added or used.
+
+----------------------------------------------------------------------
+MACHOST default discovery (all suites)
+Command: python3.13 -B -m unittest discover -s tests -v
+Exit code: 0
+Result: Ran 452 tests; passed 412; skipped 40; failed 0; errors 0; discovered 452
+Skip accounting: 35 environment-gated suites (20 launching + 15 offline) + 3 OdinMac
++ 1 host C compiler (condition satisfied on this host, so executed) + 1 v0.28 private
+trustcache suite (T970_TEST_TRUSTCACHE unset, skipped and counted) + 1 P1 addition
+(T970_TEST_BOOT_RUNS unset, skipped and counted). 39 skips from the pre-existing
+conditions plus the P1 addition; the compiler condition executed (1 passed).
+
+Evidence model suite
+Command: python3.13 -B -m unittest discover -s tests -p test_boot_evidence.py -v
+Exit code: 0
+Result: Ran 39 tests; passed 39; skipped 0; failed 0; errors 0
+Covers: AC-R3-06..22 and X1..X10 (function range, fault attribution five checks,
+static load sites, cache container, return decoding, pairing/closure, B-1..B-14,
+coverage, cross cases).
+
+Session and admission suite
+Command: python3.13 -B -m unittest discover -s tests -p test_boot_runs.py -v
+Exit code: 0
+Result: Ran 49 tests; passed 48; skipped 1 (PrivateBootRuns, T970_TEST_BOOT_RUNS
+unset, counted); failed 0; errors 0
+Covers: AC-R3-23..31, X11..X14, preflight/admission refusals with zero launches,
+admit_suite refusal and admission, rebuild evidence (Q1 option 3), immediate records,
+interruption, input change after first launch, aux, repeat verdicts, publish allowlist
+and tamper refusal, toolchain environment and linker preflight.
+
+Negative-input matrix suite
+Command: python3.13 -B -m unittest discover -s tests -p test_negative_inputs.py -v
+Exit code: 0
+Result: Ran 38 tests; passed 38; skipped 0; failed 0; errors 0
+Covers: AC-R3-46..53 (version, symbol, region, branch, authentication, ADT,
+registration, exception order) with valid controls, single-change negatives and
+tautological-check counterexamples.
+
+Accounting suite
+Command: python3.13 -B -m unittest discover -s tests -p test_accounting.py -v
+Exit code: 0
+Result: Ran 33 tests; passed 33; skipped 0; failed 0; errors 0
+Covers: AC-R3-55..58 (registry 35 = 20 launching + 15 offline, OdinMac 3, cc 1,
+trustcache 1, total 40; P1 addition separate; source scan; equations; import error
+counted once; not-run null counts; launching refusal zero launch; offline stub;
+after-start change stops remaining launching) and AC-R3-67..69 (docs, frozen paths,
+scope, historical regression preservation).
+
+Trust cache regression suite (94 pre-existing tests preserved, 13 LegacyEntry added)
+Command: python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
+Exit code: 0
+Result: Ran 107 tests; passed 106; skipped 1 (PrivateTrustcache, T970_TEST_TRUSTCACHE
+unset, counted); failed 0; errors 0
+Note: assertion change in test_timing_limits_and_observe_wiring: fault rules are now a
+required input to boot_runs (D2/missing_rules); the fake launcher now patches
+fault_rules_for and asserts the rules reach _build_run. All other 93 pre-existing tests
+are unchanged. LegacyEntry adds the three legacy call chains, direct summarize without
+rules, five-check failure, missing rules zero launch and scope key.
+
+Historical image4 regression (file unchanged)
+Command: python3.13 -B -m unittest discover -s tests -p test_image4.py -v
+Exit code: 0
+Result: Ran 8 tests; passed 8; skipped 0; failed 0; errors 0
+
+Linked boot regression
+Command: python3.13 -B -m unittest discover -s tests -p test_linked_boot.py -v
+Exit code: 0
+Result: Ran 3 tests; passed 2; skipped 1 (T970_TEST_LINKED unset, counted); failed 0
+
+Skip registry scan
+Command: python3.13 -B -m tools.test_accounting --all --scan-only
+Exit code: 0
+Result: env_total 35 (launching 20, offline 15); OdinMac 3; compiler 1;
+T970_TEST_TRUSTCACHE 1; baseline total 40; P1 additions 1; scanned 41; problems [].
+
+Per-suite accounting table (default discovery, gates unset)
+Command: python3.13 -B -m tools.test_accounting --all
+Exit code: 0
+Result: 41 rows; 40 not-run with reason gate-unset (discovered 1, ran/passed/failed/
+errors/skipped/exit_code unknown=null, actual_launches 0); 1 compiler-gated row ran
+(passed 1, skipped 0, exit_code 0); equations hold; not-run rows never merged into
+skipped. Explicit private mode (--all --private) without a valid receipt refuses
+every suite (receipt-invalid, exit 3, zero launches, no started).
+
+QA static checks
+Command: uvx --offline ruff check --no-cache .
+Exit code: 0
+Result: All checks passed!
+Command: uvx --offline ruff format --check --no-cache .
+Exit code: 0
+Result: all files already formatted
+Command: git diff --check dc87b310889c89fedc4c38f05d5f412d75d208c7 HEAD
+Exit code: 0
+Result: no whitespace errors
+Command: git diff --exit-code dc87b310889c89fedc4c38f05d5f412d75d208c7 HEAD -- reports/tests-0.28.txt reports/trustcache-0.28 tools/xnu/trustcache-reserve.patch tools/xnu/trustcache-shift.patch tools/xnu/trustcache_abi.c trustcache_layout.py tests/test_image4.py
+Exit code: 0
+Result: six frozen paths and tests/test_image4.py unchanged; changed paths stay within
+the 18 non-frozen allowed paths.
+
+Private-gate negative regressions (expected failure)
+Command: T970_TEST_TRUSTCACHE='' python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
+Exit code: 1
+Result: Ran 107 tests; 106 passed; 1 failed (PrivateTrustcache.test_private_artifacts:
+T970_TEST_TRUSTCACHE is set but empty); skipped 0.
+Command: T970_TEST_TRUSTCACHE="$PWD/results/tc28/absent" python3.13 -B -m unittest discover -s tests -p test_trustcache.py -v
+Exit code: 1
+Result: private results directory missing (fails instead of skipping).
+Command: T970_TEST_BOOT_RUNS='' python3.13 -B -m unittest discover -s tests -p test_boot_runs.py -v
+Exit code: 1
+Result: Ran 49 tests; 48 passed; 1 failed (PrivateBootRuns.test_private_runs:
+T970_TEST_BOOT_RUNS is set but empty); skipped 0.
+Command: T970_TEST_BOOT_RUNS="$PWD/results/p1/absent" python3.13 -B -m unittest discover -s tests -p test_boot_runs.py -v
+Exit code: 1
+Result: private results directory missing (fails instead of skipping).
+
+----------------------------------------------------------------------
+Private suite ledger (explicit private run: NOT RUN in this segment)
+Suite | class | status | planned | actual | exit code | reason
+arm_start | launching | not-run | 3 | 0 | null | private-step-deferred
+bootcpu | launching | not-run | 3 | 0 | null | private-step-deferred
+clock | launching | not-run | 3 | 0 | null | private-step-deferred
+cpuid | launching | not-run | 4 | 0 | null | private-step-deferred
+handoff | launching | not-run | 3 | 0 | null | private-step-deferred
+lab.test_vm | launching | not-run | 2 | 0 | null | private-step-deferred
+locks.test_live | launching | not-run | 3 | 0 | null | private-step-deferred
+native | launching | not-run | 2 | 0 | null | private-step-deferred
+osfmk | launching | not-run | 1 | 0 | null | private-step-deferred
+pexpert | launching | not-run | 3 | 0 | null | private-step-deferred
+platform.test_live | launching | not-run | 3 | 0 | null | private-step-deferred
+platform.test_wrong_clock | launching | not-run | 1 | 0 | null | private-step-deferred
+running | launching | not-run | 2 | 0 | null | private-step-deferred
+smp | launching | not-run | 1 | 0 | null | private-step-deferred
+startup.test_live | launching | not-run | 4 | 0 | null | private-step-deferred
+timeouts | launching | not-run | 4 | 0 | null | private-step-deferred
+timers.test_live | launching | not-run | 3 | 0 | null | private-step-deferred
+wfe.test_live | launching | not-run | 4 | 0 | null | private-step-deferred
+wfe.test_mismatched_counter | launching | not-run | 1 | 0 | null | private-step-deferred
+xnu | launching | not-run | 2 | 0 | null | private-step-deferred
+catalogue | offline | not-run | 0 | 0 | null | private-step-deferred
+duo | offline | not-run | 0 | 0 | null | private-step-deferred
+extensions | offline | not-run | 0 | 0 | null | private-step-deferred
+fileset | offline | not-run | 0 | 0 | null | private-step-deferred
+lifecycle | offline | not-run | 0 | 0 | null | private-step-deferred
+linked_boot | offline | not-run | 0 | 0 | null | private-step-deferred
+locks.test_objects | offline | not-run | 0 | 0 | null | private-step-deferred
+macos_target | offline | not-run | 0 | 0 | null | private-step-deferred
+module | offline | not-run | 0 | 0 | null | private-step-deferred
+pairing | offline | not-run | 0 | 0 | null | private-step-deferred
+provider | offline | not-run | 0 | 0 | null | private-step-deferred
+startup.test_specs | offline | not-run | 0 | 0 | null | private-step-deferred
+startup_inventory | offline | not-run | 0 | 0 | null | private-step-deferred
+timeout_compare | offline | not-run | 0 | 0 | null | private-step-deferred
+timers.test_objects | offline | not-run | 0 | 0 | null | private-step-deferred
+notes: all counts unknown (null) because no private suite was executed; zero launches
+are known for every row; Q1 rebuild pieces (fileset-0.22 two files, catalogue-0.26 four
+files) are not-run with unknown counts and will be listed per test_id as rebuilt pieces
+in step-5/step-7.
+
+----------------------------------------------------------------------
+Matrix / aux / suite-managed launch counts
+matrix: 0 of 20 (step-6 not-run)
+aux: legacy-smoke 0 of 3; calibration 0 of 3; diagnostic 0 of 2; rebuild not-run
+suite-managed: unknown (private step-5 not-run)
+offline samples: 0 launched (none executed; stub contract tested offline only)
+
+Private acceptance criteria not-run (unknown counts)
+AC-R3-01..05, 13, 54, 59, 60, 61..66, 70, 71: not-run, see docs/startup-0.29.md and
+reports/startup-0.29/*.json skeletons. No claim of P1 completion is made.

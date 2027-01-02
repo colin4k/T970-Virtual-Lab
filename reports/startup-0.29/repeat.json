@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "kind": "repeat_report",
+  "matrix_id": "p1",
+  "matrix_sha256": null,
+  "sessions": [],
+  "superseded_sessions": [],
+  "integrity": {
+    "matrix_valid": false,
+    "problems": [
+      "matrix-not-frozen"
+    ]
+  },
+  "independent": false,
+  "fingerprints": {},
+  "items": [],
+  "coverage": {},
+  "coverage_missing": {},
+  "excluded": [],
+  "differences": [],
+  "verdict": null,
+  "exit_code": null,
+  "status": "not-run",
+  "reason": "private steps (step-0 prerequisites, Q1 rebuild of six pieces, step-6 two independent sessions, step-7 final report) are not part of the offline implementation segment"
+}

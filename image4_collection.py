@@ -1,5 +1,6 @@
 """Private 25F71 VMA2 Image4 experiment. Only build in an ephemeral directory."""
 
+import itertools
 import json
 import plistlib
 import re
@@ -146,13 +147,68 @@ def link(work, folder, early=False, *, reuse=None):
     return target
 
 
+def validate_branch(pc, target):
+    """Semantic verdict for one branch pair: None, branch-alignment or branch-range."""
+    if not isinstance(pc, int) or not isinstance(target, int):
+        return "branch-alignment"
+    if pc % 4 or target % 4:
+        return "branch-alignment"
+    distance = target - pc
+    if not -(1 << 27) <= distance < 1 << 27:
+        return "branch-range"
+    return None
+
+
 def branch(pc, target):
     distance = target - pc
-    require(
-        pc % 4 == target % 4 == 0 and -(1 << 27) <= distance < 1 << 27,
-        "invalid branch displacement",
-    )
+    require(validate_branch(pc, target) is None, "invalid branch displacement")
     return 0x14000000 | ((distance // 4) & 0x3FFFFFF)
+
+
+def validate_segments(segments, reserved):
+    """Half-open segment placement: None, segment-overlap or reserved-overlap."""
+    ordered = sorted((int(start), int(end)) for start, end in segments)
+    for start, end in ordered:
+        if end <= start:
+            return "segment-overlap"
+    for (_first_start, first_end), (second_start, _second_end) in itertools.pairwise(
+        ordered
+    ):
+        if second_start < first_end:
+            return "segment-overlap"
+    for start, end in ordered:
+        if not any(lo <= start and end <= hi for lo, hi, _mode in reserved):
+            return "reserved-overlap"
+    return None
+
+
+def chain_fields(word):
+    """Split a chained fixup word into its stored fields."""
+    return {
+        "target": word & 0x3FFFFFFF,
+        "div": (word >> 32) & 0xFFFF,
+        "addrDiv": (word >> 48) & 1,
+        "key": (word >> 49) & 3,
+        "auth": (word >> 63) & 1,
+        "stride": (word >> 51) & 0xFFF,
+    }
+
+
+def validate_chain_word(word, record, site, following):
+    """Compare a stored fixup word with the expected fields.
+
+    Returns None when every field matches, otherwise ``("auth-mismatch", field)``
+    naming the first field that differs.
+    """
+    expected = chain_word(site, following, record)
+    if word == expected:
+        return None
+    stored = chain_fields(word)
+    wanted = chain_fields(expected)
+    for field in ("auth", "key", "div", "addrDiv", "stride", "target"):
+        if stored[field] != wanted[field]:
+            return ("auth-mismatch", field)
+    return ("auth-mismatch", "unknown")
 
 
 def chain_word(site, following, record):
@@ -179,18 +235,21 @@ def install(raw, image, reserved, delta):
         p = s["fileoff"] - PAD
         size = s["size"]
         prot = struct.unpack_from("<II", image.data, a + PAD + 56)
+        contain = validate_segments([(p + PAD, p + PAD + size)], reserved) is None
+        mode_ok = any(
+            lo <= p + PAD
+            and p + PAD + size <= hi
+            and (
+                prot[1] == mode
+                or (s["name"] == "__DATA_CONST" and mode == 1 and prot == (3, 3))
+            )
+            for lo, hi, mode in reserved
+        )
         require(
             s["va"] + delta == VA + s["fileoff"]
             and size == s["filesize"]
-            and any(
-                lo <= p + PAD
-                and p + PAD + size <= hi
-                and (
-                    prot[1] == mode
-                    or (s["name"] == "__DATA_CONST" and mode == 1 and prot == (3, 3))
-                )
-                for lo, hi, mode in reserved
-            )
+            and contain
+            and mode_ok
             and not any(raw[p : p + size]),
             "overlap or unexpected mapping",
         )

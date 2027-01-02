@@ -1,6 +1,7 @@
 import contextlib
 import copy
 import inspect
+import io
 import json
 import os
 import re
@@ -19,6 +20,11 @@ import linked_boot as boot
 import trustcache_boot as tc
 import trustcache_layout as tl
 from inventory import HERE
+
+try:
+    import test_boot_evidence as evidence_fixture
+except ImportError:  # pragma: no cover - tests directory not on sys.path
+    from tests import test_boot_evidence as evidence_fixture
 
 BASE_SHA = "95790b12c75b636c093bbf3dd78de8401f680500"
 INPUT_SHA = tl.ARCHIVED["cache_sha256"]
@@ -3801,6 +3807,15 @@ class TrustcacheBootFlow(unittest.TestCase):
                     _launched.append({"seconds": seconds, **kwargs})
                     return "serial", "trace", {}
 
+                rules = {"rules": [], "by_name": {}, "abi": {}}
+                built_rules = []
+
+                def fake_build(*args, built_rules=built_rules, **kwargs):
+                    built_rules.append(
+                        kwargs.get("fault_rules", args[14] if len(args) > 14 else None)
+                    )
+                    return {"timing": {"launch_error": None}}
+
                 with (
                     mock.patch.object(
                         tc,
@@ -3820,15 +3835,12 @@ class TrustcacheBootFlow(unittest.TestCase):
                             {"sha256": manifest["members"]["member_sha256"]},
                         ),
                     ),
+                    mock.patch.object(tc, "fault_rules_for", return_value=rules),
                     mock.patch.object(tc.image4_boot, "checkpoints", return_value={}),
                     mock.patch.object(tc.image4_boot, "bank", return_value=None),
                     mock.patch.object(tc, "branch_return_sites", return_value=[]),
                     mock.patch.object(tc.boot, "launch", side_effect=fake_launch),
-                    mock.patch.object(
-                        tc,
-                        "_build_run",
-                        return_value={"timing": {"launch_error": None}},
-                    ),
+                    mock.patch.object(tc, "_build_run", side_effect=fake_build),
                 ):
                     record = tc.boot_runs(
                         bundle,
@@ -3840,6 +3852,7 @@ class TrustcacheBootFlow(unittest.TestCase):
                     )
                 self.assertEqual(record["status"], "ok")
                 self.assertEqual(len(launched), 2)
+                self.assertEqual(built_rules, [rules, rules])
                 self.assertEqual(
                     record["time_limits"]["mode"], "observed" if observe else "normal"
                 )
@@ -4517,6 +4530,773 @@ class TrustcacheBootFlow(unittest.TestCase):
             self.assertTrue(observer._step_over(tc.VA + 0x104))
             self.assertTrue(observer.stopped_cleanly)
             self.assertEqual(observer.samples[-1]["kind"], "panic")
+
+
+IMAGE4 = "com.apple.security.AppleImage4"
+AMFI = "com.apple.driver.AppleMobileFileIntegrity"
+LEGACY_OUTER = 0x1500
+LEGACY_SEARCH = 0x2000
+LEGACY_SEARCH_SITE = 0x2020
+LEGACY_IOKIT = 0x1100
+LEGACY_IOKIT_SITE = 0x1120
+LEGACY_PANIC_TEXT = 0x1400
+LEGACY_INTERFACE = 0x3010
+LEGACY_AMFI_INTERFACE = 0x3014
+LEGACY_IMAGE_RETURN = 0x3000
+LEGACY_AMFI_RETURN = 0x3004
+LEGACY_MODULE_RETURN = 0x1014
+LEGACY_PANIC_ROW = 0x999
+
+
+def legacy_image(panic_text=None, drop=(), duplicate=False):
+    sections = [("__TEXT_EXEC", "__text", 0x1000, 0x2000)]
+    symbols = [
+        ("_load_static_trust_cache", LEGACY_OUTER, 1),
+        ("_searchChainForUUID", LEGACY_SEARCH, 1),
+        ("_PE_init_iokit", LEGACY_IOKIT, 1),
+    ]
+    for name in drop:
+        symbols = [item for item in symbols if item[0] != name]
+    if duplicate:
+        symbols.append(("_searchChainForUUID", LEGACY_SEARCH + 0x40, 1))
+    words = [
+        (LEGACY_SEARCH_SITE, evidence_fixture.SEARCH_OPCODE),
+        (LEGACY_IOKIT_SITE, evidence_fixture.IOKIT_OPCODE),
+    ]
+    starts = [LEGACY_IOKIT, LEGACY_OUTER, LEGACY_SEARCH]
+    image = bytearray(evidence_fixture.build_macho(sections, symbols, starts, words))
+    if panic_text is not None:
+        image[LEGACY_PANIC_TEXT : LEGACY_PANIC_TEXT + len(panic_text)] = panic_text
+    return bytes(image)
+
+
+def legacy_probe(esr="0x96000005", instruction=None):
+    return {
+        "schema": "trustcache-return-abi-1",
+        "layout": evidence_fixture.PROBE["layout"],
+        "error_table": dict(tl.SHARED_TABLE)
+        if hasattr(tl, "SHARED_TABLE")
+        else {
+            "00": "Success",
+            "01": "Error",
+            "20": "Overflow",
+            "21": "Unsupported",
+            "22": "InvalidModule",
+        },
+        "cache_types": ["0", "1", "2"],
+        "fault_sites": [
+            {
+                "name": "null-iokit-node",
+                "symbol": None,
+                "site_rel": LEGACY_IOKIT_SITE,
+                "instruction": f"{evidence_fixture.IOKIT_OPCODE:08x}",
+                "esr": "0x96000005",
+                "access": "read",
+                "far_rule": "null",
+                "requires_events": [],
+            },
+            {
+                "name": "static-cache-search-fault",
+                "symbol": None,
+                "site_rel": LEGACY_SEARCH_SITE,
+                "instruction": instruction or f"{evidence_fixture.SEARCH_OPCODE:08x}",
+                "esr": esr,
+                "access": "read",
+                "far_rule": "effective",
+                "requires_events": ["amfi.return", "_load_static_trust_cache"],
+            },
+        ],
+    }
+
+
+LEGACY_SYMBOLS = {
+    "_load_static_trust_cache": tc.VA + LEGACY_OUTER,
+    "_searchChainForUUID": tc.VA + LEGACY_SEARCH,
+    "_PE_init_iokit": tc.VA + LEGACY_IOKIT,
+}
+
+
+def legacy_rows(tail, panic_row=True):
+    names = [
+        *boot.POINTS[:5],
+        "_PE_set_kc_header",
+        "_OSRuntimeSignStructorsInFileset",
+    ]
+    rows = []
+    for index, name in enumerate(names):
+        regs = {"X00": 0, "X01": 0, "X02": 0, "X30": 0}
+        if index == 5:
+            regs.update({"X01": tc.VA, "X02": 0})
+        rows.append((name, regs, 0))
+    rows.extend(tail)
+    return rows
+
+
+def legacy_registration_rows(interface, amfi_interface, positions):
+    callback = tc.VA + LEGACY_MODULE_RETURN
+    registration = tc.VA + LEGACY_IMAGE_RETURN
+    amfi_return = tc.VA + LEGACY_AMFI_RETURN
+    return [
+        (IMAGE4, {"X30": callback, "X00": 1, "X01": 0, "X02": 0}, positions),
+        (
+            "_img4_interface_register",
+            {"X30": registration, "X00": interface, "X01": 0, "X02": 0},
+            positions,
+        ),
+        ("image4.return", {"X00": 0, "X30": 0}, positions),
+        ("module.return", {"X30": callback, "X00": 0}, positions),
+        (AMFI, {"X30": callback, "X00": 0, "X01": 0, "X02": 0}, positions),
+        ("module.return", {"X30": callback, "X00": 0}, positions),
+        ("amfi_policy", {"X30": 0, "X00": 0}, positions),
+        (
+            "_amfi_interface_register",
+            {"X30": amfi_return, "X00": amfi_interface, "X01": 0, "X02": 0},
+            positions,
+        ),
+        ("amfi.return", {"X00": 0, "X30": 0}, positions),
+        ("_load_static_trust_cache", {"X00": 0, "X30": 0}, positions),
+    ]
+
+
+def legacy_watch():
+    return {
+        tc.VA + LEGACY_IMAGE_RETURN: "image4.return",
+        tc.VA + LEGACY_AMFI_RETURN: "amfi.return",
+        tc.VA + LEGACY_MODULE_RETURN: "module.return",
+        tc.VA + LEGACY_PANIC_ROW: "_panic",
+        tc.VA + 0x1A00: "initWithInfo.return",
+    }
+
+
+def legacy_fault_trace(elr, far, esr=0x96000005):
+    return (
+        "Taking exception 4 [Data Abort] on CPU 0\n"
+        f"...with ESR 0x25/{esr:#x}\n"
+        f"...with FAR {far:#x}\n"
+        "...with SPSR 0x200003c4\n"
+        f"...with ELR {elr:#x}\n"
+    )
+
+
+class LegacyEntry(unittest.TestCase):
+    """AC-R3-08 to AC-R3-12: legacy entries share the resolved fault rules."""
+
+    def setUp(self):
+        self.image = legacy_image()
+        self.probe = legacy_probe()
+
+    def _prepare(self, meta, binary, points, member_path, interface):
+        return (member_path, (binary, points, interface, meta))
+
+    def _run_image4_cli(
+        self, td, *, meta, binary, trace, rows, watch, patched_launch=None
+    ):
+        launches = []
+        report = Path(td) / "report.json"
+
+        def fake_launch(work, case, binary_bytes, watch_map, seconds, **kwargs):
+            launches.append(case)
+            if patched_launch is not None:
+                patched_launch(launches, kwargs)
+            return "serial-ok", trace, {}
+
+        member = Path(td) / "member.macho"
+        member.write_bytes(binary)
+        with (
+            mock.patch.object(
+                image4_boot.image4_collection,
+                "prepare",
+                return_value=self._prepare(meta, binary, watch, member, tc.VA + 0x1500),
+            ),
+            mock.patch.object(
+                image4_boot.boot,
+                "identify",
+                return_value=(LEGACY_SYMBOLS, {"sha256": meta["member_sha256"]}),
+            ),
+            mock.patch.object(image4_boot.boot, "launch", side_effect=fake_launch),
+            mock.patch.object(
+                image4_boot.boot, "read_frames", return_value=(rows, tc.VA)
+            ),
+            mock.patch.object(image4_boot, "bank", return_value=None),
+            mock.patch.object(image4_boot, "checkpoints", return_value=watch),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = image4_boot.main(
+                [
+                    "--work",
+                    str(Path(td) / "work"),
+                    "--prelink",
+                    str(Path(td) / "prelink"),
+                    "--cache",
+                    str(Path(td) / "cache"),
+                    "--stage",
+                    "model",
+                    "--json",
+                    str(report),
+                ]
+            )
+        return code, report, launches
+
+    def _meta(self, binary, **overrides):
+        meta = {
+            "extensions": [IMAGE4, AMFI],
+            "early_amfi": True,
+            "amfi_interface_rel": LEGACY_AMFI_INTERFACE - 0x2900,
+            "member_sha256": tl.sha256_hex(binary),
+            "return_abi": self.probe,
+        }
+        meta.update(overrides)
+        return meta
+
+    def test_image4_cli_static_cache_search_fault(self):
+        with tempfile.TemporaryDirectory() as td:
+            trace = legacy_fault_trace(tc.VA + LEGACY_SEARCH_SITE, 0x4009)
+            rows = legacy_rows(
+                [
+                    *legacy_registration_rows(
+                        tc.VA + 0x1500, tc.VA + LEGACY_AMFI_INTERFACE, 1
+                    ),
+                    ("vector-0", {"X19": 0x4000}, len(trace)),
+                    ("_panic", {"X00": 0}, len(trace)),
+                ]
+            )
+            binary = legacy_image()
+            meta = self._meta(binary)
+            meta["amfi_interface_rel"] = LEGACY_AMFI_INTERFACE
+            code, report, launches = self._run_image4_cli(
+                td,
+                meta=meta,
+                binary=binary,
+                trace=trace,
+                rows=rows,
+                watch=legacy_watch(),
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(len(launches), 1)
+            data = json.loads(report.read_text())
+            self.assertEqual(
+                data["observations"][0]["stop"], "static-cache-search-fault"
+            )
+
+    def test_image4_cli_guard_panics_and_early_model(self):
+        formats = {
+            b'"AMFI: no /model device tree node!" @%s:%d': "missing-model",
+            b'"AMFI: no protected-data-access device tree node!" @%s:%d': "missing-protected-data-access",
+            b"panic: failed to get product node": "missing-product",
+            b"panic: failed to get manifest properties": "missing-manifest-properties",
+            b"IONVRAMCHRPHandler creation failed\n @%s:%d": "missing-chrp",
+            b"panic: non-sensical crypto hash method: %s": "missing-hash-method",
+            b"amfi interface not available @%s:%d": "missing-amfi",
+            b"image4 interface not available @%s:%d": "missing-image4",
+        }
+        for text, expected in formats.items():
+            with tempfile.TemporaryDirectory() as td:
+                binary = legacy_image(panic_text=text)
+                row = ("_panic", {"X00": tc.VA + LEGACY_PANIC_TEXT}, len(""))
+                rows = legacy_rows([row])
+                meta = self._meta(binary)
+                meta["amfi_interface_rel"] = LEGACY_AMFI_INTERFACE
+                code, report, _ = self._run_image4_cli(
+                    td,
+                    meta=meta,
+                    binary=binary,
+                    trace="",
+                    rows=rows,
+                    watch=legacy_watch(),
+                )
+                self.assertEqual(code, 0, expected)
+                data = json.loads(report.read_text())
+                self.assertEqual(data["observations"][0]["stop"], expected)
+
+    def test_watch_tail_positions_allow_panic_text(self):
+        # panic rows must not be cut by the fault trace window
+        binary = legacy_image(panic_text=b"panic: failed to get product node")
+        rows = legacy_rows([("_panic", {"X00": tc.VA + LEGACY_PANIC_TEXT}, 10)])
+        result = image4_boot.summarize(
+            rows,
+            legacy_watch(),
+            binary,
+            tc.VA + 0x1500,
+            {
+                "extensions": [IMAGE4, AMFI],
+                "early_amfi": True,
+                "amfi_interface_rel": LEGACY_AMFI_INTERFACE,
+            },
+            "",
+        )
+        self.assertEqual(result["stop"], "missing-product")
+
+    def test_direct_summarize_without_rules_is_unclassified(self):
+        binary = legacy_image()
+        questions = [
+            (tc.VA + LEGACY_SEARCH_SITE, 0x4009, 0x4000),
+            (tc.VA + LEGACY_IOKIT_SITE, 0, 0),
+        ]
+        for elr, far, base in questions:
+            trace = legacy_fault_trace(elr, far)
+            regs = {"X19": base} if base else {"X00": 0}
+            rows = legacy_rows(
+                [
+                    *legacy_registration_rows(
+                        tc.VA + 0x1500, tc.VA + LEGACY_AMFI_INTERFACE, 1
+                    ),
+                    ("vector-0", regs, len(trace)),
+                    ("_panic", {"X00": 0}, len(trace)),
+                ]
+            )
+            with self.assertRaisesRegex(ValueError, "unclassified stop"):
+                image4_boot.summarize(
+                    rows,
+                    legacy_watch(),
+                    binary,
+                    tc.VA + 0x1500,
+                    {
+                        "extensions": [IMAGE4, AMFI],
+                        "early_amfi": True,
+                        "amfi_interface_rel": LEGACY_AMFI_INTERFACE,
+                    },
+                    trace,
+                )
+
+    def test_summarize_with_rules_classifies_both_faults(self):
+        binary = legacy_image()
+        meta = {
+            "extensions": [IMAGE4, AMFI],
+            "early_amfi": True,
+            "amfi_interface_rel": LEGACY_AMFI_INTERFACE,
+        }
+        rules = tc.boot_evidence.resolve_fault_rules(binary, LEGACY_SYMBOLS, self.probe)
+        cases = [
+            (
+                tc.VA + LEGACY_SEARCH_SITE,
+                0x4009,
+                {"X19": 0x4000},
+                "static-cache-search-fault",
+            ),
+            (tc.VA + LEGACY_IOKIT_SITE, 0, {"X00": 0}, "null-iokit-node"),
+        ]
+        for elr, far, regs, expected in cases:
+            trace = legacy_fault_trace(elr, far)
+            rows = legacy_rows(
+                [
+                    *legacy_registration_rows(
+                        tc.VA + 0x1500, tc.VA + LEGACY_AMFI_INTERFACE, 1
+                    ),
+                    ("vector-0", regs, len(trace)),
+                    ("_panic", {"X00": 0}, len(trace)),
+                ]
+            )
+            result = image4_boot.summarize(
+                rows,
+                legacy_watch(),
+                binary,
+                tc.VA + 0x1500,
+                meta,
+                trace,
+                fault_rules=rules,
+            )
+            self.assertEqual(result["stop"], expected)
+
+    def test_five_checks_failure_is_unclassified(self):
+        binary = legacy_image()
+        meta = self._meta(binary)
+        meta["amfi_interface_rel"] = LEGACY_AMFI_INTERFACE
+        bad_cases = [
+            legacy_fault_trace(tc.VA + LEGACY_SEARCH_SITE, 0x4009, esr=0x92000005),
+            legacy_fault_trace(tc.VA + LEGACY_SEARCH_SITE, 0x400A),
+        ]
+        for trace in bad_cases:
+            rows = legacy_rows(
+                [
+                    *legacy_registration_rows(
+                        tc.VA + 0x1500, tc.VA + LEGACY_AMFI_INTERFACE, 1
+                    ),
+                    ("vector-0", {"X19": 0x4000}, len(trace)),
+                    ("_panic", {"X00": 0}, len(trace)),
+                ]
+            )
+            with self.assertRaisesRegex(ValueError, "unclassified stop"):
+                image4_boot.summarize(
+                    rows,
+                    legacy_watch(),
+                    binary,
+                    tc.VA + 0x1500,
+                    meta,
+                    trace,
+                    fault_rules=tc.boot_evidence.resolve_fault_rules(
+                        binary, LEGACY_SYMBOLS, self.probe
+                    ),
+                )
+        # missing ordered events also breaks attribution
+        trace = legacy_fault_trace(tc.VA + LEGACY_SEARCH_SITE, 0x4009)
+        rows = legacy_rows(
+            [
+                ("vector-0", {"X19": 0x4000}, len(trace)),
+                ("_panic", {"X00": 0}, len(trace)),
+            ]
+        )
+        with self.assertRaisesRegex(ValueError, "unclassified stop"):
+            image4_boot.summarize(
+                rows,
+                legacy_watch(),
+                binary,
+                tc.VA + 0x1500,
+                meta,
+                trace,
+                fault_rules=tc.boot_evidence.resolve_fault_rules(
+                    binary, LEGACY_SYMBOLS, self.probe
+                ),
+            )
+
+    def test_image4_cli_missing_rules_zero_launch(self):
+        cases = [
+            ("symbol-missing", {"drop": ("_searchChainForUUID",)}),
+            ("symbol-ambiguous", {"duplicate": True}),
+        ]
+        for reason, kwargs in cases:
+            with tempfile.TemporaryDirectory() as td:
+                binary = legacy_image(**kwargs)
+                meta = self._meta(binary)
+                meta["amfi_interface_rel"] = LEGACY_AMFI_INTERFACE
+                rows = legacy_rows([("_panic", {"X00": 0}, 0)])
+                with self.assertRaisesRegex(ValueError, reason):
+                    self._run_image4_cli(
+                        td,
+                        meta=meta,
+                        binary=binary,
+                        trace="",
+                        rows=rows,
+                        watch=legacy_watch(),
+                    )
+                self.assertFalse((Path(td) / "report.json").exists())
+        with tempfile.TemporaryDirectory() as td:
+            binary = legacy_image()
+            meta = self._meta(binary)
+            meta.pop("amfi_interface_rel")
+            meta.pop("return_abi")
+            rows = legacy_rows([("_panic", {"X00": 0}, 0)])
+            with self.assertRaisesRegex(ValueError, "missing-interface-source"):
+                self._run_image4_cli(
+                    td,
+                    meta=meta,
+                    binary=binary,
+                    trace="",
+                    rows=rows,
+                    watch=legacy_watch(),
+                )
+        with tempfile.TemporaryDirectory() as td:
+            binary = legacy_image()
+            meta = self._meta(binary)
+            meta["amfi_interface_rel"] = LEGACY_AMFI_INTERFACE
+            meta["return_abi"] = {"fault_sites": []}
+            rows = legacy_rows([("_panic", {"X00": 0}, 0)])
+            with self.assertRaisesRegex(ValueError, "abi-invalid"):
+                self._run_image4_cli(
+                    td,
+                    meta=meta,
+                    binary=binary,
+                    trace="",
+                    rows=rows,
+                    watch=legacy_watch(),
+                )
+
+    def _boot_bundle(self, td, *, binary, return_abi, manifest_update=None):
+        def mutate(manifest, files):
+            files["member"] = ("member.macho", binary)
+            files["collection"] = ("collection.macho", binary)
+            manifest["members"]["member_sha256"] = tl.sha256_hex(binary)
+            manifest["collection"]["sha256"] = tl.sha256_hex(binary)
+            manifest["collection"]["bytes"] = len(binary)
+            manifest["collection_differences"] = []
+            if return_abi is not None:
+                manifest["return_abi"] = return_abi
+            if manifest_update is not None:
+                manifest_update(manifest)
+
+        return make_bundle(td, "baseline", mutate=mutate)
+
+    def _run_boot_cli(self, td, bundle, *, trace, rows, watch, status_update=None):
+        launches = []
+        bundle_path = Path(bundle)
+
+        def fake_launch(work, case, binary, watch_map, seconds, **kwargs):
+            launches.append(seconds)
+            kwargs["status"].update(
+                {
+                    "started": True,
+                    "elapsed_seconds": 1.0,
+                    "timed_out": False,
+                    "trace_limit": False,
+                }
+            )
+            if status_update is not None:
+                status_update(kwargs["status"])
+            return "serial-ok", trace, {}
+
+        out = Path(td) / "boot.json"
+        with (
+            mock.patch.object(
+                tc, "_gate", return_value={"status": "ready", "exit_code": 0}
+            ),
+            mock.patch.object(
+                tc.boot,
+                "identify",
+                return_value=(
+                    LEGACY_SYMBOLS,
+                    {"sha256": tl.sha256_hex(legacy_image())},
+                ),
+            ),
+            mock.patch.object(tc.boot, "launch", side_effect=fake_launch),
+            mock.patch.object(tc.boot, "read_frames", return_value=(rows, tc.VA)),
+            mock.patch.object(tc.image4_boot, "checkpoints", return_value=watch),
+            mock.patch.object(tc.image4_boot, "bank", return_value=None),
+            mock.patch.object(tc, "branch_return_sites", return_value=[]),
+        ):
+            code = tc.main(
+                [
+                    "boot",
+                    "--bundle",
+                    str(bundle_path),
+                    "--work",
+                    str(Path(td) / "work"),
+                    "--prelink",
+                    str(Path(td) / "prelink"),
+                    "--cache",
+                    str(Path(td) / "cache"),
+                    "--repeat",
+                    "2",
+                    "--json",
+                    str(out),
+                ]
+            )
+        return code, out, launches
+
+    def test_boot_chain_passes_rules_and_scope(self):
+        with tempfile.TemporaryDirectory() as td:
+            binary = legacy_image()
+            bundle, _manifest = self._boot_bundle(
+                td, binary=binary, return_abi=self.probe
+            )
+            trace = legacy_fault_trace(tc.VA + LEGACY_SEARCH_SITE, 0x4009)
+            rows = legacy_rows(
+                [
+                    *legacy_registration_rows(
+                        tc.VA + LEGACY_INTERFACE, tc.VA + LEGACY_AMFI_INTERFACE, 1
+                    ),
+                    ("vector-0", {"X19": 0x4000}, len(trace)),
+                    ("_panic", {"X00": 0}, len(trace)),
+                ]
+            )
+            code, out, launches = self._run_boot_cli(
+                td, bundle, trace=trace, rows=rows, watch=legacy_watch()
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(len(launches), 2)
+            saved = json.loads(out.read_text())
+            self.assertEqual(saved["status"], "ok")
+            self.assertEqual(len(saved["runs"]), 2)
+            for run in saved["runs"]:
+                self.assertEqual(run["stop_class"], "same-fault")
+                self.assertEqual(run["target_tc_return_scope"], "amfi-extension-start")
+                self.assertEqual(run["target_tc_return"], 0)
+
+    def test_boot_chain_fault_only_fallback(self):
+        with tempfile.TemporaryDirectory() as td:
+            binary = legacy_image()
+            bundle, _manifest = self._boot_bundle(
+                td, binary=binary, return_abi=self.probe
+            )
+            trace = legacy_fault_trace(tc.VA + LEGACY_SEARCH_SITE, 0x4009)
+            rows = legacy_rows(
+                [
+                    *legacy_registration_rows(
+                        tc.VA + LEGACY_INTERFACE, tc.VA + LEGACY_AMFI_INTERFACE, 1
+                    ),
+                    ("vector-0", {"X19": 0x4000}, len(trace)),
+                ]
+            )
+            code, out, launches = self._run_boot_cli(
+                td, bundle, trace=trace, rows=rows, watch=legacy_watch()
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(len(launches), 2)
+            saved = json.loads(out.read_text())
+            for run in saved["runs"]:
+                self.assertEqual(run["stop_class"], "same-fault")
+                self.assertEqual(run["target_tc_return_scope"], "amfi-extension-start")
+
+    def test_boot_chain_old_bundle_without_rules_writes_not_run(self):
+        with tempfile.TemporaryDirectory() as td:
+            binary = legacy_image()
+            bundle, _manifest = self._boot_bundle(td, binary=binary, return_abi=None)
+            out = Path(td) / "boot.json"
+            with (
+                mock.patch.object(
+                    tc, "_gate", return_value={"status": "ready", "exit_code": 0}
+                ),
+                mock.patch.object(
+                    tc.boot,
+                    "identify",
+                    return_value=(LEGACY_SYMBOLS, {"sha256": tl.sha256_hex(binary)}),
+                ),
+                mock.patch.object(
+                    tc.boot, "launch", side_effect=AssertionError("must not launch")
+                ),
+            ):
+                code = tc.main(
+                    [
+                        "boot",
+                        "--bundle",
+                        str(bundle),
+                        "--work",
+                        str(Path(td) / "work"),
+                        "--prelink",
+                        str(Path(td) / "prelink"),
+                        "--cache",
+                        str(Path(td) / "cache"),
+                        "--repeat",
+                        "2",
+                        "--json",
+                        str(out),
+                    ]
+                )
+            self.assertEqual(code, 3)
+            saved = json.loads(out.read_text())
+            self.assertEqual(saved["status"], "not-run")
+            self.assertEqual(saved["exit_code"], 3)
+            self.assertEqual(saved["runs"], [])
+            self.assertIn("abi-invalid", saved["reason"])
+
+    def test_boot_cli_missing_rules_and_symbols_zero_launch(self):
+        cases = [
+            ("abi-invalid", {"return_abi": None}),
+            ("symbol-missing", {"binary": legacy_image(drop=("_searchChainForUUID",))}),
+            ("symbol-ambiguous", {"binary": legacy_image(duplicate=True)}),
+        ]
+        for reason, options in cases:
+            with tempfile.TemporaryDirectory() as td:
+                binary = options.get("binary") or legacy_image()
+                bundle, _manifest = self._boot_bundle(
+                    td, binary=binary, return_abi=options.get("return_abi", self.probe)
+                )
+                out = Path(td) / "boot.json"
+                with (
+                    mock.patch.object(
+                        tc, "_gate", return_value={"status": "ready", "exit_code": 0}
+                    ),
+                    mock.patch.object(
+                        tc.boot,
+                        "identify",
+                        return_value=(
+                            LEGACY_SYMBOLS,
+                            {"sha256": tl.sha256_hex(binary)},
+                        ),
+                    ),
+                    mock.patch.object(
+                        tc.boot,
+                        "launch",
+                        side_effect=AssertionError("must not launch"),
+                    ),
+                ):
+                    code = tc.main(
+                        [
+                            "boot",
+                            "--bundle",
+                            str(bundle),
+                            "--work",
+                            str(Path(td) / "work"),
+                            "--prelink",
+                            str(Path(td) / "prelink"),
+                            "--cache",
+                            str(Path(td) / "cache"),
+                            "--repeat",
+                            "2",
+                            "--json",
+                            str(out),
+                        ]
+                    )
+                self.assertEqual(code, 3, reason)
+                saved = json.loads(out.read_text())
+                self.assertEqual(saved["status"], "not-run")
+                self.assertEqual(saved["runs"], [])
+                self.assertIn(reason.split(":")[0], saved["reason"])
+        with tempfile.TemporaryDirectory() as td:
+            binary = legacy_image()
+            bundle, _manifest = self._boot_bundle(
+                td,
+                binary=binary,
+                return_abi=self.probe,
+                manifest_update=lambda manifest: manifest["checkpoints"].pop(
+                    "__amfi_interface__"
+                ),
+            )
+            out = Path(td) / "boot.json"
+            with (
+                mock.patch.object(
+                    tc, "_gate", return_value={"status": "ready", "exit_code": 0}
+                ),
+                mock.patch.object(
+                    tc.boot,
+                    "identify",
+                    return_value=(LEGACY_SYMBOLS, {"sha256": tl.sha256_hex(binary)}),
+                ),
+                mock.patch.object(
+                    tc.boot, "launch", side_effect=AssertionError("must not launch")
+                ),
+            ):
+                code = tc.main(
+                    [
+                        "boot",
+                        "--bundle",
+                        str(bundle),
+                        "--work",
+                        str(Path(td) / "work"),
+                        "--prelink",
+                        str(Path(td) / "prelink"),
+                        "--cache",
+                        str(Path(td) / "cache"),
+                        "--repeat",
+                        "2",
+                        "--json",
+                        str(out),
+                    ]
+                )
+            self.assertEqual(code, 3)
+            self.assertIn(
+                "missing-interface-source", json.loads(out.read_text())["reason"]
+            )
+
+    def test_compare_ignores_scope_key(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = make_bundle(td, "baseline")[1]
+            base = make_run(manifest, "normal", 1)
+            view = tl._stable_view(base)
+            scoped = copy.deepcopy(base)
+            scoped["target_tc_return_scope"] = "amfi-extension-start"
+            self.assertEqual(tl._stable_view(scoped), view)
+
+    def test_new_parameters_are_default_off(self):
+        for func in (image4_boot.run, image4_boot.summarize):
+            parameters = inspect.signature(func).parameters
+            if "fault_rules" in parameters:
+                self.assertIsNone(parameters["fault_rules"].default)
+            if "on_stage" in parameters:
+                self.assertIsNone(parameters["on_stage"].default)
+        self.assertIsNone(
+            inspect.signature(image4_boot.run).parameters["on_stage"].default
+        )
+        self.assertIsNone(
+            inspect.signature(image4_boot.summarize).parameters["fault_rules"].default
+        )
+        parameters = inspect.signature(boot.launch).parameters
+        self.assertIsNone(parameters["after_entry_seconds"].default)
+        self.assertIsNone(parameters["on_launch"].default)
+        parameters = inspect.signature(boot.capture).parameters
+        self.assertIsNone(parameters["after_entry_seconds"].default)
+        self.assertIsNone(parameters["on_launch"].default)
+        self.assertIsNone(
+            inspect.signature(tc._build_run).parameters["fault_rules"].default
+        )
 
 
 class TrustcacheCommitBinding(unittest.TestCase):

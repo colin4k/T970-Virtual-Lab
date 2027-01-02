@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import boot_evidence
 import image4_collection
 import linked_boot as boot
 import prelink_trace
@@ -22,6 +23,124 @@ PROFILE = (*STAGES, "model")
 REGISTER = "_img4_interface_register"
 TRUST = "_trust_cache_runtime_init"
 CORE = "com.apple.kec.corecrypto"
+
+GUARD_PANICS = boot_evidence.GUARD_PANICS
+
+
+def amfi_interface_rel(meta):
+    """AMFI interface offset from the build metadata or the manifest checkpoint."""
+    rel = meta.get("amfi_interface_rel") if isinstance(meta, dict) else None
+    if not isinstance(rel, int) or isinstance(rel, bool):
+        checkpoints = meta.get("checkpoints") if isinstance(meta, dict) else None
+        if isinstance(checkpoints, dict):
+            rel = checkpoints.get("__amfi_interface__")
+    require(
+        isinstance(rel, int) and not isinstance(rel, bool), "missing-interface-source"
+    )
+    return rel
+
+
+def fault_rules(member, sy, meta):
+    """Resolve the fault rules and the interface source before any launch."""
+    require(isinstance(meta, dict), "missing-interface-source")
+    amfi_interface_rel(meta)
+    probe = meta.get("return_abi")
+    require(isinstance(probe, dict), "abi-invalid: return ABI probe missing")
+    return boot_evidence.resolve_fault_rules(member, sy, probe)
+
+
+def registration_reason(name, regs, pending, events, interface, registration):
+    """Semantic code of one Image4 registration event, or None when valid."""
+    if pending != IMAGE4:
+        return "register-owner"
+    if regs.get("X00") != interface:
+        return "register-interface"
+    if regs.get("X30") != registration:
+        return "register-return"
+    if name in events:
+        return "register-duplicate"
+    return None
+
+
+def attribute_stop(trace, rows, binary, rules, events):
+    """Attribute a legacy fault stop through the shared BR-4 checks."""
+    if not rows or not isinstance(rules, dict):
+        return None
+    details = fault_details(trace, rows)
+    if not isinstance(details, dict):
+        return None
+    relative = details["elr"] - VA
+    opcode = (
+        struct.unpack_from("<I", binary, relative)[0]
+        if 0 <= relative and relative + 4 <= len(binary)
+        else None
+    )
+    regs = next((r for n, r, _ in reversed(rows) if n.startswith("vector-")), {})
+    attributed = boot_evidence.attribute_fault(
+        {**details, "opcode": opcode, "regs": regs}, rules, events
+    )
+    return attributed["category"] if attributed["known_site"] else None
+
+
+def validate_tree(data):
+    """Validate the canonical little-endian template ADT tree.
+
+    Returns None when valid, otherwise a stable reason code: ``adt-truncated``,
+    ``adt-alignment``, ``adt-order`` or ``adt-count``.
+    """
+    if not isinstance(data, (bytes, bytearray)) or len(data) < 8:
+        return "adt-truncated"
+    end = len(data)
+
+    def parse_node(pos):
+        if pos + 8 > end:
+            return pos, "adt-truncated"
+        if pos % 4:
+            return pos, "adt-alignment"
+        nprops, nchildren = struct.unpack_from("<II", data, pos)
+        pos += 8
+        names = []
+        for _ in range(nprops):
+            if pos % 4:
+                return pos, "adt-alignment"
+            if pos + 36 > end:
+                return pos, "adt-truncated"
+            raw = bytes(data[pos : pos + 32])
+            name = raw.split(b"\0", 1)[0]
+            if (
+                not name
+                or any(byte < 0x20 or byte > 0x7E for byte in name)
+                or raw[len(name) :].strip(b"\0")
+            ):
+                return pos, "adt-alignment"
+            length = struct.unpack_from("<I", data, pos + 32)[0]
+            value_end = pos + 36 + length
+            padded = pos + 36 + ((length + 3) & ~3)
+            if padded > end:
+                return pos, "adt-truncated"
+            if any(data[value_end:padded]):
+                return pos, "adt-alignment"
+            text = name.decode("ascii")
+            if names and text <= names[-1]:
+                return pos, "adt-order"
+            names.append(text)
+            pos = padded
+        for _ in range(nchildren):
+            pos, reason = parse_node(pos)
+            if reason:
+                return pos, reason
+        return pos, None
+
+    end_pos, reason = parse_node(0)
+    if reason:
+        return reason
+    if end_pos != end:
+        if end_pos % 4:
+            return "adt-alignment"
+        if any(data[end_pos:end]):
+            return "adt-count"
+        return "adt-alignment"
+    return None
 
 
 def bank(work):
@@ -135,7 +254,9 @@ def checkpoints(sy, binary, points, extra=()):
     return watch
 
 
-def summarize(rows, watch, binary, interface, meta, trace, extra_events=()):
+def summarize(
+    rows, watch, binary, interface, meta, trace, extra_events=(), *, fault_rules=None
+):
     names = [n for n, _, _ in rows]
     require(
         names[:7]
@@ -165,10 +286,8 @@ def summarize(rows, watch, binary, interface, meta, trace, extra_events=()):
             pending = None
         elif n == REGISTER:
             require(
-                pending == IMAGE4
-                and r["X00"] == interface
-                and r["X30"] == registration
-                and REGISTER not in events,
+                registration_reason(n, r, pending, events, interface, registration)
+                is None,
                 "invalid Image4 registration",
             )
         elif n == "image4.return":
@@ -180,7 +299,7 @@ def summarize(rows, watch, binary, interface, meta, trace, extra_events=()):
             require(
                 results.get(AMFI) == 0
                 and "amfi_policy" in events
-                and r["X00"] == VA + 0xA69F30
+                and r["X00"] == VA + amfi_interface_rel(meta)
                 and watch.get(r["X30"]) == "amfi.return"
                 and n not in events,
                 "invalid AMFI registration",
@@ -217,20 +336,8 @@ def summarize(rows, watch, binary, interface, meta, trace, extra_events=()):
             *extra_events,
         ):
             events.append(n)
-    if not panic:
-        faults = re.findall(
-            r"with ESR .*?\n\.\.\.with FAR (0x[0-9a-f]+)\n.*?\n\.\.\.with ELR (0x[0-9a-f]+)",
-            trace[: rows[-1][2]],
-        )
-        if faults and tuple(int(x, 16) for x in faults[-1]) == (0, VA + 0x12CFF20):
-            panic = "null-iokit-node"
-        if (
-            faults
-            and int(faults[-1][1], 16) == VA + 0x14675FC
-            and "_load_static_trust_cache" in events
-            and "amfi.return" in events
-        ):
-            panic = "static-cache-search-fault"
+    if not panic and fault_rules is not None:
+        panic = attribute_stop(trace, rows, binary, fault_rules, events)
     require(panic, "unclassified stop")
     return {
         "events": events,
@@ -280,6 +387,7 @@ def run(
     observer=None,
     extra_points=(),
     extra_events=(),
+    on_stage=None,
 ):
     with tempfile.TemporaryDirectory() as td:
         member, (binary, points, interface, meta) = image4_collection.prepare(
@@ -287,6 +395,7 @@ def run(
         )
         sy, info = boot.identify(member, "chained")
         require(info["sha256"] == meta["member_sha256"], "changed member")
+        rules = fault_rules(member.read_bytes(), sy, meta)
         watch = checkpoints(sy, binary, points, extra_points)
         props = bank(work)
         observations = []
@@ -304,20 +413,37 @@ def run(
             )
             rows, _ = boot.read_frames(serial, trace, watch, sy)
             result = summarize(
-                rows, watch, binary, interface, meta, trace, extra_events
+                rows,
+                watch,
+                binary,
+                interface,
+                meta,
+                trace,
+                extra_events,
+                fault_rules=rules,
             )
             observations.append({"stage": stage, "environment": env, **result})
+            if on_stage is not None:
+                on_stage(
+                    {
+                        "stage": stage,
+                        "stop": result["stop"],
+                        "environment": env,
+                        "observation": result,
+                    }
+                )
             print(stage, result["stop"], flush=True)
     return {"build": meta, "observations": observations}
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    """Command line entry: same arguments, output lines and exit codes."""
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ("work", "prelink", "cache", "json"):
         p.add_argument("--" + arg, type=Path, required=True)
     p.add_argument("--stage", action="append", choices=PROFILE)
     p.add_argument("--early-amfi", action="store_true")
-    args = p.parse_args()
+    args = p.parse_args(argv)
     require(
         not args.json.exists() and args.json.parent.is_dir(),
         "use a new report path in an existing directory",
@@ -332,3 +458,8 @@ if __name__ == "__main__":
     with args.json.open("x") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

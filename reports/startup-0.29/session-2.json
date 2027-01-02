@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "kind": "session_public",
+  "session_id": "session-2",
+  "matrix_id": "p1",
+  "matrix_sha256": null,
+  "status": "not-run",
+  "reason": "private steps (step-0 prerequisites, Q1 rebuild of six pieces, step-6 two independent sessions, step-7 final report) are not part of the offline implementation segment",
+  "completed": 0,
+  "coverage": [],
+  "coverage_missing": [
+    "returned",
+    "rejected",
+    "exception",
+    "timeout"
+  ],
+  "coverage_sources": [],
+  "tc_return": "not-observed",
+  "exit_code": null,
+  "rows": {}
+}

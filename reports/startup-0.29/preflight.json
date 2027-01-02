@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "kind": "admission",
+  "status": "not-run",
+  "decision": "refused",
+  "reason": "input-missing",
+  "exit_code": 3,
+  "started": false,
+  "launches": 0,
+  "items": [],
+  "checks": {},
+  "notes": [
+    "private walk-through of step-0 and preflight is deferred"
+  ]
+}
