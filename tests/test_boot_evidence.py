@@ -20,6 +20,13 @@ TEXT_END = TEXT_START + TEXT_SIZE
 MODULE_ENTRY = 0x1800
 MODULE_RETURN = 0x1014
 OUTER_RETURN = 0x1184
+INTERFACE_REL = 0x1FF0
+FIELD_OFFSET = 0x10
+ENTRY_SP = BASE + 0x8000
+OTHER_SP = BASE + 0x9000
+ADRP_INTERFACE = 0x90000000
+ADD_INTERFACE = 0x91000000 | (0xFF0 << 10)
+LDR_FIELD = 0xF9400000 | ((FIELD_OFFSET // 8) << 10)
 
 
 def ldr_word(width, imm12, rt, rn):
@@ -134,6 +141,9 @@ def default_image():
     words = [
         (SEARCH_SITE, SEARCH_OPCODE),
         (IOKIT_SITE, IOKIT_OPCODE),
+        (0x1000, ADRP_INTERFACE),
+        (0x1004, ADD_INTERFACE),
+        (0x100C, LDR_FIELD),
         (0x1010, BLR_WORD),
         (0x1180, OUTER_CALL_WORD),
         (0x2440, 0xD503201F),
@@ -202,6 +212,7 @@ def default_ranges(**overrides):
             "end_rel": OUTER_END,
         },
         "module_symbol": "_AMFI",
+        "interface_rel": INTERFACE_REL,
         "relocations": [
             {"symbol": "_AMFI", "site_rel": 0x2000, "target_rel": MODULE_ENTRY}
         ],
@@ -215,25 +226,33 @@ COLLECTION = bytes(0x2000)
 SITES = be.static_load_sites(IMAGE, COLLECTION, default_ranges())
 
 
-def entry_frame(x30=None, **extra_regs):
-    regs = {"X30": BASE + MODULE_RETURN if x30 is None else x30}
+def entry_frame(x30=None, sp=ENTRY_SP, **extra_regs):
+    regs = {"X30": BASE + MODULE_RETURN if x30 is None else x30, "SP": sp}
     regs.update(extra_regs)
     return {"name": be.MODULE_ENTRY_NAME, "regs": regs}
 
 
-def return_frame(raw=0, x30=None):
-    regs = {"X30": BASE + MODULE_RETURN if x30 is None else x30}
+def return_frame(raw=0, x30=None, sp=ENTRY_SP, offset_rel=MODULE_RETURN):
+    regs = {"X30": BASE + MODULE_RETURN if x30 is None else x30, "SP": sp}
     if raw is not None:
         regs["X00"] = raw
-    return {"name": be.MODULE_RETURN_NAME, "regs": regs}
+    return {"name": be.MODULE_RETURN_NAME, "regs": regs, "offset_rel": offset_rel}
 
 
 def successful_frames(raw=0):
     return [
-        {"name": "_load_static_trust_cache", "regs": {"X30": BASE + OUTER_RETURN}},
+        {
+            "name": "_load_static_trust_cache",
+            "regs": {"X30": BASE + OUTER_RETURN, "SP": ENTRY_SP},
+            "offset_rel": OUTER_START,
+        },
         entry_frame(),
         return_frame(raw),
-        {"name": "outer.return", "regs": {"X30": BASE + OUTER_RETURN}},
+        {
+            "name": "outer.return",
+            "regs": {"X30": BASE + OUTER_RETURN, "SP": ENTRY_SP},
+            "offset_rel": OUTER_RETURN,
+        },
     ]
 
 
@@ -478,17 +497,39 @@ class FaultAttribution(unittest.TestCase):
 
 
 class StaticLoadSites(unittest.TestCase):
-    """AC-R3-14: unique call site, relocation entry, outer candidates."""
+    """AC-R3-14 / AC-R4-81: complete candidate set, proof and outer returns."""
 
     def test_sites(self):
+        self.assertEqual(SITES["outer_entry"], OUTER_START)
+        self.assertEqual(SITES["module_entry"], MODULE_ENTRY)
+        self.assertEqual(SITES["field_offset"], FIELD_OFFSET)
+        self.assertEqual(SITES["outer_returns"], [OUTER_RETURN])
         self.assertEqual(
-            SITES,
-            {
-                "outer_entry": OUTER_START,
-                "module_entry": MODULE_ENTRY,
-                "module_return": MODULE_RETURN,
-                "outer_returns": [OUTER_RETURN],
-            },
+            SITES["callsites"],
+            [
+                {
+                    "callsite_id": "cs-1",
+                    "call_rel": 0x1010,
+                    "return_rel": MODULE_RETURN,
+                    "function_offset": 0x10,
+                    "return_shared": False,
+                }
+            ],
+        )
+        digest = SITES["callsites_sha256"]
+        self.assertIsInstance(digest, str)
+        self.assertEqual(len(digest), 64)
+        self.assertEqual(
+            digest,
+            be.canonical_digest(
+                {
+                    "outer_entry": OUTER_START,
+                    "outer_end": OUTER_END,
+                    "module_entry": MODULE_ENTRY,
+                    "field_offset": FIELD_OFFSET,
+                    "callsites": SITES["callsites"],
+                }
+            ),
         )
 
     def test_rejections(self):
@@ -497,11 +538,33 @@ class StaticLoadSites(unittest.TestCase):
         no_call = build_macho(sections, symbols, None, ())
         with self.assertRaisesRegex(ValueError, "callsite-count"):
             be.static_load_sites(no_call, COLLECTION, default_ranges())
-        two_calls = build_macho(
-            sections, symbols, None, ((0x1010, BLR_WORD), (0x1020, BLR_WORD))
+        unproven = build_macho(
+            sections,
+            symbols,
+            None,
+            (
+                (0x1000, ADRP_INTERFACE),
+                (0x1004, ADD_INTERFACE),
+                (0x100C, LDR_FIELD),
+                (0x1010, BLR_WORD),
+                (0x1020, 0xD63F0000 | (1 << 5)),
+            ),
         )
-        with self.assertRaisesRegex(ValueError, "callsite-count"):
-            be.static_load_sites(two_calls, COLLECTION, default_ranges())
+        with self.assertRaisesRegex(ValueError, "callsite-unresolved"):
+            be.static_load_sites(unproven, COLLECTION, default_ranges())
+        wrong_offset = build_macho(
+            sections,
+            symbols,
+            None,
+            (
+                (0x1000, ADRP_INTERFACE),
+                (0x1004, ADD_INTERFACE),
+                (0x100C, 0xF9400C00),
+                (0x1010, BLR_WORD),
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "callsite-unresolved"):
+            be.static_load_sites(wrong_offset, COLLECTION, default_ranges())
         for bad in (
             [{"symbol": "_AMFI", "site_rel": 0x2002, "target_rel": MODULE_ENTRY}],
             [{"symbol": "_AMFI", "site_rel": 0x2000, "target_rel": 0x9000}],
@@ -512,6 +575,10 @@ class StaticLoadSites(unittest.TestCase):
                 be.static_load_sites(IMAGE, COLLECTION, default_ranges(relocations=bad))
         with self.assertRaisesRegex(ValueError, "relocation-invalid"):
             be.static_load_sites(IMAGE, b"", default_ranges())
+        ranges = default_ranges()
+        ranges.pop("interface_rel")
+        with self.assertRaisesRegex(ValueError, "relocation-invalid"):
+            be.static_load_sites(IMAGE, COLLECTION, ranges)
         with self.assertRaisesRegex(ValueError, "range-invalid"):
             be.static_load_sites(
                 IMAGE,
@@ -530,6 +597,42 @@ class StaticLoadSites(unittest.TestCase):
                     }
                 ),
             )
+
+    def test_multiple_candidates_and_shared_return(self):
+        sections = [("__TEXT_EXEC", "__text", TEXT_START, TEXT_SIZE)]
+        symbols = [("_load_static_trust_cache", OUTER_START, 1)]
+        branch_back = 0x14000000 | (((MODULE_RETURN - 0x103C) // 4) & 0x03FFFFFF)
+        image = build_macho(
+            sections,
+            symbols,
+            None,
+            (
+                (0x1000, ADRP_INTERFACE),
+                (0x1004, ADD_INTERFACE),
+                (0x100C, LDR_FIELD),
+                (0x1010, BLR_WORD),
+                (0x1020, ADRP_INTERFACE),
+                (0x1024, ADD_INTERFACE),
+                (0x102C, LDR_FIELD),
+                (0x1030, BLR_WORD),
+                (0x103C, branch_back),
+            ),
+        )
+        sites = be.static_load_sites(image, COLLECTION, default_ranges())
+        self.assertEqual(len(sites["callsites"]), 2)
+        self.assertEqual(
+            [item["callsite_id"] for item in sites["callsites"]], ["cs-1", "cs-2"]
+        )
+        self.assertEqual(
+            [item["return_rel"] for item in sites["callsites"]], [0x1014, 0x1034]
+        )
+        self.assertEqual(
+            [item["function_offset"] for item in sites["callsites"]], [0x10, 0x30]
+        )
+        self.assertEqual(
+            [item["return_shared"] for item in sites["callsites"]], [True, False]
+        )
+        self.assertNotEqual(sites["callsites_sha256"], SITES["callsites_sha256"])
 
     def test_named_import_aliases_are_rejected(self):
         ranges = default_ranges(
@@ -583,21 +686,35 @@ class PairingAndClosure(unittest.TestCase):
         self.assertEqual(call["outcome"], "unknown")
         self.assertEqual(call["unknown_reason"], "return-value-missing")
         self.assertEqual(result["evidence_status"], "incomplete")
-        # invalid W0 (out of range) is treated the same way
+        # X23: high bits of X0 do not invalidate W0 (low 32 bits are used)
         frames = successful_frames()
         frames[2] = return_frame(1 << 40)
         call = self.classify(frames, fault=fault_search())["calls"][0]
-        self.assertIsNone(call["raw_return"])
-        self.assertEqual(call["unknown_reason"], "return-value-missing")
+        self.assertEqual(call["raw_return"], 0)
+        self.assertEqual(call["outcome"], "returned")
+        self.assertTrue(call["returned"])
+        frames = successful_frames()
+        frames[2] = return_frame((1 << 33) | raw_return(0x24))
+        call = self.classify(frames, fault=fault_search())["calls"][0]
+        self.assertEqual(call["raw_return"], raw_return(0x24))
+        self.assertEqual(call["outcome"], "rejected")
 
     def test_extension_start_return_is_not_load_module_success(self):
         frames = [
-            {"name": "_load_static_trust_cache", "regs": {"X30": BASE + OUTER_RETURN}},
+            {
+                "name": "_load_static_trust_cache",
+                "regs": {"X30": BASE + OUTER_RETURN, "SP": ENTRY_SP},
+                "offset_rel": OUTER_START,
+            },
             {
                 "name": "amfi.start-return",
                 "regs": {"X00": 0, "X30": BASE + MODULE_RETURN},
             },
-            {"name": "outer.return", "regs": {"X30": BASE + OUTER_RETURN}},
+            {
+                "name": "outer.return",
+                "regs": {"X30": BASE + OUTER_RETURN, "SP": ENTRY_SP},
+                "offset_rel": OUTER_RETURN,
+            },
         ]
         result = self.classify(frames, panic=panic_missing_model())
         self.assertEqual(result["calls"], [])
@@ -612,8 +729,9 @@ class PairingAndClosure(unittest.TestCase):
         result = self.classify(frames)
         self.assertEqual(result["calls"][0]["closure"], "conflict")
         self.assertFalse(result["calls"][0]["caller_ok"])
+        self.assertEqual(result["calls"][0]["callsite_status"], "unlisted")
         self.assertEqual(result["evidence_status"], "conflict")
-        self.assertIn("caller-conflict", result["conflict_reasons"])
+        self.assertIn("callsite-unlisted", result["conflict_reasons"])
         # reversed order
         frames = [
             {"name": "_load_static_trust_cache", "regs": {"X30": BASE + OUTER_RETURN}},
@@ -634,7 +752,11 @@ class PairingAndClosure(unittest.TestCase):
         self.assertEqual(result["evidence_status"], "conflict")
         # outer return caller not in candidates
         frames = successful_frames()
-        frames[3] = {"name": "outer.return", "regs": {"X30": BASE + 0x1F00}}
+        frames[3] = {
+            "name": "outer.return",
+            "regs": {"X30": BASE + OUTER_RETURN, "SP": ENTRY_SP},
+            "offset_rel": 0x1F00,
+        }
         result = self.classify(frames)
         self.assertEqual(result["outer_status"], "conflict")
         self.assertEqual(result["evidence_status"], "conflict")
@@ -869,7 +991,7 @@ class CompletionRules(unittest.TestCase):
             row=row_spec("none", "missing-model", "n/a"),
         )
         self.assertEqual(result["first_hit"], "B-1")
-        self.assertEqual(result["incomplete_reason"], "caller-conflict")
+        self.assertEqual(result["incomplete_reason"], "callsite-unlisted")
         self.assertTrue(result["stop_session"])
         self.assertFalse(result["row_complete"])
 
@@ -955,7 +1077,7 @@ class CompletionRules(unittest.TestCase):
             be.run_coverage({"matrix": True, **result}), ["returned", "exception"]
         )
         # 2) missing W0: still module-returned, B-5a with empty value
-        for raw in (None, 1 << 40):
+        for raw in (None,):
             frames = [successful_frames()[0], entry_frame(), return_frame(raw)]
             result = evaluate(
                 frames,
@@ -1402,6 +1524,441 @@ class CrossCases(unittest.TestCase):
             (result["first_hit"], result["incomplete_reason"]), ("B-5b", "unknown-code")
         )
         self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+
+
+class R4Callsites(unittest.TestCase):
+    """AC-R4-72 to AC-R4-80 and AC-R4-83: candidate resolution and pairing."""
+
+    def three_sites(self, shared_rel=None):
+        sections = [("__TEXT_EXEC", "__text", TEXT_START, TEXT_SIZE)]
+        symbols = [("_load_static_trust_cache", 0x1000, 1)]
+        words = []
+        for base in (0x1000, 0x1020, 0x1040):
+            words.extend(
+                [
+                    (base, ADRP_INTERFACE),
+                    (base + 4, ADD_INTERFACE),
+                    (base + 12, LDR_FIELD),
+                    (base + 16, BLR_WORD),
+                ]
+            )
+        outer_call = 0x94000000 | (((0x1000 - 0x1100) // 4) & 0x03FFFFFF)
+        words.append((0x1100, outer_call))
+        if shared_rel is not None:
+            words.append(
+                (
+                    0x1060,
+                    0x14000000 | (((shared_rel - 0x1060) // 4) & 0x03FFFFFF),
+                )
+            )
+        image = build_macho(sections, symbols, None, words)
+        ranges = default_ranges(
+            outer={
+                "symbol": "_load_static_trust_cache",
+                "start_rel": 0x1000,
+                "end_rel": 0x1080,
+            }
+        )
+        return be.static_load_sites(image, COLLECTION, ranges)
+
+    RETURNS = (0x1014, 0x1034, 0x1054)
+
+    def outer_frame(self):
+        return {
+            "name": "_load_static_trust_cache",
+            "regs": {"X30": BASE + 0x1104, "SP": ENTRY_SP},
+            "offset_rel": 0x1000,
+        }
+
+    def entry(self, x30_rel, sp=ENTRY_SP):
+        return {
+            "name": be.MODULE_ENTRY_NAME,
+            "regs": {"X30": BASE + x30_rel, "SP": sp},
+        }
+
+    def ret(self, raw, rel, x30=None, sp=ENTRY_SP):
+        regs = {"X30": BASE + rel if x30 is None else x30, "SP": sp}
+        if raw is not None:
+            regs["X00"] = raw
+        return {"name": be.MODULE_RETURN_NAME, "regs": regs, "offset_rel": rel}
+
+    def status(self, **overrides):
+        status = {
+            "entered_kernel": True,
+            "finished": True,
+            "trace_complete": True,
+            "terminal_record": True,
+            "observed_points": list(self.RETURNS),
+            "run_id": "run-1",
+        }
+        status.update(overrides)
+        return status
+
+    def run_case(self, sites, frames, fault, panic, status, row, abi=ABI):
+        classified = be.classify_run(
+            frames, fault, panic, sites, status, rules=RULES, abi=abi
+        )
+        result = dict(classified)
+        result.update(be.evaluate_row(classified, row))
+        return result
+
+    def rsv_row(self):
+        return row_spec(
+            "must-return", "loadModule 返回后 exception", "optional", row_id="rsv-model"
+        )
+
+    def test_x15_each_candidate_matched(self):
+        sites = self.three_sites()
+        self.assertEqual(
+            [item["callsite_id"] for item in sites["callsites"]],
+            ["cs-1", "cs-2", "cs-3"],
+        )
+        for index, rel in enumerate(self.RETURNS):
+            frames = [self.outer_frame(), self.entry(rel), self.ret(raw_return(0), rel)]
+            result = self.run_case(
+                sites, frames, fault_search(), None, self.status(), self.rsv_row()
+            )
+            self.assertTrue(result["row_complete"], index)
+            call = result["calls"][0]
+            self.assertEqual(call["callsite_id"], f"cs-{index + 1}")
+            self.assertEqual(call["callsite_status"], "matched")
+            self.assertEqual(call["outcome"], "returned")
+            executed = {item["callsite_id"] for item in result["calls"]}
+            self.assertEqual(executed, {f"cs-{index + 1}"})
+            self.assertEqual(
+                be.run_coverage({"matrix": True, **result}),
+                ["returned", "exception"],
+            )
+
+    def test_x16_wrong_return_or_sp_conflicts(self):
+        sites = self.three_sites()
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(0, self.RETURNS[1]),
+        ]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(result["first_hit"], "B-1")
+        self.assertEqual(result["incomplete_reason"], "return-conflict")
+        self.assertEqual(result["action"], "stop")
+        self.assertTrue(result["stop_session"])
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(0, self.RETURNS[0], sp=OTHER_SP),
+        ]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(result["incomplete_reason"], "return-conflict")
+        shared = self.three_sites(shared_rel=self.RETURNS[1])
+        self.assertTrue(shared["callsites"][1]["return_shared"])
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(0, self.RETURNS[1]),
+        ]
+        result = self.run_case(
+            shared,
+            frames,
+            fault_search(),
+            None,
+            self.status(observed_points=list(self.RETURNS)),
+            self.rsv_row(),
+        )
+        self.assertEqual(result["first_hit"], "B-1")
+        self.assertEqual(result["incomplete_reason"], "return-conflict")
+
+    def test_x17_unlisted_or_multiple_matches(self):
+        sites = self.three_sites()
+        frames = [self.outer_frame(), self.entry(0x1044), self.ret(0, 0x1044)]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(result["first_hit"], "B-1")
+        self.assertEqual(result["incomplete_reason"], "callsite-unlisted")
+        call = result["calls"][0]
+        self.assertEqual(call["callsite_status"], "unlisted")
+        self.assertEqual(call["closure"], "conflict")
+        self.assertIsNone(call["callsite_id"])
+        # two candidates sharing a return point is refused as unlisted
+        bad = dict(sites)
+        bad["callsites"] = [dict(sites["callsites"][0]), dict(sites["callsites"][0])]
+        bad["callsites"][1]["callsite_id"] = "cs-2"
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(0, self.RETURNS[0]),
+        ]
+        result = self.run_case(
+            bad, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(result["first_hit"], "B-1")
+        self.assertEqual(result["incomplete_reason"], "callsite-unlisted")
+
+    def test_x18_missing_x30_or_sp(self):
+        sites = self.three_sites()
+        for regs in (
+            {"X30": BASE + self.RETURNS[0]},
+            {"SP": ENTRY_SP},
+            {},
+        ):
+            frames = [
+                self.outer_frame(),
+                {"name": be.MODULE_ENTRY_NAME, "regs": regs},
+            ]
+            result = self.run_case(
+                sites, frames, fault_search(), None, self.status(), self.rsv_row()
+            )
+            self.assertEqual(result["first_hit"], "B-3a", regs)
+            self.assertEqual(result["incomplete_reason"], "callsite-evidence-missing")
+            self.assertEqual(result["action"], "stop-and-report")
+            self.assertTrue(result["stop_session"])
+            call = result["calls"][0]
+            self.assertEqual(call["callsite_status"], "missing")
+            self.assertEqual(call["closure"], "evidence-missing")
+            self.assertEqual(call["unknown_reason"], "callsite-evidence-missing")
+            self.assertIsNone(call["callsite_id"])
+            self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+        # missing call site evidence beats return evidence but not truncation
+        frames = [
+            self.outer_frame(),
+            {"name": be.MODULE_ENTRY_NAME, "regs": {}},
+            {"name": "caller.resume", "regs": {}},
+        ]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(result["first_hit"], "B-3a")
+        result = self.run_case(
+            sites,
+            frames,
+            fault_search(),
+            None,
+            self.status(trace_complete=False),
+            self.rsv_row(),
+        )
+        self.assertEqual(result["first_hit"], "B-2")
+
+    def test_x19_order_conflict_and_shared_pass(self):
+        sites = self.three_sites()
+        frames = [self.outer_frame(), self.ret(0, self.RETURNS[1])]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(result["first_hit"], "B-1")
+        self.assertEqual(result["incomplete_reason"], "order-conflict")
+        shared = self.three_sites(shared_rel=self.RETURNS[1])
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(raw_return(0), self.RETURNS[0]),
+            self.ret(0, self.RETURNS[1]),
+        ]
+        result = self.run_case(
+            shared, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertTrue(result["row_complete"])
+        self.assertEqual(result["first_hit"], "B-9")
+        self.assertNotIn("order-conflict", result["conflict_reasons"])
+        self.assertEqual(
+            be.run_coverage({"matrix": True, **result}), ["returned", "exception"]
+        )
+
+    def test_x20_two_calls_from_two_candidates(self):
+        sites = self.three_sites()
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(raw_return(0), self.RETURNS[0]),
+            self.entry(self.RETURNS[2]),
+            self.ret(raw_return(0), self.RETURNS[2]),
+        ]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertTrue(result["row_complete"])
+        self.assertEqual(
+            [call["callsite_id"] for call in result["calls"]], ["cs-1", "cs-3"]
+        )
+        self.assertEqual(
+            [call["outcome"] for call in result["calls"]], ["returned", "returned"]
+        )
+        self.assertEqual(
+            be.run_coverage({"matrix": True, **result}), ["returned", "exception"]
+        )
+        # repeated use of the same candidate keeps distinct calls and ids
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(raw_return(0), self.RETURNS[0]),
+            self.entry(self.RETURNS[0]),
+            self.ret(raw_return(0x24), self.RETURNS[0]),
+        ]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(len(result["calls"]), 2)
+        self.assertEqual(
+            [call["callsite_id"] for call in result["calls"]], ["cs-1", "cs-1"]
+        )
+        self.assertEqual(result["calls"][1]["outcome"], "rejected")
+        self.assertEqual(
+            be.run_coverage({"matrix": True, **result}),
+            ["returned", "rejected", "exception"],
+        )
+
+    def test_x21_next_entry_same_sp_proves_return(self):
+        sites = self.three_sites()
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.entry(self.RETURNS[1]),
+            self.ret(raw_return(0), self.RETURNS[1]),
+        ]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertEqual(result["first_hit"], "B-4")
+        self.assertEqual(result["incomplete_reason"], "return-evidence-missing")
+        self.assertEqual(result["calls"][0]["closure"], "evidence-missing")
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+
+    def test_x23_signed_x30_and_high_x0(self):
+        sites = self.three_sites()
+        signed = (1 << 63) | (BASE + self.RETURNS[0])
+        high = (0xAB << 32) | raw_return(0x24)
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(high, self.RETURNS[0], x30=signed),
+        ]
+        result = self.run_case(
+            sites, frames, fault_search(), None, self.status(), self.rsv_row()
+        )
+        self.assertTrue(result["row_complete"])
+        call = result["calls"][0]
+        self.assertTrue(call["returned"])
+        self.assertEqual(call["raw_return"], raw_return(0x24))
+        self.assertEqual(call["outcome"], "rejected")
+        self.assertEqual(
+            be.run_coverage({"matrix": True, **result}), ["rejected", "exception"]
+        )
+
+    def test_observation_lists_every_candidate(self):
+        sites = self.three_sites()
+        frames = [self.outer_frame(), self.entry(self.RETURNS[0])]
+        missing_one = self.status(observed_points=list(self.RETURNS[:2]))
+        result = self.run_case(
+            sites,
+            frames,
+            None,
+            panic_missing_model(),
+            missing_one,
+            row_spec("must-not-return", "missing-model", "required"),
+        )
+        self.assertNotEqual(result["calls"][0]["closure"], "not-returned-proven")
+        self.assertEqual(result["first_hit"], "B-4")
+        full = self.status()
+        result = self.run_case(
+            sites,
+            frames,
+            None,
+            panic_missing_model(),
+            full,
+            row_spec("must-not-return", "missing-model", "required"),
+        )
+        self.assertEqual(result["calls"][0]["closure"], "not-returned-proven")
+
+    def test_private_identifiers_not_fabricated(self):
+        source = be.classify_run(
+            [
+                self.outer_frame(),
+                self.entry(self.RETURNS[0]),
+                self.ret(raw_return(0), self.RETURNS[0]),
+            ],
+            fault_search(),
+            None,
+            self.three_sites(),
+            self.status(private_id_missing=["seed_sha256"]),
+            rules=RULES,
+            abi=ABI,
+        )
+        result = dict(source)
+        result.update(be.evaluate_row(source, self.rsv_row()))
+        self.assertEqual(result["first_hit"], "private-id-missing")
+        self.assertEqual(result["incomplete_reason"], "private-id-missing")
+        self.assertEqual(result["action"], "stop-and-report")
+        self.assertFalse(result["row_complete"])
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+        self.assertIn("seed_sha256", result["incomplete_reasons"])
+
+    def test_private_identifiers_secondary_to_first_hit(self):
+        sites = self.three_sites()
+
+        # concurrent with a call site conflict: B-1 keeps its main cause
+        frames = [self.outer_frame(), self.entry(0x1044)]
+        result = self.run_case(
+            sites,
+            frames,
+            fault_search(),
+            None,
+            self.status(
+                private_id_missing=[
+                    "process_launch_id",
+                    "seed_sha256",
+                    "trace_sha256",
+                ]
+            ),
+            self.rsv_row(),
+        )
+        self.assertEqual(result["first_hit"], "B-1")
+        self.assertEqual(result["incomplete_reason"], "callsite-unlisted")
+        for key in ("process_launch_id", "seed_sha256", "trace_sha256"):
+            self.assertIn(key, result["incomplete_reasons"])
+        # concurrent with B-3a
+        frames = [self.outer_frame(), {"name": be.MODULE_ENTRY_NAME, "regs": {}}]
+        result = self.run_case(
+            sites,
+            frames,
+            fault_search(),
+            None,
+            self.status(private_id_missing=["trace_sha256"]),
+            self.rsv_row(),
+        )
+        self.assertEqual(result["first_hit"], "B-3a")
+        self.assertEqual(result["incomplete_reason"], "callsite-evidence-missing")
+        self.assertIn("trace_sha256", result["incomplete_reasons"])
+        # concurrent with B-5a
+        frames = [
+            self.outer_frame(),
+            self.entry(self.RETURNS[0]),
+            self.ret(None, self.RETURNS[0]),
+        ]
+        result = self.run_case(
+            sites,
+            frames,
+            fault_search(),
+            None,
+            self.status(private_id_missing=["process_launch_id"]),
+            self.rsv_row(),
+        )
+        self.assertEqual(result["first_hit"], "B-5a")
+        self.assertEqual(result["incomplete_reason"], "return-value-missing")
+        # concurrent with B-2
+        result = self.run_case(
+            sites,
+            frames,
+            fault_search(),
+            None,
+            self.status(trace_complete=False, private_id_missing=["seed_sha256"]),
+            self.rsv_row(),
+        )
+        self.assertEqual(result["first_hit"], "B-2")
+        self.assertEqual(result["incomplete_reason"], "trace-truncated")
 
 
 class AnchorRules(unittest.TestCase):

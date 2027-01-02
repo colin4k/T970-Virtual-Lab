@@ -85,11 +85,13 @@ EVALUATION_ORDER = (
     "B-1",
     "B-2",
     "B-3",
+    "B-3a",
     "B-4",
     "B-5a",
     "B-5b",
     "B-6",
     "B-7",
+    "private-id-missing",
     "B-8",
     "B-9",
     "B-10",
@@ -470,8 +472,173 @@ def _is_linked_indirect(word):
     return None
 
 
+def _sign_extend(value, bits):
+    sign = 1 << (bits - 1)
+    return (value & (sign - 1)) - (value & sign)
+
+
+def _adrp_target(word, rel):
+    immlo = (word >> 29) & 0x3
+    immhi = (word >> 5) & 0x7FFFF
+    imm = _sign_extend((immhi << 2) | immlo, 21) << 12
+    return ((BASE + rel) & ~0xFFF) + imm
+
+
+def _adr_target(word, rel):
+    immlo = (word >> 29) & 0x3
+    immhi = (word >> 5) & 0x7FFFF
+    imm = _sign_extend((immhi << 2) | immlo, 21)
+    return BASE + rel + imm
+
+
+def _decode_dest_regs(word):
+    """Registers written by one A64 instruction, or an empty set when none."""
+    kind = _is_linked_indirect(word)
+    if kind in ("blr", "blraa", "blraaz"):
+        return {30}
+    if (word & 0xFC000000) == 0x94000000:
+        return {30}
+    op0 = (word >> 25) & 0xF
+    rd = word & 0x1F
+    if op0 in (8, 9):
+        return set() if rd == 31 else {rd}
+    if op0 in (10, 11):
+        if (word & 0xFFF00000) == 0xD5300000:  # MRS
+            return set() if rd == 31 else {rd}
+        return set()
+    if op0 in (5, 13, 15) or op0 in (4, 6, 7, 12, 14):
+        if op0 == 5:
+            return set() if rd == 31 else {rd}
+        # load/store group
+        if (word & 0x3B000000) == 0x18000000:  # literal
+            return {rd} if ((word >> 30) & 0x3) in (0, 1) else set()
+        if (word & 0x3A000000) == 0x28000000:  # load/store pair
+            if (word & 0x00400000) and not (word & 0x04000000):
+                return {rd, (word >> 10) & 0x1F}
+            return set()
+        if (word & 0x3B000000) == 0x39000000 or ((word & 0x3B200000) == 0x38000000):
+            if (word & 0x04000000) == 0 and (word & 0x00400000):
+                return {rd}
+            return set()
+        if (word & 0x00400000) and not (word & 0x04000000):
+            return {rd}
+    return set()
+
+
+def _ldr_imm64(word):
+    """(base_reg, byte_offset) for an unsigned-offset LDR Xt, or None."""
+    if (word & 0xFFC00000) != 0xF9400000:
+        return None
+    return (word >> 5) & 0x1F, ((word >> 10) & 0xFFF) * 8
+
+
+def _add_imm64(word):
+    """(base_reg, immediate) for ADD Xd, Xn, #imm, or None."""
+    if (word & 0xFF800000) != 0x91000000:
+        return None
+    imm = (word >> 10) & 0xFFF
+    if (word >> 22) & 1:
+        imm <<= 12
+    return (word >> 5) & 0x1F, imm
+
+
+def _mov_reg64(word):
+    """Source register for MOV Xd, Xm (ORR Xd, XZR, Xm), or None."""
+    if (word & 0xFFE0FFE0) != 0xAA0003E0:
+        return None
+    return (word >> 16) & 0x1F
+
+
+def _nearest_def(reg, defs, use_rel):
+    best = None
+    for rel, word in defs.get(reg) or []:
+        if rel < use_rel and (best is None or rel > best[0]):
+            best = (rel, word)
+    return best
+
+
+def _resolve_register(reg, defs, data, parsed, use_rel, depth=0):
+    """Resolve a register to ('const', VA) or ('mem', VA) before ``use_rel``."""
+    if reg == 31:
+        return ("const", 0)
+    if depth > 16:
+        return None
+    entry = _nearest_def(reg, defs, use_rel)
+    if entry is None:
+        return None
+    rel, word = entry
+    if (word & 0x9F000000) == 0x90000000:  # ADRP
+        return ("const", _adrp_target(word, rel))
+    if (word & 0x9F000000) == 0x10000000:  # ADR
+        return ("const", _adr_target(word, rel))
+    add = _add_imm64(word)
+    if add is not None:
+        base = _resolve_register(add[0], defs, data, parsed, rel, depth + 1)
+        if base is not None and base[0] == "const":
+            return ("const", base[1] + add[1])
+        return None
+    mov = _mov_reg64(word)
+    if mov is not None:
+        return _resolve_register(mov, defs, data, parsed, rel, depth + 1)
+    ldr = _ldr_imm64(word)
+    if ldr is not None:
+        base = _resolve_register(ldr[0], defs, data, parsed, rel, depth + 1)
+        if base is not None and base[0] in ("const", "mem"):
+            return ("mem", base[1] + ldr[1])
+        return None
+    if (word & 0xFF000000) == 0x58000000:  # LDR Xt, literal
+        imm = _sign_extend((word >> 5) & 0x7FFFF, 19) * 4
+        return ("mem", BASE + rel + imm)
+    return None
+
+
+def _read_u64_at(data, parsed, va):
+    rel = va - BASE
+    if rel < 0:
+        return None
+    offset = _rel_to_offset(parsed, rel)
+    if offset < 0 or offset + 8 > len(data):
+        return None
+    return struct.unpack_from("<Q", data, offset)[0]
+
+
+def _prove_load_sites(data, parsed, instructions, candidate, field_offset, context):
+    """Prove one linked indirect call targets the AMFI loadModule field."""
+    call_rel, _kind, word = candidate
+    target_reg = (word >> 5) & 0x1F
+    defs = context["defs"]
+    entry = _nearest_def(target_reg, defs, call_rel)
+    if entry is None:
+        return False
+    def_rel, def_word = entry
+    ldr = _ldr_imm64(def_word)
+    if ldr is None:
+        return False
+    base_reg, offset = ldr
+    if offset != field_offset:
+        return False
+    value = _resolve_register(base_reg, defs, data, parsed, def_rel)
+    if value is None:
+        return False
+    interface_va = BASE + context["interface_rel"]
+    if value[0] == "const":
+        return value[1] == interface_va
+    if value[0] == "mem":
+        rel = value[1] - BASE
+        if rel in context["interface_sites"]:
+            return True
+        loaded = _read_u64_at(data, parsed, value[1])
+        return loaded == interface_va
+    return False
+
+
 def static_load_sites(member, collection, ranges):
-    """Locate the one static load call site and its outer return candidates."""
+    """Enumerate every linked indirect call and prove the loadModule source.
+
+    Returns the complete candidate set frozen per build.  Any candidate that
+    cannot be proven to load from the AMFI loadModule field refuses the whole
+    group; zero candidates refuse with ``callsite-count``.
+    """
     require(isinstance(ranges, dict), "range-invalid: ranges")
     outer = ranges.get("outer")
     require(isinstance(outer, dict), "range-invalid: outer range")
@@ -497,18 +664,6 @@ def static_load_sites(member, collection, ranges):
         require(offset + 4 <= len(data), "range-invalid: instruction beyond image")
         return struct.unpack_from("<I", data, offset)[0]
 
-    sites = []
-    for offset in range(start, end, 4):
-        word = word_at(offset)
-        kind = _is_linked_indirect(word)
-        if kind is not None:
-            sites.append((offset, kind))
-    require(
-        len(sites) == 1,
-        "callsite-count: expected one linked indirect call in outer range",
-    )
-    call_rel, _kind = sites[0]
-    module_return = call_rel + 4
     relocations = ranges.get("relocations")
     require(isinstance(relocations, list), "relocation-invalid: relocations")
     collection_bytes = (
@@ -518,6 +673,13 @@ def static_load_sites(member, collection, ranges):
     module_symbol = ranges.get("module_symbol")
     require(
         isinstance(module_symbol, str) and module_symbol, "relocation-invalid: symbol"
+    )
+    interface_rel = ranges.get("interface_rel")
+    require(
+        isinstance(interface_rel, int)
+        and not isinstance(interface_rel, bool)
+        and interface_rel >= 0,
+        "relocation-invalid: interface start",
     )
     selected = []
     for entry in relocations:
@@ -539,7 +701,10 @@ def static_load_sites(member, collection, ranges):
         if entry.get("symbol") == module_symbol:
             selected.append(entry)
     require(len(selected) == 1, "relocation-invalid: module entry relocation")
-    module_entry = selected[0]["target_rel"]
+    relocation = selected[0]
+    module_entry = relocation["target_rel"]
+    field_offset = relocation["site_rel"] - interface_rel
+    require(field_offset >= 0, "relocation-invalid: field offset")
     imports = ranges.get("imports")
     if imports is not None:
         require(isinstance(imports, dict), "relocation-invalid: imports")
@@ -555,6 +720,78 @@ def static_load_sites(member, collection, ranges):
                 bound.get("offset_rel") == module_entry,
                 "relocation-invalid: binding offset",
             )
+
+    instructions = []
+    for rel in range(start, end, 4):
+        instructions.append((rel, word_at(rel)))
+    defs = {}
+    for rel, word in instructions:
+        for reg in _decode_dest_regs(word):
+            defs.setdefault(reg, []).append((rel, word))
+    interface_sites = ranges.get("interface_sites")
+    interface_sites = (
+        set(interface_sites) if isinstance(interface_sites, list) else set()
+    )
+    context = {
+        "defs": defs,
+        "interface_rel": interface_rel,
+        "interface_sites": interface_sites,
+    }
+    raw_sites = []
+    for rel, word in instructions:
+        kind = _is_linked_indirect(word)
+        if kind is not None:
+            raw_sites.append((rel, kind, word))
+    require(
+        raw_sites,
+        "callsite-count: no linked indirect call in outer range",
+    )
+    for candidate in raw_sites:
+        ok = _prove_load_sites(
+            data, parsed, instructions, candidate, field_offset, context
+        )
+        if not ok:
+            raise ValueError(
+                f"callsite-unresolved: indirect call at {candidate[0]:#x} is not "
+                "proven to load from the AMFI loadModule field"
+            )
+    raw_sites.sort(key=lambda item: item[0])
+    return_rel_set = {rel + 4 for rel, _k, _w in raw_sites}
+    if len(return_rel_set) != len(raw_sites):
+        raise ValueError("callsite-unresolved: return points are not distinct")
+    shared_targets = set()
+    for rel, word in instructions:
+        if (word & 0xFC000000) == 0x14000000:  # B imm
+            imm = _sign_extend(word & 0x03FFFFFF, 26) * 4
+            shared_targets.add(rel + imm)
+        elif (word & 0xFF000010) == 0x54000000 or (
+            word & 0x7E000000
+        ) == 0x34000000:  # B.cond / CBZ / CBNZ
+            imm = _sign_extend((word >> 5) & 0x7FFFF, 19) * 4
+            shared_targets.add(rel + imm)
+        elif (word & 0x7E000000) == 0x36000000:  # TBZ/TBNZ
+            imm = _sign_extend((word >> 5) & 0x3FFF, 14) * 4
+            shared_targets.add(rel + imm)
+    callsites = []
+    for index, (rel, _kind, _word) in enumerate(raw_sites, start=1):
+        callsites.append(
+            {
+                "callsite_id": f"cs-{index}",
+                "call_rel": rel,
+                "return_rel": rel + 4,
+                "function_offset": rel - start,
+                "return_shared": (rel + 4) in shared_targets,
+            }
+        )
+    callsites_sha256 = canonical_digest(
+        {
+            "outer_entry": start,
+            "outer_end": end,
+            "module_entry": module_entry,
+            "field_offset": field_offset,
+            "callsites": callsites,
+        }
+    )
     outer_returns = []
     for rel, file_offset in _instruction_words(parsed, data):
         word = struct.unpack_from("<I", data, file_offset)[0]
@@ -569,7 +806,9 @@ def static_load_sites(member, collection, ranges):
     return {
         "outer_entry": start,
         "module_entry": module_entry,
-        "module_return": module_return,
+        "field_offset": field_offset,
+        "callsites": callsites,
+        "callsites_sha256": callsites_sha256,
         "outer_returns": outer_returns,
     }
 
@@ -1098,8 +1337,14 @@ def error_registered(decoded, abi):
 
 def _pair_calls(frames, sites, status, terminal):
     base = status.get("base", BASE)
-    module_return = sites.get("module_return")
-    target = None if not isinstance(module_return, int) else base + module_return
+    candidates = sites.get("callsites")
+    candidates = (
+        [item for item in candidates if isinstance(item, dict)]
+        if isinstance(candidates, list)
+        else []
+    )
+    outer_returns = sites.get("outer_returns")
+    outer_returns = outer_returns if isinstance(outer_returns, list) else []
     entry_name = status.get("module_symbol", MODULE_ENTRY_NAME)
     outer_symbol = status.get("outer_symbol", OUTER_SYMBOL)
     observed = status.get("observed_points")
@@ -1108,12 +1353,27 @@ def _pair_calls(frames, sites, status, terminal):
     run_id = status.get("run_id")
     conflicts = []
     calls = []
+    passes = []
     pending = None
     outer_entered = False
     outer_entry_seq = None
     outer_return_seq = None
-    outer_caller = None
-    outer_return_caller = None
+    outer_x30 = None
+    outer_return_rel = None
+    activation = 0
+
+    def is_int(value):
+        return isinstance(value, int) and not isinstance(value, bool)
+
+    def frame_rel(frame):
+        rel = frame.get("offset_rel")
+        return rel if is_int(rel) and rel >= 0 else None
+
+    def note_conflict(reason, index):
+        entry = (reason, index)
+        if entry not in conflicts:
+            conflicts.append(entry)
+
     for index, frame in enumerate(frames):
         require(isinstance(frame, dict), "frame-invalid")
         name = frame.get("name")
@@ -1121,89 +1381,167 @@ def _pair_calls(frames, sites, status, terminal):
         frame_phase = frame.get("phase", phase)
         frame_run = frame.get("run_id", run_id)
         if frame_phase != phase or (run_id is not None and frame_run != run_id):
-            conflicts.append(("order-conflict", index))
+            note_conflict("order-conflict", index)
             continue
         if name == outer_symbol and not outer_entered:
             outer_entered = True
             outer_entry_seq = index
-            outer_caller = regs.get("X30")
+            outer_x30 = regs.get("X30")
+            activation += 1
             continue
         if name == OUTER_RETURN_NAME:
             if not outer_entered or outer_return_seq is not None:
-                conflicts.append(("order-conflict", index))
+                note_conflict("order-conflict", index)
                 continue
             outer_return_seq = index
-            outer_return_caller = regs.get("X30")
+            outer_return_rel = frame_rel(frame)
+            if pending is not None and not pending["returned"]:
+                pending["after_return_event"] = True
             continue
         if name == entry_name:
-            if pending is not None:
-                conflicts.append(("order-conflict", index))
-            caller = regs.get("X30")
-            caller_ok = bool(
-                target is not None and isinstance(caller, int) and caller == target
-            )
-            if not caller_ok:
-                conflicts.append(("caller-conflict", index))
+            sp = regs.get("SP")
+            x30 = regs.get("X30")
+            if pending is not None and not pending["returned"]:
+                if pending.get("callsite_status") == "missing":
+                    pending = None
+                elif (
+                    pending.get("activation") == activation
+                    and is_int(sp)
+                    and is_int(pending.get("entry_sp"))
+                    and sp == pending["entry_sp"]
+                ):
+                    pending["after_return_event"] = True
+                    pending["closure"] = "evidence-missing"
+                    pending["unknown_reason"] = "return-evidence-missing"
+                    pending = None
+                elif pending.get("callsite_status") == "unlisted":
+                    pending = None
+                else:
+                    note_conflict("order-conflict", index)
+                    pending["closure"] = "conflict"
+                    pending["conflict_reason"] = "order-conflict"
+                    pending = None
+            match = None
+            callsite_status = "missing"
+            if is_int(x30) and is_int(sp):
+                rel = x30 - base
+                matched = [c for c in candidates if c.get("return_rel") == rel]
+                if len(matched) == 1:
+                    match = matched[0]
+                    callsite_status = "matched"
+                else:
+                    callsite_status = "unlisted"
+                    note_conflict("callsite-unlisted", index)
             call = {
                 "name": entry_name,
                 "entered": True,
                 "returned": False,
-                "caller_ok": caller_ok,
+                "caller_ok": match is not None,
                 "raw_return": None,
                 "decoded": None,
                 "outcome": "not-called",
                 "reject_kind": None,
                 "closure": None,
+                "callsite_id": match["callsite_id"] if match else None,
+                "callsite_status": callsite_status,
+                "activation": activation,
                 "seq": len(calls),
                 "entry_seq": index,
                 "return_seq": None,
+                "call_rel": match["call_rel"] if match else None,
+                "return_rel": match["return_rel"] if match else None,
+                "function_offset": match["function_offset"] if match else None,
+                "entry_sp": sp if is_int(sp) else None,
                 "unknown_reason": None,
                 "after_return_event": False,
+                "conflict_reason": None,
             }
+            if callsite_status == "unlisted":
+                call["closure"] = "conflict"
+                call["unknown_reason"] = "callsite-unlisted"
+                call["conflict_reason"] = "callsite-unlisted"
+            elif callsite_status == "missing":
+                call["closure"] = "evidence-missing"
+                call["unknown_reason"] = "callsite-evidence-missing"
             calls.append(call)
             pending = call
             continue
         if name == MODULE_RETURN_NAME:
+            rel = frame_rel(frame)
+            matched = [c for c in candidates if c.get("return_rel") == rel]
+            cand = matched[0] if len(matched) == 1 else None
+            shared = bool(cand is not None and cand.get("return_shared"))
             if pending is None or pending["returned"]:
-                conflicts.append(("order-conflict", index))
+                if shared:
+                    passes.append(index)
+                else:
+                    note_conflict("order-conflict", index)
                 continue
-            if frame_phase != pending.get("phase", phase):
-                conflicts.append(("order-conflict", index))
-            caller = regs.get("X30")
-            if target is not None and isinstance(caller, int) and caller != target:
-                conflicts.append(("return-conflict", index))
+            if pending.get("callsite_status") == "missing":
+                pending = None
+                continue
+            if cand is None:
+                note_conflict("order-conflict", index)
+                pending["closure"] = "conflict"
+                pending["conflict_reason"] = "order-conflict"
+                pending = None
+                continue
+            if pending.get("callsite_id") != cand["callsite_id"]:
+                note_conflict("return-conflict", index)
+                pending["closure"] = "conflict"
+                pending["conflict_reason"] = "return-conflict"
+                pending = None
+                continue
+            ret_sp = regs.get("SP")
+            if not (is_int(ret_sp) and ret_sp == pending.get("entry_sp")):
+                note_conflict("return-conflict", index)
+                pending["closure"] = "conflict"
+                pending["conflict_reason"] = "return-conflict"
+                pending = None
+                continue
+            if pending.get("activation") != activation:
+                note_conflict("order-conflict", index)
+                pending["closure"] = "conflict"
+                pending["conflict_reason"] = "order-conflict"
+                pending = None
+                continue
             pending["returned"] = True
             pending["return_seq"] = index
-            raw = regs.get("X00")
-            pending["raw_return"] = (
-                raw
-                if isinstance(raw, int)
-                and not isinstance(raw, bool)
-                and 0 <= raw <= 0xFFFFFFFF
-                else None
-            )
+            pending["closure"] = "returned"
+            x0 = regs.get("X00")
+            pending["raw_return"] = (x0 & 0xFFFFFFFF) if is_int(x0) else None
+            pending["return_x30"] = regs.get("X30")
             pending = None
             continue
+
     for call in calls:
-        if not call["caller_ok"]:
-            call["closure"] = "conflict"
+        if call["closure"] in ("conflict", "returned"):
             continue
         if call["returned"]:
             call["closure"] = "returned"
             continue
+        if call["callsite_status"] == "unlisted":
+            call["closure"] = "conflict"
+            call["unknown_reason"] = "callsite-unlisted"
+            continue
+        if call["callsite_status"] == "missing":
+            call["closure"] = "evidence-missing"
+            call["unknown_reason"] = "callsite-evidence-missing"
+            continue
         later = [
             frame.get("name")
             for frame in frames[call["entry_seq"] + 1 :]
-            if frame.get("name") in RETURN_AFTER_EVENTS
+            if isinstance(frame, dict) and frame.get("name") in RETURN_AFTER_EVENTS
         ]
-        if later:
+        if call["after_return_event"] or later:
             call["after_return_event"] = True
             call["closure"] = "evidence-missing"
+            call["unknown_reason"] = "return-evidence-missing"
             continue
         conditions = {
             "caller": bool(call["caller_ok"]),
-            "observed": isinstance(module_return, int) and module_return in observed,
-            "no_return_evidence": not call["returned"] and not later,
+            "observed": all(c.get("return_rel") in observed for c in candidates),
+            "no_return_evidence": not call["returned"],
             "stop_inside_call": bool(
                 status.get("entered_kernel")
                 and terminal
@@ -1221,14 +1559,17 @@ def _pair_calls(frames, sites, status, terminal):
             call["closure"] = "not-returned-proven"
         else:
             call["closure"] = "evidence-missing"
+            call["unknown_reason"] = "return-evidence-missing"
     return {
         "calls": calls,
         "conflicts": conflicts,
+        "passes": passes,
         "outer_entered": outer_entered,
         "outer_entry_seq": outer_entry_seq,
         "outer_return_seq": outer_return_seq,
-        "outer_caller": outer_caller,
-        "outer_return_caller": outer_return_caller,
+        "outer_x30": outer_x30,
+        "outer_return_rel": outer_return_rel,
+        "outer_returns": outer_returns,
     }
 
 
@@ -1434,10 +1775,12 @@ def classify_run(
                 call["unknown_reason"] = "stopped-in-call"
         elif call["closure"] == "conflict":
             call["outcome"] = "unknown"
-            call["unknown_reason"] = "caller-conflict"
+            call["unknown_reason"] = call.get("conflict_reason") or "caller-conflict"
         elif call["closure"] == "evidence-missing":
             call["outcome"] = "unknown"
-            call["unknown_reason"] = "return-evidence-missing"
+            call["unknown_reason"] = (
+                call.get("unknown_reason") or "return-evidence-missing"
+            )
 
     # load state, outer status and location
     load_state = "not-entered"
@@ -1450,21 +1793,37 @@ def classify_run(
     outer_status = "not-entered"
     if paired["outer_entered"]:
         outer_status = "unresolved"
-        if paired["outer_return_seq"] is not None:
-            caller = paired["outer_return_caller"]
-            candidates = sites.get("outer_returns")
-            candidates = candidates if isinstance(candidates, list) else []
-            if isinstance(caller, int) and caller - base in candidates:
-                if paired["outer_return_seq"] > paired["outer_entry_seq"]:
-                    outer_status = "returned"
-                else:
-                    outer_status = "conflict"
-                    if "order-conflict" not in conflict_reasons:
-                        conflict_reasons.append("order-conflict")
-            else:
+        entry_x30 = paired.get("outer_x30")
+        entry_rel = (
+            entry_x30 - base
+            if isinstance(entry_x30, int) and not isinstance(entry_x30, bool)
+            else None
+        )
+        candidates = paired.get("outer_returns") or []
+        if entry_rel is not None and entry_rel not in candidates:
+            outer_status = "conflict"
+            if "return-conflict" not in conflict_reasons:
+                conflict_reasons.append("return-conflict")
+        elif entry_rel is None:
+            outer_status = (
+                "not-returned"
+                if paired["outer_return_seq"] is None
+                and status.get("finished") is True
+                and status.get("trace_complete", True) is True
+                else "unresolved"
+            )
+        elif paired["outer_return_seq"] is not None:
+            ret_rel = paired.get("outer_return_rel")
+            if ret_rel is None or ret_rel != entry_rel:
                 outer_status = "conflict"
                 if "return-conflict" not in conflict_reasons:
                     conflict_reasons.append("return-conflict")
+            elif paired["outer_return_seq"] > (paired.get("outer_entry_seq") or 0):
+                outer_status = "returned"
+            else:
+                outer_status = "conflict"
+                if "order-conflict" not in conflict_reasons:
+                    conflict_reasons.append("order-conflict")
         elif (
             status.get("finished") is True
             and status.get("trace_complete", True) is True
@@ -1520,15 +1879,26 @@ def classify_run(
         incomplete_reasons.append("observer-interference")
     for call in calls:
         reason = call.get("unknown_reason")
-        if reason in (
+        if call.get("closure") in ("evidence-missing", "returned") and reason in (
+            "callsite-evidence-missing",
             "return-evidence-missing",
             "return-value-missing",
             "unknown-code",
         ):
             incomplete_reasons.append(reason)
+    private_missing = status.get("private_id_missing")
+    private_missing = (
+        [str(name) for name in private_missing]
+        if isinstance(private_missing, list)
+        else []
+    )
+    for name in private_missing:
+        if name not in incomplete_reasons:
+            incomplete_reasons.append(name)
     if unknown_reason is None:
         for reason in incomplete_reasons:
             if reason in (
+                "callsite-evidence-missing",
                 "return-evidence-missing",
                 "return-value-missing",
                 "unknown-code",
@@ -1562,6 +1932,8 @@ def classify_run(
         "unknown_reason": unknown_reason,
         "conflict_reasons": conflict_reasons,
         "incomplete_reasons": incomplete_reasons,
+        "private_id_missing": private_missing,
+        "callsite_pass_events": paired.get("passes") or [],
         "checkpoints": [
             {
                 "seq": index,
@@ -1679,6 +2051,17 @@ def evaluate_row(classified, row):
         return incomplete("B-3", "early-exit")
     if "observer-interference" in reasons:
         return incomplete("B-2", "observer-interference")
+    if any(
+        call.get("closure") == "evidence-missing"
+        and call.get("unknown_reason") == "callsite-evidence-missing"
+        for call in calls
+    ):
+        return incomplete(
+            "B-3a",
+            "callsite-evidence-missing",
+            action="stop-and-report",
+            stop_session=True,
+        )
     if any(call.get("closure") == "evidence-missing" for call in calls):
         return incomplete(
             "B-4",
@@ -1736,6 +2119,13 @@ def evaluate_row(classified, row):
         and location == "required"
     ):
         return incomplete("B-7", "location-unresolved")
+    if classified.get("private_id_missing"):
+        return incomplete(
+            "private-id-missing",
+            "private-id-missing",
+            action="stop-and-report",
+            stop_session=True,
+        )
     # B-8 to B-14 completion
     if module_return == "must-not-return":
         code = "B-8"
@@ -1839,6 +2229,9 @@ def stable_projection(run):
                 "reject_kind": call.get("reject_kind"),
                 "raw_return": call.get("raw_return"),
                 "error": decoded.get("error") if decoded else None,
+                "callsite_id": call.get("callsite_id"),
+                "callsite_status": call.get("callsite_status"),
+                "activation": call.get("activation"),
             }
         )
     checkpoints = []
@@ -1886,6 +2279,7 @@ def input_fingerprint(run):
             "experiment_commit": run.get("experiment_commit"),
             "row_spec_sha256": run.get("row_spec_sha256"),
             "matrix_sha256": run.get("matrix_sha256"),
+            "callsites_sha256": run.get("callsites_sha256"),
             "bundle": {
                 "role": bundle.get("role"),
                 "member_sha256": bundle.get("member_sha256"),
@@ -2186,6 +2580,7 @@ def _spec_matches(row, actual):
         "observer",
         "limits",
         "module_return",
+        "callsites_sha256",
         "required",
         "expected_stop",
         "location",

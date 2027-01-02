@@ -453,7 +453,7 @@ def _expand_limits(row, after_entry_short_ms):
     raise UsageError("unknown row limits template")
 
 
-def freeze_row(row, after_entry_short_ms):
+def freeze_row(row, after_entry_short_ms, callsites_sha256=None):
     require(isinstance(row, dict), "row must be an object")
     template = {
         key: row[key]
@@ -475,6 +475,7 @@ def freeze_row(row, after_entry_short_ms):
         "observer": template["observer"],
         "limits": _expand_limits(row, after_entry_short_ms),
         "module_return": template["module_return"],
+        "callsites_sha256": callsites_sha256,
         "required": template["required"],
         "expected_stop": template["expected_stop"],
         "location": template["location"],
@@ -483,11 +484,21 @@ def freeze_row(row, after_entry_short_ms):
     return spec
 
 
-def freeze_matrix(after_entry_short_ms=None, rows=None, matrix_id=MATRIX_ID):
+def freeze_matrix(
+    after_entry_short_ms=None, rows=None, matrix_id=MATRIX_ID, callsites=None
+):
     """Freeze the matrix templates (default or short limits) into a record."""
     source = list(P1_MATRIX_ROWS if rows is None else rows)
+    callsites = callsites if isinstance(callsites, dict) else {}
     frozen = sorted(
-        (freeze_row(row, after_entry_short_ms) for row in source),
+        (
+            freeze_row(
+                row,
+                after_entry_short_ms,
+                callsites.get(row.get("bundle_role")),
+            )
+            for row in source
+        ),
         key=lambda row: row["row_id"],
     )
     matrix = {
@@ -1132,7 +1143,33 @@ def resolve_build(build):
         "abi": rules["abi"],
         "sites": sites,
         "container": container,
+        "observed_points": build.get("observed_points"),
     }
+
+
+def _required_observation_points(sites):
+    points = set()
+    if isinstance(sites.get("module_entry"), int):
+        points.add(sites["module_entry"])
+    if isinstance(sites.get("outer_entry"), int):
+        points.add(sites["outer_entry"])
+    for item in sites.get("callsites") or []:
+        if isinstance(item.get("return_rel"), int):
+            points.add(item["return_rel"])
+    for item in sites.get("outer_returns") or []:
+        if isinstance(item, int):
+            points.add(item)
+    return points
+
+
+def _resolve_session_builds(build, bundles):
+    """Resolve per-role builds for one session (single build reused for all)."""
+    if isinstance(build, dict) and isinstance(build.get("resolved_roles"), dict):
+        return build["resolved_roles"]
+    if isinstance(build, dict) and isinstance(build.get("roles"), dict):
+        return {role: resolve_build(raw) for role, raw in build["roles"].items()}
+    single = resolve_build(build)
+    return {role: single for role in bundles}
 
 
 # --------------------------------------------------------------- session
@@ -1150,6 +1187,7 @@ def _base_run_record(
             "observer",
             "limits",
             "module_return",
+            "callsites_sha256",
             "required",
             "expected_stop",
             "location",
@@ -1178,6 +1216,7 @@ def _base_run_record(
         "row_spec_sha256": row["row_spec_sha256"],
         "matrix": True,
         "matrix_sha256": matrix["matrix_sha256"],
+        "callsites_sha256": row.get("callsites_sha256"),
         "stage": row["stage"],
         "observer": row["observer"],
         "limits": row["limits"],
@@ -1214,6 +1253,13 @@ def _finalise_run(record, evidence, build, rules, row, abi, sites):
     status.setdefault("run_id", record["run_id"])
     status.setdefault("base", be.BASE)
     frames = evidence.get("frames") or []
+    private = evidence.get("private") or {}
+    missing = [
+        key
+        for key in ("process_launch_id", "seed_sha256", "trace_sha256")
+        if not (isinstance(private.get(key), str) and private.get(key))
+    ]
+    status["private_id_missing"] = missing
     classification = be.classify_run(
         frames,
         evidence.get("fault"),
@@ -1224,7 +1270,6 @@ def _finalise_run(record, evidence, build, rules, row, abi, sites):
         abi=abi,
         row=row,
     )
-    private = evidence.get("private") or {}
     record.update(
         {
             "checkpoints": classification["checkpoints"],
@@ -1243,13 +1288,13 @@ def _finalise_run(record, evidence, build, rules, row, abi, sites):
             "action": classification["action"],
             "incomplete_reasons": classification["incomplete_reasons"],
             "conflict_reasons": classification["conflict_reasons"],
+            "private_id_missing": classification.get("private_id_missing") or [],
+            "callsites_sha256": sites.get("callsites_sha256"),
             "trust_verified": False,
             "private": {
-                "process_launch_id": private.get("process_launch_id")
-                or str(uuid.uuid4()),
-                "seed_sha256": private.get("seed_sha256") or sha256_hex(os.urandom(32)),
-                "trace_sha256": private.get("trace_sha256")
-                or sha256_hex(os.urandom(32)),
+                "process_launch_id": private.get("process_launch_id") or None,
+                "seed_sha256": private.get("seed_sha256") or None,
+                "trace_sha256": private.get("trace_sha256") or None,
                 "trace_ref": private.get("trace_ref") or f"trace-{record['run_id']}",
             },
         }
@@ -1367,20 +1412,19 @@ def run_session(
         atomic_write_json(session_dir / "session.json", record)
         record["admission"] = admission
         return record
-    try:
-        resolved = resolve_build(build)
-    except RefusedError as exc:
+
+    def refuse_session(reason):
         session_dir.mkdir(parents=True)
         refusal = {
             "schema_version": SCHEMA_VERSION,
             "kind": "admission",
             "decision": "refused",
-            "reason": exc.reason,
+            "reason": reason,
             "exit_code": EXIT_NOT_RUN,
             "started": False,
             "launches": 0,
             "items": [],
-            "checks": {},
+            "checks": {"resolve": _check(False, reason)},
         }
         atomic_write_json(session_dir / "admission.json", refusal)
         record = {
@@ -1390,7 +1434,7 @@ def run_session(
             "matrix_id": matrix["matrix_id"],
             "matrix_sha256": matrix["matrix_sha256"],
             "status": "not-run",
-            "reason": exc.reason,
+            "reason": reason,
             "exit_code": EXIT_NOT_RUN,
             "launches": 0,
             "rows": {},
@@ -1400,13 +1444,25 @@ def run_session(
         }
         atomic_write_json(session_dir / "session.json", record)
         return record
-    rules, abi, sites, container = (
-        resolved["rules"],
-        resolved["abi"],
-        resolved["sites"],
-        resolved["container"],
-    )
-    build = {**build, "cache_container": container}
+
+    try:
+        resolved_roles = _resolve_session_builds(build, bundles)
+    except RefusedError as exc:
+        return refuse_session(exc.reason)
+    for row in matrix["rows"]:
+        role = row["bundle_role"]
+        item = resolved_roles.get(role)
+        if not isinstance(item, dict):
+            return refuse_session("bundle-invalid")
+        expected_digest = row.get("callsites_sha256")
+        actual_digest = (item.get("sites") or {}).get("callsites_sha256")
+        if expected_digest is not None and expected_digest != actual_digest:
+            return refuse_session("callsite-set-mismatch")
+        observed = item.get("observed_points")
+        required = _required_observation_points(item.get("sites") or {})
+        if observed is not None and not required.issubset(set(observed)):
+            return refuse_session("callsite-unobserved")
+    single_build = build if isinstance(build, dict) else {}
     before = _snapshot_inputs(checklist, roots)
     session_dir.mkdir(parents=True)
     runs_dir = session_dir / "runs"
@@ -1425,10 +1481,23 @@ def run_session(
     exit_code = EXIT_OK
     for ordinal, row in enumerate(rows, start=1):
         bundle = {**bundles[row["bundle_role"]], "role": row["bundle_role"]}
+        resolved = resolved_roles[row["bundle_role"]]
+        rules = resolved["rules"]
+        abi = resolved["abi"]
+        sites = resolved["sites"]
+        build_ctx = {**single_build, "cache_container": resolved["container"]}
         run_id = str(uuid.uuid4())
         started_at = utc_now()
         record = _base_run_record(
-            run_id, session_id, ordinal, row, matrix, bundle, build, context, started_at
+            run_id,
+            session_id,
+            ordinal,
+            row,
+            matrix,
+            bundle,
+            build_ctx,
+            context,
+            started_at,
         )
         started_record = {
             "schema_version": SCHEMA_VERSION,
@@ -1449,12 +1518,13 @@ def run_session(
             _mark_interrupted(record, "interrupted")
             record["finished_at"] = utc_now()
             record["private"] = {
-                "process_launch_id": str(uuid.uuid4()),
-                "seed_sha256": sha256_hex(os.urandom(32)),
-                "trace_sha256": sha256_hex(os.urandom(32)),
+                "process_launch_id": None,
+                "seed_sha256": None,
+                "trace_sha256": None,
                 "trace_ref": f"trace-{run_id}",
             }
             record["launch_error"] = type(exc).__name__
+            record["callsites_sha256"] = sites.get("callsites_sha256")
             atomic_write_json(runs_dir / f"{run_id}.json", record)
             runs.append(record)
             rows_index[row["row_id"]] = {
@@ -1465,7 +1535,7 @@ def run_session(
             exit_code = EXIT_INCOMPLETE
             stop_reason = "interrupted"
             break
-        _finalise_run(record, evidence, build, rules, row, abi, sites)
+        _finalise_run(record, evidence, build_ctx, rules, row, abi, sites)
         record["finished_at"] = utc_now()
         atomic_write_json(runs_dir / f"{run_id}.json", record)
         runs.append(record)
@@ -2366,12 +2436,19 @@ def static_load_ranges(member_bytes, collection_bytes, view, amfi_interface_rel)
     if len(sites) != 1:
         raise ValueError("relocation-invalid: module entry relocation")
     site_rel = sites[0]
+    interface_sites = sorted(
+        site - be.BASE
+        for site, entry in fixups.items()
+        if entry and entry[0] == be.BASE + amfi_interface_rel
+    )
     ranges = {
         "outer": outer,
         "relocations": [
             {"symbol": target_symbol, "site_rel": site_rel, "target_rel": target_rel}
         ],
         "module_symbol": target_symbol,
+        "interface_rel": amfi_interface_rel,
+        "interface_sites": interface_sites,
         "imports": {
             target_symbol: {
                 "offset_rel": target_rel,

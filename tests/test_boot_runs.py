@@ -173,13 +173,13 @@ def _amfi_return():
 def _entry(offset_rel=tbe.MODULE_ENTRY):
     return {
         "name": be.MODULE_ENTRY_NAME,
-        "regs": {"X30": BASE + tbe.MODULE_RETURN},
+        "regs": {"X30": BASE + tbe.MODULE_RETURN, "SP": tbe.ENTRY_SP},
         "offset_rel": offset_rel,
     }
 
 
 def _return(raw, offset_rel=tbe.MODULE_RETURN):
-    regs = {"X30": BASE + tbe.MODULE_RETURN}
+    regs = {"X30": BASE + tbe.MODULE_RETURN, "SP": tbe.ENTRY_SP}
     if raw is not None:
         regs["X00"] = raw
     return {"name": be.MODULE_RETURN_NAME, "regs": regs, "offset_rel": offset_rel}
@@ -1481,6 +1481,161 @@ class CrossSessionCases(unittest.TestCase):
             )
             self.assertEqual(report["verdict"], "divergent")
             self.assertEqual(report["exit_code"], 5)
+
+
+class R4SessionRules(unittest.TestCase):
+    """AC-R4-79/81/83: candidate set binding, private ids and divergence."""
+
+    def run_with(self, root, matrix, build, **kwargs):
+        roots = make_roots(root)
+        receipt = make_receipt()
+        checklist = make_checklist(roots)
+        recorder = Recorder(**kwargs)
+        session = br.run_session(
+            matrix,
+            make_bundles(),
+            roots,
+            Path(root) / "session",
+            receipt,
+            checklist,
+            build,
+            recorder,
+            project_base_sha=PROJECT_BASE,
+            experiment_commit=EXPERIMENT,
+        )
+        return session, recorder
+
+    def test_callsite_set_mismatch_refused_zero_launch(self):
+        with tempfile.TemporaryDirectory() as td:
+            calls = {role: "a" * 64 for role in ("controls", "B0", "reserve")}
+            matrix = br.freeze_matrix(500, callsites=calls)
+            session, recorder = self.run_with(td, matrix, make_build())
+            self.assertEqual(session["exit_code"], 3)
+            self.assertEqual(session["status"], "not-run")
+            self.assertEqual(session["reason"], "callsite-set-mismatch")
+            self.assertEqual(recorder.calls, [])
+            self.assertFalse((Path(td) / "session" / "runs").exists())
+            admission = json.loads(
+                (Path(td) / "session" / "admission.json").read_text()
+            )
+            self.assertFalse(admission["started"])
+            self.assertEqual(admission["launches"], 0)
+
+    def test_callsite_unobserved_refused_zero_launch(self):
+        with tempfile.TemporaryDirectory() as td:
+            build = make_build()
+            build["observed_points"] = [tbe.MODULE_RETURN]
+            session, recorder = self.run_with(td, br.freeze_matrix(500), build)
+            self.assertEqual(session["reason"], "callsite-unobserved")
+            self.assertEqual(session["exit_code"], 3)
+            self.assertEqual(recorder.calls, [])
+            self.assertFalse((Path(td) / "session" / "runs").exists())
+
+    def test_complete_observation_list_admitted(self):
+        with tempfile.TemporaryDirectory() as td:
+            build = make_build()
+            build["observed_points"] = [
+                tbe.OUTER_START,
+                tbe.MODULE_ENTRY,
+                tbe.MODULE_RETURN,
+                tbe.OUTER_RETURN,
+            ]
+            session, recorder = self.run_with(td, br.freeze_matrix(500), build)
+            self.assertEqual(session["exit_code"], 0)
+            self.assertEqual(len(recorder.calls), 10)
+
+    def test_matrix_callsites_digest_recorded_and_checked(self):
+        with tempfile.TemporaryDirectory() as td:
+            digest = tbe.SITES["callsites_sha256"]
+            calls = {role: digest for role in ("controls", "B0", "reserve")}
+            matrix = br.freeze_matrix(500, callsites=calls)
+            session, recorder = self.run_with(td, matrix, make_build())
+            self.assertEqual(session["exit_code"], 0)
+            self.assertEqual(len(recorder.calls), 10)
+            for run in session["runs"]:
+                self.assertEqual(run["callsites_sha256"], digest)
+                self.assertEqual(run["actual_spec"]["callsites_sha256"], digest)
+                if run["calls"]:
+                    self.assertEqual(run["calls"][0]["callsite_id"], "cs-1")
+
+    def test_missing_private_ids_not_fabricated(self):
+        with tempfile.TemporaryDirectory() as td:
+            session, _ = self.run_with(
+                td,
+                br.freeze_matrix(500),
+                make_build(),
+                private={"trace_ref": "trace-missing"},
+            )
+            self.assertEqual(session["exit_code"], 4)
+            for run in session["runs"]:
+                private = run["private"]
+                self.assertIsNone(private["process_launch_id"])
+                self.assertIsNone(private["seed_sha256"])
+                self.assertIsNone(private["trace_sha256"])
+                self.assertEqual(run["incomplete_reason"], "private-id-missing")
+                self.assertFalse(run["row_complete"])
+                self.assertEqual(run["evidence_status"], "incomplete")
+                self.assertEqual(run["coverage"], [])
+                self.assertEqual(
+                    sorted(run["private_id_missing"]),
+                    ["process_launch_id", "seed_sha256", "trace_sha256"],
+                )
+                for key in (
+                    "process_launch_id",
+                    "seed_sha256",
+                    "trace_sha256",
+                ):
+                    self.assertIn(key, run["incomplete_reasons"])
+
+    def test_partial_private_ids_listed(self):
+        with tempfile.TemporaryDirectory() as td:
+            identity = _private()
+            identity["seed_sha256"] = None
+            session, _ = self.run_with(
+                td, br.freeze_matrix(500), make_build(), private=identity
+            )
+            for run in session["runs"]:
+                self.assertEqual(run["private_id_missing"], ["seed_sha256"])
+                self.assertIsNone(run["private"]["seed_sha256"])
+                self.assertEqual(
+                    run["private"]["process_launch_id"], identity["process_launch_id"]
+                )
+                self.assertFalse(run["row_complete"])
+                self.assertEqual(run["incomplete_reason"], "private-id-missing")
+
+    def test_x22_callsite_divergence_returns_five(self):
+        with tempfile.TemporaryDirectory() as td:
+            first = run_fixture(Path(td) / "a")
+            second = run_fixture(Path(td) / "b")
+            report = br.repeat_sessions(
+                first["session_dir"], second["session_dir"], first["matrix"]
+            )
+            self.assertEqual(report["verdict"], "repeatable")
+            run_id = second["session"]["rows"]["rsv-model"]["run_id"]
+            path = second["session_dir"] / "runs" / f"{run_id}.json"
+            record = json.loads(path.read_text())
+            record["calls"][0]["callsite_id"] = "cs-2"
+            path.write_text(json.dumps(record))
+            again = br.repeat_sessions(
+                first["session_dir"], second["session_dir"], first["matrix"]
+            )
+            self.assertEqual(again["verdict"], "divergent")
+            self.assertEqual(again["exit_code"], 5)
+            self.assertTrue(
+                any(
+                    entry["kind"] == "divergent" and entry["row"] == "rsv-model"
+                    for entry in again["differences"]
+                )
+            )
+            # input fingerprints differ once the candidate set digest changes
+            record["calls"][0]["callsite_id"] = "cs-1"
+            record["callsites_sha256"] = "b" * 64
+            path.write_text(json.dumps(record))
+            again = br.repeat_sessions(
+                first["session_dir"], second["session_dir"], first["matrix"]
+            )
+            self.assertEqual(again["verdict"], "not-comparable")
+            self.assertEqual(again["exit_code"], 5)
 
 
 class Aux(unittest.TestCase):
