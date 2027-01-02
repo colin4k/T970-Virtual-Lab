@@ -4,9 +4,9 @@
 
 [AI Agent 交接手册 · 2027-01-01](docs/T970_Virtual_Lab_Agent_Handoff_2027-01-01.md) 包含版本索引、构建步骤、当前故障证据和下一轮验收清单。
 
-## v0.29 · 启动观察与可信输入管理（P1 · r5/r6 观察中性对照 + 私有重跑）
+## v0.29 · 启动观察与可信输入管理（P1 · 设计 r6 / 规格 r5 · 实现 r6 返工）
 
-r5 在规格 r5 / Plan r6 下补齐三臂观察中性对照（A/B/C，固定 6 次启动，B 与 C 的新增观察点零命中，命中即 `probe-point-hit` 退出 4 且禁止冻结与会话）、三份摘要逐臂绑定与 `--observation-check`（`observation-unverified` 退出 3）、`private-id-missing` 与 B-3b 并发、旧入口与新入口共用的固定缓存锚点。LABVM 私有重跑结果：step-0 复核通过，`preflight` 准入，三组构建各 3 个候选（同一摘要）与五类观察集合（每组 108 点），**观察中性对照 `neutral`**（退出 0），旧入口冒烟 2 + 1 次真实启动，标定 3/3 after-entry timeout（1000 ms），矩阵冻结，两个独立会话各 10 次冷启动并完成全部十行、四类覆盖齐全，`repeat` 为 `repeatable`（退出 0）；实现 r4 的两会话列为作废（观察清单不完整）。P1 尚待独立测试与评审，**P1 未完成**。
+实现 r5 在规格 r5 / Plan r6 下补齐三臂观察中性对照（A/B/C，固定 6 次启动；B 与 C 的探针点须零命中，命中即 `probe-point-hit` 退出 4 且禁止冻结与会话；C 臂其余 p1-call 新增点命中次数照实列出）、三份摘要逐臂绑定与 `--observation-check`（`observation-unverified` 退出 3）、`private-id-missing` 与 B-3b 并发、旧入口与新入口共用的固定缓存锚点。实现 r6 按代码评审意见修复：冻结入口强制校验对照记录与全部固定输入（缺记录 `observation-unverified`/3 且不写矩阵）、从启动边界实际 watch 映射还原臂摘要、对照记录按 BR-13 全量重验结构/顺序/计数/停止/投影/两份历史引用、公开状态补 C 臂其余新增点逐次计数（区分未观察与零命中），并分列自检注入与正式扫描结果。LABVM 私有重跑结果：step-0 沿用同一启动的复核回执，`preflight` 准入，三组构建各 3 个候选（同一摘要）与五类观察集合（每组 108 点），**观察中性对照 `neutral`**（退出 0），旧入口冒烟 2 + 1 次真实启动，标定 3/3 after-entry timeout（1000 ms），矩阵冻结，两个独立会话各 10 次冷启动并完成全部十行、四类覆盖齐全，`repeat` 为 `repeatable`（退出 0）；实现 r4 的两会话因观察清单不完整作废，实现 r5 的两会话为前序实验提交记录只读保留。P1 尚待独立测试与评审，**P1 未完成**。
 
 [研究与复核](docs/startup-0.29.md) · [状态](reports/startup-0.29/status.json) · [测试记录](reports/tests-0.29.txt)
 

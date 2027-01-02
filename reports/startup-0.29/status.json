@@ -2,17 +2,19 @@
   "schema_version": "1.0",
   "kind": "status",
   "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
-  "experiment_commit": "87993fe4bc05cd3d63cab02abf38060ffb6673d3",
+  "experiment_commit": "a1176cab94df7a91d5ab018cc70557e44ce90203",
   "stage": "IMPLEMENTING-private-segment",
   "status": "private-segment-complete",
   "reason": null,
-  "summary": "r5 private segment executed on the frozen experiment commit: step-0 recheck passed, preflight admitted, three builds share the frozen candidate set (3 candidates, digest d59ee81b) and complete five-class observation sets (108 points each), the six-launch observation-neutrality control is neutral (probe hits 0 in both B and C arms, identical projections, C arm matches the implementation r4 references), both legacy entry smoke commands pass through the shared fixed-cache anchors (2 + 1 real launches), calibration is 3/3 after-entry timeout at 1000 ms, the bound matrix is frozen, two independent sessions ran ten rows each (20 cold launches, all rows complete, four coverage categories each) and repeat is repeatable",
+  "summary": "r6 rework private segment executed on the frozen experiment commit a1176cab: step-0 recheck carried over from the same LABVM boot (no restart, layers and inputs unchanged), preflight admitted, three builds share the frozen candidate set (3 candidates, digest d59ee81b) and complete five-class observation sets (108 points each), the six-launch observation-neutrality control is neutral (probe hits 0 in both B and C arms, every C added point count listed per launch, identical projections, C arm matches the implementation r4 references), both legacy entry smoke commands pass through the shared fixed-cache anchors (2 + 1 real launches), calibration is 3/3 after-entry timeout at 1000 ms, the bound matrix is frozen, two independent sessions ran ten rows each (20 cold launches, all rows complete, four coverage categories each) and repeat is repeatable",
   "step0": {
     "terms_selftest": "OK 30",
     "terms_count": 12,
     "terms_sha256": "1431f4f444a6995659bb1223e7497dc0918f3f0db6307efde478a3b2e0d70173",
-    "receipt_rechecked": true,
+    "receipt_rechecked": false,
+    "receipt_reused_from": "r5 step-0 recheck of the same LABVM boot",
     "receipt_status": "ready",
+    "receipt_checked_at": "2027-01-02T07:14:22Z",
     "history_samples_verified": 19,
     "receipt_layers_unchanged": true,
     "layers": [
@@ -37,7 +39,7 @@
       "ipv6-closed": true,
       "no-default-route": true
     },
-    "notes": "LABVM shut down and restarted in lab-dev; chain guard passed; read-only inputs nine of nine verified; receipt rechecked and rewritten for this startup; no new layer derived, no layer overwritten"
+    "notes": "LABVM was not restarted between the r5 step-0 recheck and this rework: the same boot, layer digests, isolation and nine read-only inputs stay valid, so E5/E6 were not repeated; the rework changes only the observation-check verification, the matrix-freeze entry and the reports. E1 terms self-test and per-word injection were repeated on MACHOST for this publication. No new layer derived, no layer overwritten"
   },
   "controls": {
     "member_sha256": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
@@ -61,7 +63,7 @@
   },
   "matrix_id": "p1",
   "matrix_frozen": true,
-  "matrix_sha256": "745a14dca29b0764fb30035d87d4c628c1662c2c14a5751f8e8cf99f4a0b829c",
+  "matrix_sha256": "8b09bb3aa4d85fcdf91bc60d821e39223e9c534a2fbbb2157dbb32f13a16d15e",
   "short_limit_ms": 1000,
   "callsites": {
     "digest": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
@@ -97,6 +99,7 @@
       ]
     },
     "probe_point_rel": 21395644,
+    "added_point_hits_note": "per-launch counts of the arm's added observation points other than the probe point (probe_hits already lists the probe point); an integer is a traced count with zero a real zero hit, not-observed means the point was not observed in that launch",
     "observation_counts": {
       "controls": {
         "kernel": 81,
@@ -125,9 +128,9 @@
       "B0": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
       "reserve": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35"
     },
-    "check_record_sha256": "4a116d458ba07e12f3e1a09ccef54af2a426f2ec443eb9dd7d5cfe83bc3aeca4",
+    "check_record_sha256": "91461765ece8d66038848a4fce80073d7efd2bbcfc2e2fafb4c38b4b9e0b61ef",
     "matrix_binding": {
-      "check_record_sha256": "4a116d458ba07e12f3e1a09ccef54af2a426f2ec443eb9dd7d5cfe83bc3aeca4",
+      "check_record_sha256": "91461765ece8d66038848a4fce80073d7efd2bbcfc2e2fafb4c38b4b9e0b61ef",
       "arm_digests": {
         "A": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
         "B": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
@@ -141,7 +144,7 @@
       {
         "ordinal": 1,
         "arm": "A",
-        "run_id": "8732a15f-5105-4967-9aae-cf70dd134712",
+        "run_id": "058658b8-a979-4d49-8b40-fcbb137b0bc0",
         "observation_sha256": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
         "stop": {
           "outcome": "rejected",
@@ -157,13 +160,14 @@
         "panic_frame": "panic_npx",
         "expected_stop": true,
         "probe_hits": "not-observed",
+        "added_point_hits": [],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
         "complete": true
       },
       {
         "ordinal": 2,
         "arm": "B",
-        "run_id": "17095753-594f-41d8-ad0a-9d472f6ba1ce",
+        "run_id": "ae37c989-7836-4a91-b7d0-616312104ae3",
         "observation_sha256": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
         "stop": {
           "outcome": "rejected",
@@ -179,13 +183,14 @@
         "panic_frame": "panic_npx",
         "expected_stop": true,
         "probe_hits": 0,
+        "added_point_hits": [],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
         "complete": true
       },
       {
         "ordinal": 3,
         "arm": "C",
-        "run_id": "92ac0cfa-2333-4e9c-9558-b8fc5bccd60d",
+        "run_id": "a3343fe7-d29d-4ff7-835c-8dffda2d6b71",
         "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "stop": {
           "outcome": "rejected",
@@ -201,13 +206,40 @@
         "panic_frame": "panic_npx",
         "expected_stop": true,
         "probe_hits": 0,
+        "added_point_hits": [
+          {
+            "name": "outer.return",
+            "offset_rel": 34787356,
+            "count": 0
+          },
+          {
+            "name": "_load_static_trust_cache",
+            "offset_rel": 40530804,
+            "count": 0
+          },
+          {
+            "name": "module.return",
+            "offset_rel": 40531096,
+            "count": 0
+          },
+          {
+            "name": "module.return",
+            "offset_rel": 40531344,
+            "count": 0
+          },
+          {
+            "name": "module.return",
+            "offset_rel": 40531628,
+            "count": 0
+          }
+        ],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
         "complete": true
       },
       {
         "ordinal": 4,
         "arm": "C",
-        "run_id": "81bbcc40-adf0-4ee1-b982-769efb4b5e5e",
+        "run_id": "14c5c07e-3f2a-4b9e-95b5-fb6d358ddac4",
         "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "stop": {
           "outcome": "rejected",
@@ -223,13 +255,40 @@
         "panic_frame": "panic_npx",
         "expected_stop": true,
         "probe_hits": 0,
+        "added_point_hits": [
+          {
+            "name": "outer.return",
+            "offset_rel": 34787356,
+            "count": 0
+          },
+          {
+            "name": "_load_static_trust_cache",
+            "offset_rel": 40530804,
+            "count": 0
+          },
+          {
+            "name": "module.return",
+            "offset_rel": 40531096,
+            "count": 0
+          },
+          {
+            "name": "module.return",
+            "offset_rel": 40531344,
+            "count": 0
+          },
+          {
+            "name": "module.return",
+            "offset_rel": 40531628,
+            "count": 0
+          }
+        ],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
         "complete": true
       },
       {
         "ordinal": 5,
         "arm": "B",
-        "run_id": "6316fce8-45b4-4f91-acd1-eb1ff3437607",
+        "run_id": "0a9a7220-c868-494f-8522-f167bbe5f044",
         "observation_sha256": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
         "stop": {
           "outcome": "rejected",
@@ -245,13 +304,14 @@
         "panic_frame": "panic_npx",
         "expected_stop": true,
         "probe_hits": 0,
+        "added_point_hits": [],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
         "complete": true
       },
       {
         "ordinal": 6,
         "arm": "A",
-        "run_id": "b9825db6-51e6-45e0-b6fa-09fefa46bcc9",
+        "run_id": "93c1b85f-896b-409d-969a-d4605d16fd73",
         "observation_sha256": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
         "stop": {
           "outcome": "rejected",
@@ -267,14 +327,15 @@
         "panic_frame": "panic_npx",
         "expected_stop": true,
         "probe_hits": "not-observed",
+        "added_point_hits": [],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
         "complete": true
       }
     ]
   },
   "sessions": [
-    "8bea42ef-c206-47ad-ae23-e56a45959ba4",
-    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a"
+    "81ce5515-438c-4c97-b501-782580a257c8",
+    "a282b078-a648-4e65-8ec8-f59fecd06e52"
   ],
   "superseded_sessions": [
     {
@@ -286,6 +347,16 @@
       "session": "results/p1/session-2-r4",
       "record": "commit a849197792071accfe4d2e0123952682fc0c8aca",
       "reason": "observation list incomplete: the control rows lacked the extension observation points"
+    },
+    {
+      "session": "results/p1-r5/session-1",
+      "record": "commit 87993fe4bc05cd3d63cab02abf38060ffb6673d3",
+      "reason": "previous experiment commit: the matrix was re-frozen on the rework commit a1176cab with the new observation check record and both sessions were rerun; original record kept read-only"
+    },
+    {
+      "session": "results/p1-r5/session-2",
+      "record": "commit 87993fe4bc05cd3d63cab02abf38060ffb6673d3",
+      "reason": "previous experiment commit: the matrix was re-frozen on the rework commit a1176cab with the new observation check record and both sessions were rerun; original record kept read-only"
     }
   ],
   "aux_launches": {
@@ -324,7 +395,7 @@
   },
   "suite_managed_launches": 0,
   "session-1": {
-    "session_id": "8bea42ef-c206-47ad-ae23-e56a45959ba4",
+    "session_id": "81ce5515-438c-4c97-b501-782580a257c8",
     "completed": 10,
     "coverage": [
       "returned",
@@ -335,7 +406,7 @@
     "exit_code": 0
   },
   "session-2": {
-    "session_id": "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a",
+    "session_id": "a282b078-a648-4e65-8ec8-f59fecd06e52",
     "completed": 10,
     "coverage": [
       "returned",
@@ -348,7 +419,7 @@
   "verdict": "repeatable",
   "independent": true,
   "coverage": {
-    "8bea42ef-c206-47ad-ae23-e56a45959ba4": {
+    "81ce5515-438c-4c97-b501-782580a257c8": {
       "categories": [
         "returned",
         "rejected",
@@ -360,7 +431,7 @@
       ],
       "tc_return": "not-observed"
     },
-    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a": {
+    "a282b078-a648-4e65-8ec8-f59fecd06e52": {
       "categories": [
         "returned",
         "rejected",
@@ -374,8 +445,8 @@
     }
   },
   "coverage_missing": {
-    "8bea42ef-c206-47ad-ae23-e56a45959ba4": [],
-    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a": []
+    "81ce5515-438c-4c97-b501-782580a257c8": [],
+    "a282b078-a648-4e65-8ec8-f59fecd06e52": []
   },
   "exit_code": 0,
   "differences": [],
