@@ -2705,17 +2705,35 @@ def load_bundle_context(bundle_dir):
         raise RefusedError("input-missing", "bundle files missing")
     member = member_path.read_bytes()
     collection = collection_path.read_bytes()
-    if sha256_hex(member) != manifest.get("member_sha256") or sha256_hex(
-        collection
-    ) != manifest.get("collection_sha256"):
+    members = (
+        manifest.get("members") if isinstance(manifest.get("members"), dict) else {}
+    )
+    group = (
+        manifest.get("collection")
+        if isinstance(manifest.get("collection"), dict)
+        else {}
+    )
+    member_expected = manifest.get("member_sha256") or members.get("member_sha256")
+    collection_expected = manifest.get("collection_sha256") or group.get("sha256")
+    if not (
+        isinstance(member_expected, str)
+        and isinstance(collection_expected, str)
+        and len(member_expected) == 64
+        and len(collection_expected) == 64
+    ):
+        raise RefusedError("bundle-invalid", "bundle digests missing")
+    if (
+        sha256_hex(member) != member_expected
+        or sha256_hex(collection) != collection_expected
+    ):
         raise RefusedError("digest-mismatch", "bundle file digest mismatch")
     return {
         "manifest": manifest,
         "member": member,
         "collection": collection,
         "role": manifest.get("role"),
-        "member_sha256": manifest["member_sha256"],
-        "collection_sha256": manifest["collection_sha256"],
+        "member_sha256": member_expected,
+        "collection_sha256": collection_expected,
         "manifest_sha256": manifest["manifest_sha256"],
     }
 
