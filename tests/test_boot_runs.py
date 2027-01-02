@@ -3588,6 +3588,7 @@ def fake_cache_view():
     view = {
         "reader": reader,
         "base": base,
+        "delta": 0,
         "original": bytes(original),
         "images": images,
         "bundles": bundles,

@@ -522,12 +522,18 @@ def return_probe(work, member):
 
 
 def fixed_view(reader, original):
-    """Read-only view of the fixed cache shared by the point and anchor builders."""
+    """Read-only view of the fixed cache shared by the point and anchor builders.
+
+    Cache images live at the fixed cache base while the collection and the
+    linked member live at the kernel base ``VA``; ``delta`` maps one to the
+    other and every relative offset is the same in both.
+    """
     cache = reader.Image(original)
     _, bundles, images, apple = audit.components(reader, cache)
     return {
         "reader": reader,
         "base": cache.base,
+        "delta": VA - cache.base,
         "original": original,
         "images": images,
         "bundles": bundles,
@@ -547,13 +553,12 @@ def extension_points(view, collection):
     """
     reader = view["reader"]
     base = view["base"]
+    delta = view["delta"]
     original = view["original"]
     images = view["images"]
     bundles = view["bundles"]
     cache = reader.Image(original)
     kc = reader.Image(bytes(collection))
-    if kc.base != base:
-        raise ValueError("range-invalid: collection base")
     fix = kc.fixups()
     register = audit.address(view["apple"], "_img4_interface_register")
     amfi_register = audit.address(view["apple"], "_amfi_interface_register")
@@ -563,7 +568,7 @@ def extension_points(view, collection):
         require(
             isinstance(address, int)
             and not isinstance(address, bool)
-            and address >= base
+            and address >= VA
             and isinstance(name, str)
             and name
             and isinstance(owner, str)
@@ -585,12 +590,12 @@ def extension_points(view, collection):
         image = images[name]
         section = next(s for s in image.segments if s["name"] == "__TEXT_EXEC")
         require(
-            kc.read(section["va"], section["size"])
+            kc.read(section["va"] + delta, section["size"])
             == cache.read(section["va"], section["size"]),
             "digest-mismatch: changed extension code",
         )
         kmod = bundles[name].get("_PrelinkKmodInfo")
-        entry = fix.get(kmod + 180) if isinstance(kmod, int) else None
+        entry = fix.get(kmod + delta + 180) if isinstance(kmod, int) else None
         require(
             isinstance(entry, tuple) and isinstance(entry[0], int),
             "observation-incomplete: extension entry " + name,
@@ -598,7 +603,7 @@ def extension_points(view, collection):
         add(entry[0], name, name, "extension-entry")
         for address, names in image.symbols().items():
             if "___panic_npx" in names:
-                add(address, "panic_npx", name, "guard-panic")
+                add(address + delta, "panic_npx", name, "guard-panic")
         for off in range(
             section["fileoff"], section["fileoff"] + section["filesize"], 4
         ):
@@ -614,9 +619,9 @@ def extension_points(view, collection):
             imm = instruction & 0x3FFFFFF
             target = base + off + ((imm ^ 0x2000000) - 0x2000000) * 4
             if target == register and name == audit.IMAGE4 and instruction >> 31:
-                returns.append(base + off + 4)
+                returns.append(VA + off + 4)
             if target == amfi_register and name == audit.AMFI and instruction >> 31:
-                amfi_returns.append(base + off + 4)
+                amfi_returns.append(VA + off + 4)
     require(
         len(returns) == 1 and len(amfi_returns) == 1,
         "observation-incomplete: extension return",
@@ -624,7 +629,7 @@ def extension_points(view, collection):
     add(returns[0], "image4.return", audit.IMAGE4, "extension-return")
     add(amfi_returns[0], "amfi.return", audit.AMFI, "extension-return")
     add(
-        audit.address(images[audit.AMFI], "_amfi_register_mac_policy"),
+        audit.address(images[audit.AMFI], "_amfi_register_mac_policy") + delta,
         "amfi_policy",
         audit.AMFI,
         "extension-return",
@@ -651,6 +656,7 @@ def anchor_ranges(view, anchors, collection=None, member=None):
     import boot_evidence as be
 
     base = view["base"]
+    delta = view["delta"]
     require(isinstance(anchors, (list, tuple)) and anchors, "range-invalid: anchors")
     result = {}
     kc = view["reader"].Image(bytes(collection)) if collection is not None else None
@@ -727,7 +733,7 @@ def anchor_ranges(view, anchors, collection=None, member=None):
             if best <= start or not (start <= site_rel < best):
                 raise ValueError("range-invalid: anchor range empty")
             size = best - start
-            if kc.read(base + start, size) != cache.read(base + start, size):
+            if kc.read(VA + start, size) != cache.read(base + start, size):
                 raise ValueError("digest-mismatch: anchor code differs")
             if parsed_member is not None:
                 try:
