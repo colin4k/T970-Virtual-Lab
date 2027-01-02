@@ -3977,6 +3977,24 @@ def _is_count(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
+def _projection_over(sequence, offsets):
+    """Sub-sequence of one projected name/offset list on the given offsets."""
+    if not isinstance(sequence, list):
+        return None
+    result = []
+    for item in sequence:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            return None
+        name, offset = item
+        if not (isinstance(name, str) and name):
+            return None
+        if not isinstance(offset, int) or isinstance(offset, bool):
+            return None
+        if offset in offsets:
+            result.append([name, offset])
+    return result
+
+
 def _arm_digest(arms, arm):
     source = arms.get(arm) if isinstance(arms, dict) else None
     return source.get("observation_sha256") if isinstance(source, dict) else None
@@ -3986,10 +4004,12 @@ def observation_check_problems(record, binding, arms, expected):
     """Problems of one observation-neutrality record and its bindings (BR-13).
 
     Every pass condition is rechecked from the record itself: structure and
-    order, each arm's actual list and digests, the six stops, the probe and
-    added-point counts, the common projection and both implementation r4
-    references.  Malformed input or any raised exception is reported as
-    ``observation-unverified`` instead of propagating.
+    order, each arm's actual list and digests, the six stops, each launch's
+    per-point hit list against its arm's list (name, offset and count one to
+    one, no duplicates), the probe summary, the common projection and the two
+    C-arm historical projections recomputed and compared with both
+    implementation r4 references.  Malformed input or any raised exception is
+    reported as ``observation-unverified`` instead of propagating.
     """
     try:
         return _observation_check_problems(record, binding, arms, expected)
@@ -4002,7 +4022,9 @@ def _observation_check_problems(record, binding, arms, expected):
     problems = []
 
     def bad(why):
-        problems.append("observation-unverified: " + why)
+        item = "observation-unverified: " + why
+        if item not in problems:
+            problems.append(item)
 
     if not isinstance(record, dict) or record.get("kind") != "observation_check":
         bad("record")
@@ -4047,6 +4069,7 @@ def _observation_check_problems(record, binding, arms, expected):
             bad("arm-order")
             continue
         arm_records[OBSERVATION_ARMS[index]] = item
+    arm_points = {}
     for arm in OBSERVATION_ARMS:
         source = recomputed_arms.get(arm)
         if not isinstance(source, dict):
@@ -4059,6 +4082,7 @@ def _observation_check_problems(record, binding, arms, expected):
         except (TypeError, ValueError):
             bad("recomputed-set:" + arm)
             continue
+        arm_points[arm] = source_points
         if not _is_hex_digest(expected_digest) or expected_digest != source_digest:
             bad("recomputed-digest:" + arm)
         if arm_digests.get(arm) != expected_digest:
@@ -4093,6 +4117,15 @@ def _observation_check_problems(record, binding, arms, expected):
         and not isinstance(b_added[0], bool)
     ):
         probe_offset = b_added[0]
+    shared_r4_offsets = None
+    a_points = arm_points.get("A")
+    c_points = arm_points.get("C")
+    if a_points is not None and c_points is not None:
+        # Offsets the common (A) projection and the r4 historical (C) projection
+        # both keep: the two projections must agree on them frame by frame.
+        shared_r4_offsets = {entry["offset_rel"] for entry in a_points} & {
+            entry["offset_rel"] for entry in _r4_projection_points(c_points)
+        }
     launches = record.get("launches")
     if not isinstance(launches, list) or len(launches) != OBSERVATION_CHECK_LAUNCHES:
         bad("launches")
@@ -4109,6 +4142,7 @@ def _observation_check_problems(record, binding, arms, expected):
         bad("launch-count")
     projection_digests = set()
     projection_lists = []
+    c_projections = []
     for index, launch in enumerate(launches):
         where = "launch:" + str(index + 1)
         if not isinstance(launch, dict):
@@ -4155,21 +4189,75 @@ def _observation_check_problems(record, binding, arms, expected):
                     bad(where + ":projection-list")
             except (TypeError, ValueError):
                 bad(where + ":projection-list")
+        if arm == "C":
+            r4_sequence = launch.get("r4_projection")
+            r4_digest = launch.get("r4_projection_sha256")
+            if not isinstance(r4_sequence, list) or not r4_sequence:
+                bad(where + ":r4-projection")
+            else:
+                try:
+                    recomputed_r4 = be.canonical_digest(r4_sequence)
+                except (TypeError, ValueError):
+                    bad(where + ":r4-projection")
+                else:
+                    if not _is_hex_digest(r4_digest) or r4_digest != recomputed_r4:
+                        bad(where + ":r4-projection-digest")
+                    else:
+                        c_projections.append(
+                            {
+                                "sequence": r4_sequence,
+                                "sequence_sha256": r4_digest,
+                            }
+                        )
+                        if shared_r4_offsets is not None:
+                            common_kept = _projection_over(
+                                projection_list, shared_r4_offsets
+                            )
+                            historical_kept = _projection_over(
+                                r4_sequence, shared_r4_offsets
+                            )
+                            if (
+                                common_kept is None
+                                or historical_kept is None
+                                or common_kept != historical_kept
+                            ):
+                                bad(where + ":r4-projection-common")
         hits = launch.get("hits")
         if not isinstance(hits, list):
             bad(where + ":hits")
             hits = []
         counts = {}
-        for item in hits:
-            if not (
-                isinstance(item, dict)
-                and isinstance(item.get("offset_rel"), int)
-                and not isinstance(item.get("offset_rel"), bool)
-                and _is_count(item.get("count"))
-            ):
-                bad(where + ":hit-count")
-                continue
-            counts[item["offset_rel"]] = item["count"]
+        points = arm_points.get(arm)
+        if not isinstance(points, list):
+            bad(where + ":hit-list")
+        else:
+            for item in hits:
+                if not (
+                    isinstance(item, dict)
+                    and isinstance(item.get("name"), str)
+                    and item.get("name")
+                    and isinstance(item.get("offset_rel"), int)
+                    and not isinstance(item.get("offset_rel"), bool)
+                    and _is_count(item.get("count"))
+                ):
+                    bad(where + ":hit-count")
+                    continue
+                offset = item["offset_rel"]
+                if offset in counts:
+                    bad(where + ":hit-duplicate")
+                    continue
+                counts[offset] = (item["name"], item["count"])
+            expected_names = {entry["offset_rel"]: entry["name"] for entry in points}
+            for offset, name in expected_names.items():
+                got = counts.get(offset)
+                if got is None:
+                    bad(where + ":hit-missing")
+                elif got[0] != name:
+                    bad(where + ":hit-name")
+            for offset in counts:
+                if offset not in expected_names:
+                    bad(where + ":hit-extra")
+            counts = {offset: value[1] for offset, value in counts.items()}
         probe = launch.get("probe_hits")
         if arm == "A":
             if probe != "not-observed":
@@ -4229,6 +4317,32 @@ def _observation_check_problems(record, binding, arms, expected):
         bad("r4-sessions")
     if len(reference_digests) == 2 and reference_digests[0] != reference_digests[1]:
         bad("r4-reference-match")
+    if len(c_projections) != 2:
+        bad("r4-c-projections")
+    for item in references:
+        sequence = item.get("sequence")
+        if not isinstance(sequence, list) or not sequence:
+            continue
+        for c_item in c_projections:
+            if c_item["sequence"] != sequence or c_item["sequence_sha256"] != item.get(
+                "sequence_sha256"
+            ):
+                bad("r4-reference-match")
+                break
+    recomputed_matches = False
+    if (
+        isinstance(references, list)
+        and len(references) == 2
+        and len(c_projections) == 2
+    ):
+        try:
+            recomputed_matches = r4_matches(
+                references, [item["sequence"] for item in c_projections]
+            )
+        except (TypeError, ValueError):
+            recomputed_matches = False
+    if recomputed_matches is not True:
+        bad("r4-matches-recomputed")
     if binding is not None:
         if (
             not isinstance(binding, dict)
@@ -5285,6 +5399,12 @@ def _private_observation_check(args):
                 "complete": not reasons,
                 "row_complete": bool(classification["row_complete"]),
             }
+            if arm == "C":
+                # BR-13: the historical-caliber projection evidence of one C
+                # launch, kept so the shared verifier can recompute it and
+                # compare it with each implementation r4 reference.
+                record["r4_projection"] = [list(item) for item in sequence]
+                record["r4_projection_sha256"] = be.canonical_digest(sequence)
             launches.append(record)
             folder = out_dir / "observations"
             folder.mkdir(exist_ok=True)

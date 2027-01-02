@@ -2406,35 +2406,39 @@ def neutral_launches(arms, probe=(0, 0, 0, 0, 0, 0)):
     launches = []
     for ordinal, arm in enumerate(br.OBSERVATION_CHECK_ORDER, start=1):
         value = probe[ordinal - 1]
-        launches.append(
-            {
-                "ordinal": ordinal,
-                "arm": arm,
-                "run_id": f"oc-{ordinal}",
-                "observation_sha256": arms[arm]["observation_sha256"],
-                "stop": dict(OBSERVATION_STOP),
-                "panic_frame": "panic_npx",
-                "expected_stop": True,
-                "sequence_sha256": OBSERVATION_PROJECTION,
-                "projection_sha256": OBSERVATION_PROJECTION,
-                "projection": [list(item) for item in OBSERVATION_PROJECTION_SEQUENCE],
-                "probe_hits": "not-observed" if arm == "A" else value,
-                "hits": (
-                    []
-                    if arm == "A"
-                    else [
-                        {
-                            "name": be.MODULE_ENTRY_NAME,
-                            "offset_rel": tbe.MODULE_ENTRY,
-                            "count": value,
-                        }
-                    ]
-                ),
-                "private_id_missing": [],
-                "incomplete_reasons": [],
-                "complete": True,
-            }
-        )
+        hits = []
+        for entry in arms[arm]["points"]:
+            count = value if arm != "A" and entry["name"] == be.PROBE_POINT_NAME else 0
+            hits.append(
+                {
+                    "name": entry["name"],
+                    "offset_rel": entry["offset_rel"],
+                    "count": count,
+                }
+            )
+        launch = {
+            "ordinal": ordinal,
+            "arm": arm,
+            "run_id": f"oc-{ordinal}",
+            "observation_sha256": arms[arm]["observation_sha256"],
+            "stop": dict(OBSERVATION_STOP),
+            "panic_frame": "panic_npx",
+            "expected_stop": True,
+            "sequence_sha256": OBSERVATION_PROJECTION,
+            "projection_sha256": OBSERVATION_PROJECTION,
+            "projection": [list(item) for item in OBSERVATION_PROJECTION_SEQUENCE],
+            "probe_hits": "not-observed" if arm == "A" else value,
+            "hits": hits,
+            "private_id_missing": [],
+            "incomplete_reasons": [],
+            "complete": True,
+        }
+        if arm == "C":
+            launch["r4_projection"] = [
+                list(item) for item in OBSERVATION_REFERENCE_SEQUENCE
+            ]
+            launch["r4_projection_sha256"] = OBSERVATION_REFERENCE_SHA
+        launches.append(launch)
     return launches
 
 
@@ -2488,6 +2492,10 @@ OBSERVATION_MUTATIONS = (
     "drop-projection",
     "clear-references",
     "negative-hits",
+    "sync-references",
+    "c-hits-probe-only",
+    "duplicate-probe-count",
+    "wrong-hit-name",
 )
 
 
@@ -2522,6 +2530,52 @@ def observation_check_mutant(arms, name):
                     launch["probe_hits"] = -1
                     for item in launch["hits"]:
                         item["count"] = -1
+                    break
+        elif name == "sync-references":
+            # both historical references repeat the same sequence and keep
+            # their digests valid while this round's launches stay unchanged
+            for item in record["r4_comparison"]["references"]:
+                doubled = [list(entry) for entry in item["sequence"]] * 2
+                item["sequence"] = doubled
+                item["sequence_sha256"] = be.canonical_digest(doubled)
+        elif name == "c-hits-probe-only":
+            # one C record keeps only the probe count, dropping every other
+            # point of the arm's list
+            for launch in record["launches"]:
+                if launch["arm"] == "C":
+                    launch["hits"] = [
+                        item
+                        for item in launch["hits"]
+                        if item["name"] == be.MODULE_ENTRY_NAME
+                    ]
+                    break
+        elif name == "duplicate-probe-count":
+            # a second nonzero count for the probe point precedes the real
+            # zero count; the duplicate must not overwrite it
+            for launch in record["launches"]:
+                if launch["arm"] == "C":
+                    probe = next(
+                        item
+                        for item in launch["hits"]
+                        if item["name"] == be.MODULE_ENTRY_NAME
+                    )
+                    launch["hits"].insert(
+                        0,
+                        {
+                            "name": probe["name"],
+                            "offset_rel": probe["offset_rel"],
+                            "count": 1,
+                        },
+                    )
+                    break
+        elif name == "wrong-hit-name":
+            # one hit entry names a different point than the arm's list
+            for launch in record["launches"]:
+                if launch["arm"] == "C":
+                    for item in launch["hits"]:
+                        if item["name"] != be.MODULE_ENTRY_NAME:
+                            item["name"] = "other.point"
+                            break
                     break
         else:
             raise AssertionError(name)
@@ -4320,6 +4374,33 @@ class ObservationBinding(unittest.TestCase):
                     name,
                 )
 
+    def test_f3a_and_f3b_reason_codes(self):
+        expected = {
+            "sync-references": "r4-reference-match",
+            "c-hits-probe-only": "launch:3:hit-missing",
+            "duplicate-probe-count": "launch:3:hit-duplicate",
+            "wrong-hit-name": "launch:3:hit-name",
+        }
+        for name, reason in expected.items():
+            record = observation_check_mutant(self.arms, name)
+            problems = self.problems(record=record)
+            self.assertIn("observation-unverified: " + reason, problems, name)
+
+    def test_f3_variants_refuse_two_runs_zero_launch(self):
+        # two independent run directories, both before any session starts
+        with tempfile.TemporaryDirectory() as td:
+            for name in (
+                "sync-references",
+                "c-hits-probe-only",
+                "duplicate-probe-count",
+                "wrong-hit-name",
+            ):
+                record = observation_check_mutant(self.arms, name)
+                for attempt in (1, 2):
+                    self._assert_run_refused(
+                        Path(td) / f"{name}-run-{attempt}", record, name
+                    )
+
     def test_malformed_inputs_are_reported_not_raised(self):
         self.assertTrue(
             br.observation_check_problems(self.record, None, 7, self.expected)
@@ -4559,6 +4640,17 @@ class ObservationCheckDriver(unittest.TestCase):
                     launch["observation_sha256"],
                     arms[launch["arm"]]["observation_sha256"],
                 )
+                if launch["arm"] == "C":
+                    self.assertEqual(
+                        launch["r4_projection"],
+                        [["vector-0", 0x20000], ["_arm_init", 0x20040]],
+                    )
+                    self.assertEqual(
+                        launch["r4_projection_sha256"],
+                        be.canonical_digest(launch["r4_projection"]),
+                    )
+                else:
+                    self.assertNotIn("r4_projection", launch)
             probe_hits = [item["probe_hits"] for item in record["launches"]]
             self.assertEqual(probe_hits, ["not-observed", 0, 0, 0, 0, "not-observed"])
             self.assertEqual(
