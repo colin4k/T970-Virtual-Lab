@@ -778,9 +778,16 @@ def account_entry(
         if callable(resolved_inputs):
             items = resolved_inputs(entry)
         elif isinstance(resolved_inputs, dict):
-            items = resolved_inputs.get(entry["suite"])
-            if items is None:
-                items = resolved_inputs.get(entry["test_id"])
+            raw = resolved_inputs.get(entry["suite"])
+            if raw is None:
+                raw = resolved_inputs.get(entry["test_id"])
+            if isinstance(raw, dict):
+                items = raw.get("inputs")
+                rebuild = raw.get("rebuild_records")
+                if rebuild is not None:
+                    spec = {**spec, "rebuild_records": rebuild}
+            else:
+                items = raw
         else:
             items = resolved_inputs
         admission = boot_runs.admit_suite(spec, items or [], receipt)
