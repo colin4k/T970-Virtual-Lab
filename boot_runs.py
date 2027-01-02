@@ -3401,6 +3401,7 @@ def _launch_evidence(
 
 def _private_row_launcher(contexts, resolved, observation, work):
     """Launch one frozen matrix row through ``linked_boot.launch``."""
+    work = Path(work)
 
     def launch(row, bundle):
         role = bundle["role"]

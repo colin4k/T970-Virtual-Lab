@@ -2570,6 +2570,18 @@ class LaunchChain(unittest.TestCase):
         started = list((self.session_dir / "runs").glob("*.started.json"))
         self.assertEqual(len(started), 1)
 
+    def test_launcher_accepts_a_string_work_path(self):
+        with br._launch_environment(self.roots["work"]):
+            observation = br._prepare_roles(
+                self.contexts, self.resolved, self.roots["work"]
+            )
+        launcher = br._private_row_launcher(
+            self.contexts, self.resolved, observation, str(self.roots["work"])
+        )
+        row = next(x for x in self.matrix["rows"] if x["row_id"] == "ctl-base")
+        evidence = launcher(row, {"role": "controls"})
+        self.assertEqual(evidence["panic"]["category"], "missing-product")
+
     def test_observation_list_needs_every_point(self):
         code = {"sites": dict(tbe.SITES)}
         code["sites"].pop("module_entry")
