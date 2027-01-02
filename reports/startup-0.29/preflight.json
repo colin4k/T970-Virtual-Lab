@@ -3,7 +3,7 @@
   "kind": "admission",
   "stage": "step-6-preflight",
   "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
-  "experiment_commit": "a1176cab94df7a91d5ab018cc70557e44ce90203",
+  "experiment_commit": "b3d43190cf394a66ef0faca1a995f19f371313c1",
   "status": "admitted",
   "decision": "admitted",
   "reason": null,

@@ -2,11 +2,11 @@
   "schema_version": "1.0",
   "kind": "status",
   "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
-  "experiment_commit": "a1176cab94df7a91d5ab018cc70557e44ce90203",
+  "experiment_commit": "b3d43190cf394a66ef0faca1a995f19f371313c1",
   "stage": "IMPLEMENTING-private-segment",
   "status": "private-segment-complete",
   "reason": null,
-  "summary": "r6 rework private segment executed on the frozen experiment commit a1176cab: step-0 recheck carried over from the same LABVM boot (no restart, layers and inputs unchanged), preflight admitted, three builds share the frozen candidate set (3 candidates, digest d59ee81b) and complete five-class observation sets (108 points each), the six-launch observation-neutrality control is neutral (probe hits 0 in both B and C arms, every C added point count listed per launch, identical projections, C arm matches the implementation r4 references), both legacy entry smoke commands pass through the shared fixed-cache anchors (2 + 1 real launches), calibration is 3/3 after-entry timeout at 1000 ms, the bound matrix is frozen, two independent sessions ran ten rows each (20 cold launches, all rows complete, four coverage categories each) and repeat is repeatable",
+  "summary": "r7 rework private segment executed on the frozen experiment commit b3d43190: step-0 recheck carried over from the same LABVM boot (no restart, layers and inputs unchanged), preflight admitted, three builds share the frozen candidate set (3 candidates, digest d59ee81b) and complete five-class observation sets (108 points each), the six-launch observation-neutrality control is neutral (probe hits 0 in both B and C arms, every C added point count listed per launch, identical projections, each C launch keeps its historical-caliber r4 projection with its own digest and the verifier recomputes it against both implementation r4 references), both legacy entry smoke commands pass through the shared fixed-cache anchors (2 + 1 real launches), calibration is 3/3 after-entry timeout at 1000 ms, the bound matrix is frozen, two independent sessions ran ten rows each (20 cold launches, all rows complete, four coverage categories each) and repeat is repeatable",
   "step0": {
     "terms_selftest": "OK 30",
     "terms_count": 12,
@@ -39,7 +39,7 @@
       "ipv6-closed": true,
       "no-default-route": true
     },
-    "notes": "LABVM was not restarted between the r5 step-0 recheck and this rework: the same boot, layer digests, isolation and nine read-only inputs stay valid, so E5/E6 were not repeated; the rework changes only the observation-check verification, the matrix-freeze entry and the reports. E1 terms self-test and per-word injection were repeated on MACHOST for this publication. No new layer derived, no layer overwritten"
+    "notes": "LABVM was not restarted between the r5 step-0 recheck and this rework: the same boot, layer digests, isolation and nine read-only inputs stay valid, so E5/E6 were not repeated; this rework changes only the observation-check verification (per-arm hit list one-to-one check and C historical projection evidence) and the reports. E1 terms self-test and per-word injection were repeated on MACHOST for this publication. No new layer derived, no layer overwritten"
   },
   "controls": {
     "member_sha256": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
@@ -63,7 +63,7 @@
   },
   "matrix_id": "p1",
   "matrix_frozen": true,
-  "matrix_sha256": "8b09bb3aa4d85fcdf91bc60d821e39223e9c534a2fbbb2157dbb32f13a16d15e",
+  "matrix_sha256": "32dce0890a4b3ea6ba5d2e6d3007018af346262c780b14ade90fd333dcb9ba43",
   "short_limit_ms": 1000,
   "callsites": {
     "digest": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
@@ -128,9 +128,9 @@
       "B0": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
       "reserve": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35"
     },
-    "check_record_sha256": "91461765ece8d66038848a4fce80073d7efd2bbcfc2e2fafb4c38b4b9e0b61ef",
+    "check_record_sha256": "a15a8083a8127c6e95835bac89d669cddaace4e4b4b209994590fb1c7c3af152",
     "matrix_binding": {
-      "check_record_sha256": "91461765ece8d66038848a4fce80073d7efd2bbcfc2e2fafb4c38b4b9e0b61ef",
+      "check_record_sha256": "a15a8083a8127c6e95835bac89d669cddaace4e4b4b209994590fb1c7c3af152",
       "arm_digests": {
         "A": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
         "B": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
@@ -140,11 +140,23 @@
     "planned_launches": 6,
     "actual_launches": 6,
     "r4_matches": true,
+    "r4_comparison": {
+      "reference_sequence_sha256": [
+        "375590bf228b642c26b580b755ede7a2da60ce12c280ace293b28978210d6aca",
+        "375590bf228b642c26b580b755ede7a2da60ce12c280ace293b28978210d6aca"
+      ],
+      "c_projection_sha256": [
+        "375590bf228b642c26b580b755ede7a2da60ce12c280ace293b28978210d6aca",
+        "375590bf228b642c26b580b755ede7a2da60ce12c280ace293b28978210d6aca"
+      ],
+      "matches": true,
+      "note": "each C launch records its historical-caliber projection (kernel, p1-call, _panic and the OSKext startup return) with its own digest; the shared verifier recomputes both digests, cross-checks the shared frames against the launch's common projection and compares each C projection with both implementation r4 references separately"
+    },
     "launches": [
       {
         "ordinal": 1,
         "arm": "A",
-        "run_id": "058658b8-a979-4d49-8b40-fcbb137b0bc0",
+        "run_id": "3c24dd16-726e-4376-8340-658c599f80bb",
         "observation_sha256": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
         "stop": {
           "outcome": "rejected",
@@ -167,7 +179,7 @@
       {
         "ordinal": 2,
         "arm": "B",
-        "run_id": "ae37c989-7836-4a91-b7d0-616312104ae3",
+        "run_id": "3f76492f-90f7-475a-8db7-8ba865d387aa",
         "observation_sha256": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
         "stop": {
           "outcome": "rejected",
@@ -190,7 +202,7 @@
       {
         "ordinal": 3,
         "arm": "C",
-        "run_id": "a3343fe7-d29d-4ff7-835c-8dffda2d6b71",
+        "run_id": "46000429-8dba-4f27-b1a5-e57561029d14",
         "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "stop": {
           "outcome": "rejected",
@@ -234,12 +246,13 @@
           }
         ],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "r4_projection_sha256": "375590bf228b642c26b580b755ede7a2da60ce12c280ace293b28978210d6aca",
         "complete": true
       },
       {
         "ordinal": 4,
         "arm": "C",
-        "run_id": "14c5c07e-3f2a-4b9e-95b5-fb6d358ddac4",
+        "run_id": "222fa0b1-2fa3-411f-91df-d4ec9d0c8ad6",
         "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "stop": {
           "outcome": "rejected",
@@ -283,12 +296,13 @@
           }
         ],
         "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "r4_projection_sha256": "375590bf228b642c26b580b755ede7a2da60ce12c280ace293b28978210d6aca",
         "complete": true
       },
       {
         "ordinal": 5,
         "arm": "B",
-        "run_id": "0a9a7220-c868-494f-8522-f167bbe5f044",
+        "run_id": "538c47f6-2746-45b6-b2b8-be4d1e3c7f9e",
         "observation_sha256": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
         "stop": {
           "outcome": "rejected",
@@ -311,7 +325,7 @@
       {
         "ordinal": 6,
         "arm": "A",
-        "run_id": "93c1b85f-896b-409d-969a-d4605d16fd73",
+        "run_id": "a76981b1-4e7d-4967-a683-a8a38b7e8e63",
         "observation_sha256": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
         "stop": {
           "outcome": "rejected",
@@ -334,8 +348,8 @@
     ]
   },
   "sessions": [
-    "81ce5515-438c-4c97-b501-782580a257c8",
-    "a282b078-a648-4e65-8ec8-f59fecd06e52"
+    "080d3f32-05d2-4978-9a55-e2e30f0fa052",
+    "c35532f1-d69f-49e7-990c-471ed7aa5aa1"
   ],
   "superseded_sessions": [
     {
@@ -357,6 +371,16 @@
       "session": "results/p1-r5/session-2",
       "record": "commit 87993fe4bc05cd3d63cab02abf38060ffb6673d3",
       "reason": "previous experiment commit: the matrix was re-frozen on the rework commit a1176cab with the new observation check record and both sessions were rerun; original record kept read-only"
+    },
+    {
+      "session": "results/p1-r6/session-1",
+      "record": "commit a1176cab94df7a91d5ab018cc70557e44ce90203",
+      "reason": "previous experiment commit: the matrix was re-frozen on the rework commit b3d43190 with the new observation check record (C historical projections) and both sessions were rerun; original record kept read-only"
+    },
+    {
+      "session": "results/p1-r6/session-2",
+      "record": "commit a1176cab94df7a91d5ab018cc70557e44ce90203",
+      "reason": "previous experiment commit: the matrix was re-frozen on the rework commit b3d43190 with the new observation check record (C historical projections) and both sessions were rerun; original record kept read-only"
     }
   ],
   "aux_launches": {
@@ -395,7 +419,7 @@
   },
   "suite_managed_launches": 0,
   "session-1": {
-    "session_id": "81ce5515-438c-4c97-b501-782580a257c8",
+    "session_id": "080d3f32-05d2-4978-9a55-e2e30f0fa052",
     "completed": 10,
     "coverage": [
       "returned",
@@ -406,7 +430,7 @@
     "exit_code": 0
   },
   "session-2": {
-    "session_id": "a282b078-a648-4e65-8ec8-f59fecd06e52",
+    "session_id": "c35532f1-d69f-49e7-990c-471ed7aa5aa1",
     "completed": 10,
     "coverage": [
       "returned",
@@ -419,7 +443,7 @@
   "verdict": "repeatable",
   "independent": true,
   "coverage": {
-    "81ce5515-438c-4c97-b501-782580a257c8": {
+    "080d3f32-05d2-4978-9a55-e2e30f0fa052": {
       "categories": [
         "returned",
         "rejected",
@@ -431,7 +455,7 @@
       ],
       "tc_return": "not-observed"
     },
-    "a282b078-a648-4e65-8ec8-f59fecd06e52": {
+    "c35532f1-d69f-49e7-990c-471ed7aa5aa1": {
       "categories": [
         "returned",
         "rejected",
@@ -445,8 +469,8 @@
     }
   },
   "coverage_missing": {
-    "81ce5515-438c-4c97-b501-782580a257c8": [],
-    "a282b078-a648-4e65-8ec8-f59fecd06e52": []
+    "080d3f32-05d2-4978-9a55-e2e30f0fa052": [],
+    "c35532f1-d69f-49e7-990c-471ed7aa5aa1": []
   },
   "exit_code": 0,
   "differences": [],
