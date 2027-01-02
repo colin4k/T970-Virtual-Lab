@@ -2,15 +2,15 @@
   "schema_version": "1.0",
   "kind": "status",
   "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
-  "experiment_commit": "35c71446ce6655eee2598546f9b150abc2ad2e40",
+  "experiment_commit": "beb2dd5364ce14426850aa8f164b9e8f30606cad",
   "stage": "IMPLEMENTING-private-segment",
-  "status": "blocked",
-  "reason": "callsite-count",
-  "summary": "step-0 gates and the controls freeze passed; preflight admitted; both sessions, aux and calibration were refused at admission because _load_static_trust_cache contains three linked indirect call sites instead of one; zero QEMU launches",
+  "status": "incomplete",
+  "reason": "row-expectation-mismatch",
+  "summary": "r4 real launch chain executed: preflight admitted, candidate set frozen for three builds (3 candidates each, identical digest), short limit calibrated at 1000 ms, matrix frozen, two independent sessions ran ten rows each with the required observation list; both sessions completed 7/10 rows with all four coverage categories, three control rows (base, product, nvram) stopped with an unregistered panic instead of their guard panic, so repeat is insufficient and P1 is not complete",
   "step0": {
-    "status": "pass",
+    "terms_selftest": "OK 30",
     "terms_count": 12,
-    "selftest": "OK 30",
+    "receipt_rechecked": true,
     "layers": [
       "base",
       "prep",
@@ -23,11 +23,6 @@
       "prep",
       "base"
     ],
-    "layer_digests": {
-      "base": "a974d62fb00ccefba5bf134a63ada1702a2576fc5157c1ecf555ff1caac61801",
-      "prep": "508c1a04f49a431e97ee1bf6daa751c569fc8c54974bdd110f718b8569e0d454",
-      "lab-restore": "3ba49c328a36e5b81d843bccfde467797459a419361642f5520dab02e62abd01"
-    },
     "isolation": {
       "restrict-on-once": true,
       "loopback-only": true,
@@ -38,1322 +33,447 @@
       "ipv6-closed": true,
       "no-default-route": true
     },
-    "inputs_verified": 9,
-    "history_samples_verified": 19,
-    "checked_at": "2027-01-02T02:54:07Z"
+    "notes": "LABVM restarted in lab-dev; chain guard passed; read-only inputs and receipt re-verified; no new layer derived, no layer overwritten"
   },
   "controls": {
-    "manifest_sha256": "4c55ae55bc13cbc38bf3ea295fec0a5bab4f1d3b0fdb2052fdbeffa8dce8c239",
     "member_sha256": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
     "collection_sha256": "ddaa497e2a8cb933bcf490817d6c27e6d86b84d8ebbc8b9f2f4df9f25ba844f1",
-    "matches": {
-      "member_sha256": true,
-      "collection_sha256": true
-    },
-    "amfi_interface_rel": 10919728,
-    "sites": {
-      "ok": false,
-      "reason": "callsite-count"
-    }
+    "matches_published": true,
+    "reused_from": "r2 freeze (bundle not overwritten)"
   },
   "b0_reserve": {
-    "b0_manifest_sha256": "7bf1e77f9e4a67634d6dd8fbea728b195fe673d89ab9d5c08b79e64b10e58a0e",
-    "b0_published_sha256": "7bf1e77f9e4a67634d6dd8fbea728b195fe673d89ab9d5c08b79e64b10e58a0e",
-    "reserve_manifest_sha256": "8dfcd455f4f3d0a8f51edbaaf835178b64e2b9bebafe58e974105739942411c5",
-    "reserve_published_sha256": "8dfcd455f4f3d0a8f51edbaaf835178b64e2b9bebafe58e974105739942411c5",
-    "verified": true,
-    "action": "verified against published v0.28 bundle digests; no rebuild required; old packages untouched"
+    "B0_member_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
+    "reserve_member_sha256": "a0707a4e67bfe8dd0173958255b8e82a1f2930344b506f44511617bb1843a82f",
+    "used_as_built": true
   },
   "rebuild": {
-    "status": "partial-equivalence",
-    "pieces_total": 6,
-    "pieces_equal": 5,
-    "pieces_unequal": 1,
-    "non_equivalent": [
+    "status": "reused from r2",
+    "pieces": 6,
+    "matching_pins": 5,
+    "not_equivalent": [
       "catalogue-0.26 linked/member.macho"
-    ],
-    "copy_alias": "rebuild-root",
-    "history_alias": "history",
-    "pieces": [
-      {
-        "suite": "fileset-0.22",
-        "piece": "ordered/member.macho",
-        "method": "relink-in-independent-copy",
-        "output_sha256": "df4f24d9a79cce2b175c200db64ca487fd908551de431e88fe6acdb58b86caab",
-        "expected": "df4f24d9a79cce2b175c200db64ca487fd908551de431e88fe6acdb58b86caab",
-        "matches": true,
-        "history_field": "reports/fileset-0.22/link.json#chained_sha256",
-        "copy_alias": "rebuild-root",
-        "location": {
-          "tree": "LAB",
-          "vm": "LABVM",
-          "copy": "independent"
-        },
-        "tool_versions": {
-          "clang": "clang version 24.0.0git",
-          "ld": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
-          "python": "3.13.5"
-        },
-        "origin_members": [
-          {
-            "alias": "kernel-image",
-            "sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-kernel",
-            "sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/internal.macho",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-prng",
-            "sha256": "2f6b4fbd6df9f65a0084d882c2f2c9e3ee1c16f50211d38739ea9725670a9da0",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/prng_random.o",
-            "source": "archive"
-          },
-          {
-            "alias": "provider-archive",
-            "sha256": "58be23b5025fa0600fc5019ba39ec33bbde66ede3b9b98ef749d101c65e0fd0d",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a",
-            "source": "archive"
-          },
-          {
-            "alias": "bootstrap-source",
-            "sha256": "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/xnu-kernel/libsa/bootstrap.cpp",
-            "source": "archive"
-          },
-          {
-            "alias": "clang",
-            "sha256": "31c34fe869ad50616b8e4b3f0cd390233cf3e64a36e4e700137f6c0153f89968",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/llvm/bin/clang-24",
-            "source": "archive"
-          },
-          {
-            "alias": "linker",
-            "sha256": "ae8fbc54bbb80089c05e075ae9ea160db48d81788080d56d913b5a94a4cccd40",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/CommandLineTools/usr/bin/ld",
-            "source": "archive"
-          },
-          {
-            "alias": "prelink-reader",
-            "sha256": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
-            "archive_member": "T970-Tools-EFI.tar.gz:out/extension-review/prelink/kc_image.py",
-            "source": "archive"
-          }
-        ]
-      },
-      {
-        "suite": "fileset-0.22",
-        "piece": "lab.macho",
-        "method": "relink-in-independent-copy",
-        "output_sha256": "794f7fefb248cb74f743f8ed0417b1c2c91b49ad8d92c71c0187f11d5a4d7cb4",
-        "expected": "794f7fefb248cb74f743f8ed0417b1c2c91b49ad8d92c71c0187f11d5a4d7cb4",
-        "matches": true,
-        "history_field": "reports/fileset-0.22/layout.json#sha256",
-        "copy_alias": "rebuild-root",
-        "location": {
-          "tree": "LAB",
-          "vm": "LABVM",
-          "copy": "independent"
-        },
-        "tool_versions": {
-          "clang": "clang version 24.0.0git",
-          "ld": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
-          "python": "3.13.5"
-        },
-        "origin_members": [
-          {
-            "alias": "kernel-image",
-            "sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-kernel",
-            "sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/internal.macho",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-prng",
-            "sha256": "2f6b4fbd6df9f65a0084d882c2f2c9e3ee1c16f50211d38739ea9725670a9da0",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/prng_random.o",
-            "source": "archive"
-          },
-          {
-            "alias": "provider-archive",
-            "sha256": "58be23b5025fa0600fc5019ba39ec33bbde66ede3b9b98ef749d101c65e0fd0d",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a",
-            "source": "archive"
-          },
-          {
-            "alias": "bootstrap-source",
-            "sha256": "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/xnu-kernel/libsa/bootstrap.cpp",
-            "source": "archive"
-          },
-          {
-            "alias": "clang",
-            "sha256": "31c34fe869ad50616b8e4b3f0cd390233cf3e64a36e4e700137f6c0153f89968",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/llvm/bin/clang-24",
-            "source": "archive"
-          },
-          {
-            "alias": "linker",
-            "sha256": "ae8fbc54bbb80089c05e075ae9ea160db48d81788080d56d913b5a94a4cccd40",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/CommandLineTools/usr/bin/ld",
-            "source": "archive"
-          },
-          {
-            "alias": "prelink-reader",
-            "sha256": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
-            "archive_member": "T970-Tools-EFI.tar.gz:out/extension-review/prelink/kc_image.py",
-            "source": "archive"
-          }
-        ]
-      },
-      {
-        "suite": "catalogue-0.26",
-        "piece": "linked/member.macho",
-        "method": "relink-in-independent-copy",
-        "output_sha256": "d710bb7d46bbb6c44ef369133c1421b324e01d58833f37d86e4b3537607982a0",
-        "expected": "3c0d5b536ccffbfb97705d73df687dca51cae559a038dca296f288d6a0c2992a",
-        "matches": false,
-        "history_field": "reports/catalogue-0.26/link.json#chained_sha256",
-        "copy_alias": "rebuild-root",
-        "location": {
-          "tree": "LAB",
-          "vm": "LABVM",
-          "copy": "independent"
-        },
-        "tool_versions": {
-          "clang": "clang version 24.0.0git",
-          "ld": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
-          "python": "3.13.5"
-        },
-        "origin_members": [
-          {
-            "alias": "kernel-image",
-            "sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-kernel",
-            "sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/internal.macho",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-prng",
-            "sha256": "2f6b4fbd6df9f65a0084d882c2f2c9e3ee1c16f50211d38739ea9725670a9da0",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/prng_random.o",
-            "source": "archive"
-          },
-          {
-            "alias": "provider-archive",
-            "sha256": "58be23b5025fa0600fc5019ba39ec33bbde66ede3b9b98ef749d101c65e0fd0d",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a",
-            "source": "archive"
-          },
-          {
-            "alias": "bootstrap-source",
-            "sha256": "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/xnu-kernel/libsa/bootstrap.cpp",
-            "source": "archive"
-          },
-          {
-            "alias": "clang",
-            "sha256": "31c34fe869ad50616b8e4b3f0cd390233cf3e64a36e4e700137f6c0153f89968",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/llvm/bin/clang-24",
-            "source": "archive"
-          },
-          {
-            "alias": "linker",
-            "sha256": "ae8fbc54bbb80089c05e075ae9ea160db48d81788080d56d913b5a94a4cccd40",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/CommandLineTools/usr/bin/ld",
-            "source": "archive"
-          },
-          {
-            "alias": "prelink-reader",
-            "sha256": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
-            "archive_member": "T970-Tools-EFI.tar.gz:out/extension-review/prelink/kc_image.py",
-            "source": "archive"
-          }
-        ]
-      },
-      {
-        "suite": "catalogue-0.26",
-        "piece": "linked/source.o",
-        "method": "relink-in-independent-copy",
-        "output_sha256": "84d920186c5e5e5d72dd08eeb3f6b46f910c7a645816e08c05748173b2946a22",
-        "expected": "84d920186c5e5e5d72dd08eeb3f6b46f910c7a645816e08c05748173b2946a22",
-        "matches": true,
-        "history_field": "reports/catalogue-0.26/link.json#source_sha256",
-        "copy_alias": "rebuild-root",
-        "location": {
-          "tree": "LAB",
-          "vm": "LABVM",
-          "copy": "independent"
-        },
-        "tool_versions": {
-          "clang": "clang version 24.0.0git",
-          "ld": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
-          "python": "3.13.5"
-        },
-        "origin_members": [
-          {
-            "alias": "kernel-image",
-            "sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-kernel",
-            "sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/internal.macho",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-prng",
-            "sha256": "2f6b4fbd6df9f65a0084d882c2f2c9e3ee1c16f50211d38739ea9725670a9da0",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/prng_random.o",
-            "source": "archive"
-          },
-          {
-            "alias": "provider-archive",
-            "sha256": "58be23b5025fa0600fc5019ba39ec33bbde66ede3b9b98ef749d101c65e0fd0d",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a",
-            "source": "archive"
-          },
-          {
-            "alias": "bootstrap-source",
-            "sha256": "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/xnu-kernel/libsa/bootstrap.cpp",
-            "source": "archive"
-          },
-          {
-            "alias": "clang",
-            "sha256": "31c34fe869ad50616b8e4b3f0cd390233cf3e64a36e4e700137f6c0153f89968",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/llvm/bin/clang-24",
-            "source": "archive"
-          },
-          {
-            "alias": "linker",
-            "sha256": "ae8fbc54bbb80089c05e075ae9ea160db48d81788080d56d913b5a94a4cccd40",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/CommandLineTools/usr/bin/ld",
-            "source": "archive"
-          },
-          {
-            "alias": "prelink-reader",
-            "sha256": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
-            "archive_member": "T970-Tools-EFI.tar.gz:out/extension-review/prelink/kc_image.py",
-            "source": "archive"
-          }
-        ]
-      },
-      {
-        "suite": "catalogue-0.26",
-        "piece": "linked/attempt2.o",
-        "method": "relink-in-independent-copy",
-        "output_sha256": "919683ec7758581c111608540629426a2268f20e1044548ae4c606644b4aff5c",
-        "expected": "919683ec7758581c111608540629426a2268f20e1044548ae4c606644b4aff5c",
-        "matches": true,
-        "history_field": "reports/catalogue-0.26/link.json#attempts[1]",
-        "copy_alias": "rebuild-root",
-        "location": {
-          "tree": "LAB",
-          "vm": "LABVM",
-          "copy": "independent"
-        },
-        "tool_versions": {
-          "clang": "clang version 24.0.0git",
-          "ld": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
-          "python": "3.13.5"
-        },
-        "origin_members": [
-          {
-            "alias": "kernel-image",
-            "sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-kernel",
-            "sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/internal.macho",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-prng",
-            "sha256": "2f6b4fbd6df9f65a0084d882c2f2c9e3ee1c16f50211d38739ea9725670a9da0",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/prng_random.o",
-            "source": "archive"
-          },
-          {
-            "alias": "provider-archive",
-            "sha256": "58be23b5025fa0600fc5019ba39ec33bbde66ede3b9b98ef749d101c65e0fd0d",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a",
-            "source": "archive"
-          },
-          {
-            "alias": "bootstrap-source",
-            "sha256": "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/xnu-kernel/libsa/bootstrap.cpp",
-            "source": "archive"
-          },
-          {
-            "alias": "clang",
-            "sha256": "31c34fe869ad50616b8e4b3f0cd390233cf3e64a36e4e700137f6c0153f89968",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/llvm/bin/clang-24",
-            "source": "archive"
-          },
-          {
-            "alias": "linker",
-            "sha256": "ae8fbc54bbb80089c05e075ae9ea160db48d81788080d56d913b5a94a4cccd40",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/CommandLineTools/usr/bin/ld",
-            "source": "archive"
-          },
-          {
-            "alias": "prelink-reader",
-            "sha256": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
-            "archive_member": "T970-Tools-EFI.tar.gz:out/extension-review/prelink/kc_image.py",
-            "source": "archive"
-          }
-        ]
-      },
-      {
-        "suite": "catalogue-0.26",
-        "piece": "linked/attempt4.o",
-        "method": "relink-in-independent-copy",
-        "output_sha256": "8271e0dd9bc7496f787869bada2d113f3ef4e15a00ddd9afa9c366931fe894b0",
-        "expected": "8271e0dd9bc7496f787869bada2d113f3ef4e15a00ddd9afa9c366931fe894b0",
-        "matches": true,
-        "history_field": "reports/catalogue-0.26/link.json#attempts[3]",
-        "copy_alias": "rebuild-root",
-        "location": {
-          "tree": "LAB",
-          "vm": "LABVM",
-          "copy": "independent"
-        },
-        "tool_versions": {
-          "clang": "clang version 24.0.0git",
-          "ld": "@(#)PROGRAM:ld  PROJECT:ld64-956.6",
-          "python": "3.13.5"
-        },
-        "origin_members": [
-          {
-            "alias": "kernel-image",
-            "sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-kernel",
-            "sha256": "75e0f3593bdf1eab58eb9f9cdff36eb02d26bd9ff2e13eb24b7f96c34d93e6e6",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/internal.macho",
-            "source": "archive"
-          },
-          {
-            "alias": "verify19-prng",
-            "sha256": "2f6b4fbd6df9f65a0084d882c2f2c9e3ee1c16f50211d38739ea9725670a9da0",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/trial/prng_random.o",
-            "source": "archive"
-          },
-          {
-            "alias": "provider-archive",
-            "sha256": "58be23b5025fa0600fc5019ba39ec33bbde66ede3b9b98ef749d101c65e0fd0d",
-            "archive_member": "T970-XNU-extra.tar.zst.001-004:out/xnu/verify19/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a",
-            "source": "archive"
-          },
-          {
-            "alias": "bootstrap-source",
-            "sha256": "12b0df9a60ce3381989fda1454aec3860763a3f6bf5fb230b1289569f80ba0a7",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/xnu-kernel/libsa/bootstrap.cpp",
-            "source": "archive"
-          },
-          {
-            "alias": "clang",
-            "sha256": "31c34fe869ad50616b8e4b3f0cd390233cf3e64a36e4e700137f6c0153f89968",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/llvm/bin/clang-24",
-            "source": "archive"
-          },
-          {
-            "alias": "linker",
-            "sha256": "ae8fbc54bbb80089c05e075ae9ea160db48d81788080d56d913b5a94a4cccd40",
-            "archive_member": "T970-XNU-v027.tar.zst:out/xnu/local/CommandLineTools/usr/bin/ld",
-            "source": "archive"
-          },
-          {
-            "alias": "prelink-reader",
-            "sha256": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
-            "archive_member": "T970-Tools-EFI.tar.gz:out/extension-review/prelink/kc_image.py",
-            "source": "archive"
-          }
-        ]
-      }
     ]
   },
   "matrix_id": "p1",
-  "matrix_frozen": false,
-  "matrix_sha256": null,
+  "matrix_frozen": true,
+  "matrix_sha256": "cc11a8bd702f9e0af42e5c1e82705571ea8d53101f8596d9061cded7ba1d6c23",
+  "short_limit_ms": 1000,
+  "callsites": {
+    "digest": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+    "candidates": 3,
+    "identical_across_builds": true
+  },
   "sessions": [
-    {
-      "id": "session-1",
-      "status": "not-run",
-      "reason": "callsite-count",
-      "exit_code": 3,
-      "launches": 0,
-      "completed": 0
-    },
-    {
-      "id": "session-2",
-      "status": "not-run",
-      "reason": "callsite-count",
-      "exit_code": 3,
-      "launches": 0,
-      "completed": 0
-    }
+    "c78fbaad-3f9a-4633-a149-194f19b522c2",
+    "06d57ae4-36e1-40ed-87cd-a75f08134a1f"
   ],
   "superseded_sessions": [],
   "aux_launches": {
-    "legacy-smoke": 0,
-    "calibration": 0,
-    "diagnostic": 0,
-    "rebuild": 0,
-    "entries": {
-      "legacy-controls": {
-        "status": "not-run",
-        "reason": "callsite-count",
-        "exit_code": 3,
-        "planned_launches": 3,
-        "actual_launches": 0,
-        "entry": "image4_boot.py"
+    "calibration": {
+      "status": "ok",
+      "planned": 3,
+      "actual": 3,
+      "exit_code": 0
+    },
+    "legacy_controls": {
+      "status": "incomplete",
+      "planned": 1,
+      "actual": 1,
+      "exit_code": 4,
+      "error": "ValueError"
+    },
+    "legacy_early": {
+      "status": "incomplete",
+      "planned": 1,
+      "actual": 1,
+      "exit_code": 4,
+      "error": "ValueError"
+    }
+  },
+  "suite_managed_launches": 0,
+  "session-1": {
+    "completed": 7,
+    "exit_code": 4,
+    "coverage": [
+      "returned",
+      "rejected",
+      "exception",
+      "timeout"
+    ],
+    "coverage_missing": [],
+    "coverage_sources": [
+      "guard-panic"
+    ],
+    "tc_return": "not-observed",
+    "rows": {
+      "b0-model": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "static-cache-search-fault",
+        "load_state": "module-called",
+        "outer_status": "not-returned",
+        "coverage": [
+          "exception"
+        ],
+        "calls": [
+          {
+            "callsite_id": null,
+            "callsite_status": null,
+            "closure": "not-returned-proven",
+            "outcome": "exception",
+            "reject_kind": null
+          }
+        ]
       },
-      "legacy-early": {
-        "status": "not-run",
-        "reason": "callsite-count",
-        "exit_code": 3,
-        "planned_launches": 3,
-        "actual_launches": 0,
-        "entry": "image4_boot.py"
+      "b0-model-short": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "timeout",
+        "stop_category": "timeout",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "timeout"
+        ],
+        "calls": []
       },
-      "calibration": {
-        "status": "not-run",
-        "reason": "callsite-count",
-        "exit_code": 3,
-        "planned_launches": 3,
-        "actual_launches": 0,
-        "entry": "image4_boot.py"
+      "b0-sha384": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "rejected",
+        "stop_category": "missing-model",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "rejected"
+        ],
+        "calls": []
       },
-      "rebuild": {
-        "status": "not-run",
-        "reason": "callsite-count",
-        "exit_code": 3,
-        "planned_launches": 0,
-        "actual_launches": 0,
-        "entry": "trustcache_boot.py"
+      "ctl-base": {
+        "row_complete": false,
+        "completed_by": null,
+        "incomplete_reason": "expectation-mismatch",
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [],
+        "calls": []
+      },
+      "ctl-manifest": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "null-iokit-node",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "exception"
+        ],
+        "calls": []
+      },
+      "ctl-nvram": {
+        "row_complete": false,
+        "completed_by": null,
+        "incomplete_reason": "expectation-mismatch",
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [],
+        "calls": []
+      },
+      "ctl-options": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "rejected",
+        "stop_category": "missing-chrp",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "rejected"
+        ],
+        "calls": []
+      },
+      "ctl-product": {
+        "row_complete": false,
+        "completed_by": null,
+        "incomplete_reason": "expectation-mismatch",
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [],
+        "calls": []
+      },
+      "ctl-sha384": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "rejected",
+        "stop_category": "missing-amfi",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "rejected"
+        ],
+        "calls": []
+      },
+      "rsv-model": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "outer-returned",
+        "outer_status": "returned",
+        "coverage": [
+          "returned",
+          "exception"
+        ],
+        "calls": [
+          {
+            "callsite_id": null,
+            "callsite_status": null,
+            "closure": "returned",
+            "outcome": "returned",
+            "reject_kind": null
+          }
+        ]
       }
     }
   },
-  "suite_managed_launches": {
-    "launching_ran": 0,
-    "launching_not_run": 20,
-    "offline_ran": 4,
-    "offline_not_run": 13,
-    "rebuilt_subsets": {
-      "fileset": {
-        "status": "ran",
-        "passed": 1,
-        "failed": 0,
-        "errors": 0,
-        "exit_code": 0,
-        "mark": "rebuilt-equivalent"
+  "session-2": {
+    "completed": 7,
+    "exit_code": 4,
+    "coverage": [
+      "returned",
+      "rejected",
+      "exception",
+      "timeout"
+    ],
+    "coverage_missing": [],
+    "coverage_sources": [
+      "guard-panic"
+    ],
+    "tc_return": "not-observed",
+    "rows": {
+      "b0-model": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "static-cache-search-fault",
+        "load_state": "module-called",
+        "outer_status": "not-returned",
+        "coverage": [
+          "exception"
+        ],
+        "calls": [
+          {
+            "callsite_id": null,
+            "callsite_status": null,
+            "closure": "not-returned-proven",
+            "outcome": "exception",
+            "reject_kind": null
+          }
+        ]
       },
-      "catalogue": {
-        "status": "not-run",
-        "reason": "digest-mismatch",
-        "input_identity": "unverified",
-        "mark": "rebuilt-not-equivalent"
+      "b0-model-short": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "timeout",
+        "stop_category": "timeout",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "timeout"
+        ],
+        "calls": []
+      },
+      "b0-sha384": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "rejected",
+        "stop_category": "missing-model",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "rejected"
+        ],
+        "calls": []
+      },
+      "ctl-base": {
+        "row_complete": false,
+        "completed_by": null,
+        "incomplete_reason": "expectation-mismatch",
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [],
+        "calls": []
+      },
+      "ctl-manifest": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "null-iokit-node",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "exception"
+        ],
+        "calls": []
+      },
+      "ctl-nvram": {
+        "row_complete": false,
+        "completed_by": null,
+        "incomplete_reason": "expectation-mismatch",
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [],
+        "calls": []
+      },
+      "ctl-options": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "rejected",
+        "stop_category": "missing-chrp",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "rejected"
+        ],
+        "calls": []
+      },
+      "ctl-product": {
+        "row_complete": false,
+        "completed_by": null,
+        "incomplete_reason": "expectation-mismatch",
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [],
+        "calls": []
+      },
+      "ctl-sha384": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "rejected",
+        "stop_category": "missing-amfi",
+        "load_state": "not-entered",
+        "outer_status": "not-entered",
+        "coverage": [
+          "rejected"
+        ],
+        "calls": []
+      },
+      "rsv-model": {
+        "row_complete": true,
+        "completed_by": null,
+        "incomplete_reason": null,
+        "evidence_status": "complete",
+        "stop_outcome": "exception",
+        "stop_category": "other-fault",
+        "load_state": "outer-returned",
+        "outer_status": "returned",
+        "coverage": [
+          "returned",
+          "exception"
+        ],
+        "calls": [
+          {
+            "callsite_id": null,
+            "callsite_status": null,
+            "closure": "returned",
+            "outcome": "returned",
+            "reject_kind": null
+          }
+        ]
       }
     }
   },
-  "verdict": null,
+  "verdict": "insufficient",
+  "independent": false,
   "coverage": {},
   "coverage_missing": {},
-  "exit_code": null,
+  "exit_code": 4,
+  "differences": [
+    {
+      "kind": "missing",
+      "rows": []
+    },
+    {
+      "kind": "incomplete",
+      "rows": [
+        "ctl-base",
+        "ctl-nvram",
+        "ctl-product"
+      ]
+    }
+  ],
   "accounting": {
+    "mode": "private",
     "rows": 41,
     "ran": 5,
     "not_run": 36,
-    "problems": [],
-    "exit_code": 1,
-    "rows_detail": [
-      {
-        "test_id": "test_arm_start.ColdEntry.test_live",
-        "suite": "arm_start",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_bootcpu.BootCPU.test_live",
-        "suite": "bootcpu",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_clock.EarlyClock.test_live",
-        "suite": "clock",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_cpuid.CPUIdentity.test_live",
-        "suite": "cpuid",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_handoff.Handoff.test_guest",
-        "suite": "handoff",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_lab.Lab.test_vm",
-        "suite": "lab.test_vm",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_locks.Locks.test_live",
-        "suite": "locks.test_live",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_native.Native.test_live",
-        "suite": "native",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_osfmk.MachineProbe.test_wrong_cluster_guest",
-        "suite": "osfmk",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_pexpert.Evidence.test_guest",
-        "suite": "pexpert",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_platform.Platform.test_live",
-        "suite": "platform.test_live",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_platform.Platform.test_wrong_clock",
-        "suite": "platform.test_wrong_clock",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_running.Running.test_live",
-        "suite": "running",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_smp.Multiprocessor.test_seven_live",
-        "suite": "smp",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_startup.StartupTests.test_live",
-        "suite": "startup.test_live",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_timeouts.Timeouts.test_live",
-        "suite": "timeouts",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_timers.Timers.test_live",
-        "suite": "timers.test_live",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_wfe.Events.test_live",
-        "suite": "wfe.test_live",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_wfe.Events.test_mismatched_counter",
-        "suite": "wfe.test_mismatched_counter",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_xnu.KernelObjects.test_guest",
-        "suite": "xnu",
-        "class": "launching",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_catalogue.Catalogue.test_rebuild",
-        "suite": "catalogue",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "digest-mismatch",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_duo.Duo.test_real_objects",
-        "suite": "duo",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_extensions.Extensions.test_local_collection",
-        "suite": "extensions",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_fileset.Collection.test_private_member",
-        "suite": "fileset",
-        "class": "offline",
-        "status": "ran",
-        "discovered": 1,
-        "ran": 1,
-        "passed": 1,
-        "failed": 0,
-        "errors": 0,
-        "skipped": 0,
-        "actual_launches": 0,
-        "exit_code": 0,
-        "reason": null,
-        "input_identity": "verified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_lifecycle.Lifecycle.test_rebuild_variants",
-        "suite": "lifecycle",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_linked_boot.LinkedBoot.test_build",
-        "suite": "linked_boot",
-        "class": "offline",
-        "status": "ran",
-        "discovered": 1,
-        "ran": 1,
-        "passed": 1,
-        "failed": 0,
-        "errors": 0,
-        "skipped": 0,
-        "actual_launches": 0,
-        "exit_code": 0,
-        "reason": null,
-        "input_identity": "verified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_locks.Locks.test_objects",
-        "suite": "locks.test_objects",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_macos_target.Target.test_profile",
-        "suite": "macos_target",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_module.Module.test_member_and_callbacks",
-        "suite": "module",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_pairing.Pairing.test_private_comparison",
-        "suite": "pairing",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_provider.Provider.test_private_kernel",
-        "suite": "provider",
-        "class": "offline",
-        "status": "ran",
-        "discovered": 1,
-        "ran": 1,
-        "passed": 1,
-        "failed": 0,
-        "errors": 0,
-        "skipped": 0,
-        "actual_launches": 0,
-        "exit_code": 0,
-        "reason": null,
-        "input_identity": "verified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_startup.StartupTests.test_specs",
-        "suite": "startup.test_specs",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_startup_inventory.StartupInventory.test_live",
-        "suite": "startup_inventory",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_timeout_compare.ObjectComparison.test_local_objects",
-        "suite": "timeout_compare",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_timers.Timers.test_objects",
-        "suite": "timers.test_objects",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_lab.Odin.test_md5",
-        "suite": "odinmac",
-        "class": "odin",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": null,
-        "reason": "odinmac-missing",
-        "input_identity": null,
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_lab.Odin.test_members",
-        "suite": "odinmac",
-        "class": "odin",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": null,
-        "reason": "odinmac-missing",
-        "input_identity": null,
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_lab.Odin.test_pit",
-        "suite": "odinmac",
-        "class": "odin",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": null,
-        "reason": "odinmac-missing",
-        "input_identity": null,
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_timeouts.Timeouts.test_concat",
-        "suite": "host-cc",
-        "class": "compiler",
-        "status": "ran",
-        "discovered": 1,
-        "ran": 1,
-        "passed": 1,
-        "failed": 0,
-        "errors": 0,
-        "skipped": 0,
-        "actual_launches": 0,
-        "exit_code": 0,
-        "reason": null,
-        "input_identity": null,
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_trustcache.PrivateTrustcache.test_private_artifacts",
-        "suite": "trustcache",
-        "class": "offline",
-        "status": "ran",
-        "discovered": 1,
-        "ran": 1,
-        "passed": 1,
-        "failed": 0,
-        "errors": 0,
-        "skipped": 0,
-        "actual_launches": 0,
-        "exit_code": 0,
-        "reason": null,
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      },
-      {
-        "test_id": "test_boot_runs.PrivateBootRuns.test_private_runs",
-        "suite": "boot_runs",
-        "class": "offline",
-        "status": "not-run",
-        "discovered": 1,
-        "ran": null,
-        "passed": null,
-        "failed": null,
-        "errors": null,
-        "skipped": null,
-        "actual_launches": 0,
-        "exit_code": 3,
-        "reason": "input-missing",
-        "input_identity": "unverified",
-        "rebuilt": false,
-        "rebuild_problems": []
-      }
-    ]
-  },
-  "call_site_finding": {
-    "symbol": "_load_static_trust_cache",
-    "start_rel": 40530804,
-    "end_rel": 40532072,
-    "linked_indirect_calls": 3,
-    "call_site_rels": [
-      40531092,
-      40531340,
-      40531624
+    "reasons": {
+      "input-missing": 32,
+      "digest-mismatch": 1,
+      "odinmac-missing": 3
+    },
+    "ran_ids": [
+      "test_fileset.Collection.test_private_member",
+      "test_linked_boot.LinkedBoot.test_build",
+      "test_provider.Provider.test_private_kernel",
+      "test_timeouts.Timeouts.test_concat",
+      "test_trustcache.PrivateTrustcache.test_private_artifacts"
     ],
-    "module_entry_rel": 21395644,
-    "module_site_rel": 10920016,
-    "spec_rule": "BR-5/AC-R3-14 require a unique linked indirect call in the outer range and refuse zero or multiple sites",
-    "effect": "admission refuses with callsite-count, exit 3, zero launches; no site was guessed or selected"
+    "exit_code": 1,
+    "notes": "summary non-zero because 36 suites keep a recorded reason; ledger complete, problems empty"
   },
   "limitations": [
-    "step-6 matrix was not launched: the specified unique-call-site admission refuses with callsite-count (three blraa sites) and no site was guessed",
-    "no QEMU experiment launch happened (0 matrix, 0 aux, 0 suite-managed launches); no tc-return observation",
-    "catalogue-0.26 linked/member.macho is not equivalent to the historical pin (linked output embeds object paths); the other five rebuilt pieces equal their pins and are still marked rebuilt",
-    "launching suites and other offline suites without delivered fixtures are not-run with input-missing and unknown counts",
-    "trustcache old private results rerun and passed; T970_TEST_BOOT_RUNS fails on missing repeat.json because no valid session exists",
-    "results apply only to this build and verified input digests; no content-trust, OS boot, IOKit matching or real-device claim",
-    "P1 is not complete and this stage is not reviewed, tested independently, deployed or merged"
+    "three control rows (ctl-base, ctl-product, ctl-nvram) stopped with an unregistered panic (%s) after eight handled exceptions in _bzero instead of their guard panic; the guest outcome flips whenever the observation filter set changes (verified by adding one unexecuted address), so the 10-row session cannot be completed reproducibly in this environment",
+    "legacy-smoke aux failed with ValueError: image4_boot.fault_rules resolves both anchors against the kernel image only and refuses the extension anchor (symbol-missing: no function contains site); zero boots from the legacy entry",
+    "repeat verdict is insufficient (exit 4); coverage is not compared, independent is false",
+    "calibration produced three after-entry timeouts and does not feed matrix coverage",
+    "explicit T970_TEST_BOOT_RUNS run fails: repeat.json is present but not repeatable",
+    "private accounting is input-missing for 32 suites, odinmac-missing 3, digest-mismatch 1; 5 suites ran",
+    "two sessions do not make a stability claim; trust_verified stays false",
+    "not reviewed, not independently tested, not deployed and not merged; P1 is not complete"
   ]
 }

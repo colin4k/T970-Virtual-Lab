@@ -2,6 +2,8 @@
   "schema_version": "1.0",
   "kind": "admission",
   "stage": "step-6-preflight",
+  "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
+  "experiment_commit": "beb2dd5364ce14426850aa8f164b9e8f30606cad",
   "status": "admitted",
   "decision": "admitted",
   "reason": null,
@@ -17,6 +19,11 @@
     "tool": true,
     "receipt": true,
     "tool-command": true
+  },
+  "tool": {
+    "ok": true,
+    "reason": null,
+    "version": "@(#)PROGRAM:ld  PROJECT:ld64-956.6"
   },
   "items": [
     {
@@ -80,28 +87,5 @@
       "reason": null
     }
   ],
-  "tool": {
-    "ok": true,
-    "reason": null,
-    "version": "@(#)PROGRAM:ld  PROJECT:ld64-956.6"
-  },
-  "negative_single_byte_copy": {
-    "entry": "preflight",
-    "decision": "refused",
-    "reason": "digest-mismatch",
-    "exit_code": 3,
-    "started": false,
-    "launches": 0
-  },
-  "negative_single_byte_run": {
-    "session_status": "not-run",
-    "reason": "digest-mismatch",
-    "exit_code": 3,
-    "launches": 0,
-    "started_records": 0
-  },
-  "notes": [
-    "preflight admitted on the private host with the real term list and the frozen receipt",
-    "a copy of the real cache with one byte flipped is refused with digest-mismatch, exit 3, zero launches and no started record"
-  ]
+  "notes": "private admission re-run at the r4 experiment commit; read-only, zero launches"
 }

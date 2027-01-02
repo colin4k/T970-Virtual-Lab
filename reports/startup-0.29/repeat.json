@@ -2,32 +2,247 @@
   "schema_version": "1.0",
   "kind": "repeat_report",
   "matrix_id": "p1",
-  "matrix_sha256": null,
+  "matrix_sha256": "cc11a8bd702f9e0af42e5c1e82705571ea8d53101f8596d9061cded7ba1d6c23",
   "sessions": [
-    "6940ae17-29df-4052-b005-ef77387ec593",
-    "53459022-ea89-4d86-a0e4-91532491e42f"
+    "c78fbaad-3f9a-4633-a149-194f19b522c2",
+    "06d57ae4-36e1-40ed-87cd-a75f08134a1f"
   ],
   "superseded_sessions": [],
   "integrity": {
-    "matrix_valid": false,
-    "problems": [
-      "matrix-not-frozen"
-    ]
+    "matrix_valid": true,
+    "problems": []
   },
   "independent": false,
   "fingerprints": {},
-  "items": [],
+  "items": [
+    {
+      "row_id": "b0-model",
+      "a": {
+        "run_id": "514e048e-b5f8-4673-a31e-1f0143e0ca33"
+      },
+      "b": {
+        "run_id": "624a91f4-02ed-4d34-9ec8-930b60a17c2f"
+      },
+      "row_complete": [
+        true,
+        true
+      ],
+      "coverage": [
+        [
+          "exception"
+        ],
+        [
+          "exception"
+        ]
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "b0-model-short",
+      "a": {
+        "run_id": "2657a302-2b1f-49fb-98ea-a99b1d5c4c72"
+      },
+      "b": {
+        "run_id": "2bdc0f1f-913d-46d0-8c66-7e7e2ae16873"
+      },
+      "row_complete": [
+        true,
+        true
+      ],
+      "coverage": [
+        [
+          "timeout"
+        ],
+        [
+          "timeout"
+        ]
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "b0-sha384",
+      "a": {
+        "run_id": "4fcfb394-ce30-45a9-9548-70e4a982993e"
+      },
+      "b": {
+        "run_id": "21463042-988e-449e-b3eb-3991b4919178"
+      },
+      "row_complete": [
+        true,
+        true
+      ],
+      "coverage": [
+        [
+          "rejected"
+        ],
+        [
+          "rejected"
+        ]
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "ctl-base",
+      "a": {
+        "run_id": "d7d485d4-3e6e-47d4-9407-0b9cdbc635b1"
+      },
+      "b": {
+        "run_id": "786b04f2-f31d-444a-b2c6-d3630597b9ce"
+      },
+      "row_complete": [
+        false,
+        false
+      ],
+      "coverage": [
+        [],
+        []
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "ctl-manifest",
+      "a": {
+        "run_id": "083cad2c-a131-4e5f-9073-7b043b694596"
+      },
+      "b": {
+        "run_id": "73851f4e-4838-4c5c-85c7-75084d8a026a"
+      },
+      "row_complete": [
+        true,
+        true
+      ],
+      "coverage": [
+        [
+          "exception"
+        ],
+        [
+          "exception"
+        ]
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "ctl-nvram",
+      "a": {
+        "run_id": "00b9f37e-1f0e-4ef0-825b-b62f65028911"
+      },
+      "b": {
+        "run_id": "ea50800e-c521-4828-8077-c6a61f036e17"
+      },
+      "row_complete": [
+        false,
+        false
+      ],
+      "coverage": [
+        [],
+        []
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "ctl-options",
+      "a": {
+        "run_id": "c3393d11-d3a0-4310-ba46-93657668c59f"
+      },
+      "b": {
+        "run_id": "27f26492-fd5f-455f-a06f-a16205361796"
+      },
+      "row_complete": [
+        true,
+        true
+      ],
+      "coverage": [
+        [
+          "rejected"
+        ],
+        [
+          "rejected"
+        ]
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "ctl-product",
+      "a": {
+        "run_id": "b3fe6a49-05ce-4568-a2cd-1bb06e5caea8"
+      },
+      "b": {
+        "run_id": "9fb00165-2c16-447c-98d0-98ade2172842"
+      },
+      "row_complete": [
+        false,
+        false
+      ],
+      "coverage": [
+        [],
+        []
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "ctl-sha384",
+      "a": {
+        "run_id": "bc8b3fea-eb3a-46e8-8915-73d95f41f599"
+      },
+      "b": {
+        "run_id": "fb236537-fa48-4d66-9715-bd351be9f4bd"
+      },
+      "row_complete": [
+        true,
+        true
+      ],
+      "coverage": [
+        [
+          "rejected"
+        ],
+        [
+          "rejected"
+        ]
+      ],
+      "consistent": false
+    },
+    {
+      "row_id": "rsv-model",
+      "a": {
+        "run_id": "605c2944-ab06-4622-992b-8947c8258a1e"
+      },
+      "b": {
+        "run_id": "f72bff2e-5f64-4988-904a-0857092eceb1"
+      },
+      "row_complete": [
+        true,
+        true
+      ],
+      "coverage": [
+        [
+          "returned",
+          "exception"
+        ],
+        [
+          "returned",
+          "exception"
+        ]
+      ],
+      "consistent": false
+    }
+  ],
   "coverage": {},
   "coverage_missing": {},
   "excluded": [],
-  "differences": [],
-  "verdict": null,
-  "exit_code": null,
-  "status": "not-run",
-  "reason": "callsite-count",
-  "notes": [
-    "matrix was not frozen because calibration was refused at admission",
-    "both sessions were refused before launch with zero launches and no started records",
-    "repeat and publish were not run because there are no valid sessions"
-  ]
+  "differences": [
+    {
+      "kind": "missing",
+      "rows": []
+    },
+    {
+      "kind": "incomplete",
+      "rows": [
+        "ctl-base",
+        "ctl-nvram",
+        "ctl-product"
+      ]
+    }
+  ],
+  "verdict": "insufficient",
+  "exit_code": 4
 }

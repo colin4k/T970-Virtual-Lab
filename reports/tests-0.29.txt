@@ -1,208 +1,44 @@
-v0.29 P1 test record r2 (offline implementation + private segment; step-6 refused at admission)
-=================================================================================================
+v0.29 P1 测试记录（r4 真实启动链 + 私有重跑）
+项目基线 dc87b310889c89fedc4c38f05d5f412d75d208c7
+实验提交 beb2dd5364ce14426850aa8f164b9e8f30606cad
+分支 ai/issue-2-impl-r1；主机别名 MACHOST / LABVM（本地 Mac 与 LAB 内受限虚拟机）
 
-Hosts:
-- MACHOST: local Mac (macOS arm64, Darwin), Python 3.13.12; Ruff 0.17.5 via offline uv cache.
-- LABHOST/LABVM: LAB host and its Debian 13 x86_64 lab VM, independent lab-dev layer derived
-  from the frozen lab-restore layer; read-only input image mounted; restricted network.
-  Real term list used only on MACHOST/LAB host; only counts, digests and results are public.
+一、MACHOST 离线回归（默认发现，Python 3.13）
+test_id | command | exit | summary
+all | python3.13 -B -m unittest discover -s tests | 0 | Ran 497 tests；OK（skipped=40）
+test_boot_evidence | ... -p test_boot_evidence.py | 0 | Ran 58；OK
+test_boot_runs | ... -p test_boot_runs.py | 0 | Ran 75；OK（skipped=1，T970_TEST_BOOT_RUNS 未设）
+test_negative_inputs | ... -p test_negative_inputs.py | 0 | Ran 38；OK
+test_accounting | ... -p test_accounting.py | 0 | Ran 33；OK
+test_trustcache | ... -p test_trustcache.py | 0 | Ran 107；OK（skipped=1）
+test_image4 | ... -p test_image4.py | 0 | Ran 8；OK（文件未改动，仅作历史可读证明）
+test_linked_boot | ... -p test_linked_boot.py | 0 | Ran 3；OK（skipped=1）
+ruff check | uvx --offline ruff check --no-cache . | 0 | All checks passed
+ruff format | uvx --offline ruff format --check --no-cache . | 0 | 143 files already formatted
+记账扫描 | python3.13 -B -m tools.test_accounting --all --scan-only | 0 | 40 项登记 + P1 新增 1；problems 空
+空私有变量负例 | T970_TEST_TRUSTCACHE='' / T970_TEST_BOOT_RUNS='' 对应套件 | 1 / 1 | 仅私有套件失败，其余通过
+空白检查 | git diff --check | 0 | 无空白错误
+冻结路径 | git diff --exit-code <base> HEAD -- <冻结 6 路径> tests/test_image4.py | 0 | 零改动
 
-Project baseline: dc87b310889c89fedc4c38f05d5f412d75d208c7 (merged v0.28).
-Design revision: 3 (Plan r3). Spec revision: 3 (spec r3).
-Branch: ai/issue-2-impl-r1. Experiment commit: 35c71446ce6655eee2598546f9b150abc2ad2e40.
-Docs/reports commit: only docs/ and reports/ changed after the experiment commit.
-Not-run suites keep unknown counts as null and never become skipped; known zero launches
-are written as 0. No GitHub Actions were added or used.
+二、LABVM 私有执行（r4；实验提交 beb2dd5364ce14426850aa8f164b9e8f30606cad，工作树干净）
+test_id | command | exit | summary
+preflight | boot_runs.py preflight --work ... --prelink ... --cache ... --json results/p1/preflight-r4.json | 0 | admitted；launches 0；无 started
+freeze callsites | boot_runs.py freeze --group callsites --controls ... --b0 ... --reserve ... --out results/p1/callsites.json | 0 | 三组构建各 3 个候选；callsites_sha256 d59ee81b…；launches 0
+calibration | boot_runs.py aux --purpose calibration -- ... image4_boot.py --stage model --after-entry 1 ... | 0 | 3/3 次 after-entry timeout；aux status ok
+freeze matrix | boot_runs.py freeze --group matrix ... --after-entry-short 1.0 --out results/p1/matrix.json | 0 | 10 行；行内 callsites_sha256 绑定三构建；短行 after_entry_ms=1000
+legacy-smoke (manifest+sha384) | boot_runs.py aux --purpose legacy-smoke --planned-launches 1 -- ... image4_boot.py --stage manifest --stage sha384 ... | 4 | launch-error（ValueError：image4_boot.fault_rules 只在内核镜像内求锚点，扩展锚点 symbol-missing）
+legacy-smoke (early model) | boot_runs.py aux --purpose legacy-smoke --planned-launches 1 -- ... image4_boot.py --early-amfi --stage model ... | 4 | 同上（零次真实启动）
+run session-1 | boot_runs.py run --matrix results/p1/matrix.json ... --session results/p1/session-1-r4 | 4 | 10 次冷启动；完成 7/10；四类覆盖齐全（returned/rejected/exception/timeout）；ctl-base、ctl-product、ctl-nvram 未完成（expectation-mismatch）
+run session-2 | 同命令，session-2-r4 | 4 | 与 session-1 逐行一致：完成 7/10；四类覆盖齐全；同样三行未完成
+repeat | boot_runs.py repeat session-1-r4 session-2-r4 --matrix results/p1/matrix.json --json results/p1/repeat.json | 4 | verdict insufficient；differences 仅 incomplete 行三行；未比较覆盖与独立性
+publish | boot_runs.py publish --session session-1-r4 --session session-2-r4 --repeat repeat.json --out results/p1/public | 4 | 公开投影 status/session-1/session-2/repeat 写出
+默认发现 | python3 -B -m unittest discover -s tests | 0 | Ran 497；OK（skipped=40）
+显式私有套件 | T970_TEST_BOOT_RUNS=$PWD/results/p1 ... -p test_boot_runs.py -v | 1 | PrivateBootRuns 失败：private repeat is not repeatable（repeat verdict insufficient）
+私有记账 | python3 -B -m tools.test_accounting --all --private --receipt ... --resolved ... | 1 | 41 行：5 ran、36 not-run（32 input-missing、3 odinmac-missing、1 digest-mismatch）；台账完整、problems 空、汇总非零
+F1 自检 | zsh tools/redact_selftest.sh | 0 | OK 30
+F1 词表校验 | python3 -I tools/redact.py terms <真实词表> | 0 | 12 项；0600、逐行 LF、覆盖必填实值
 
-----------------------------------------------------------------------
-MACHOST results
-
-Default discovery
-Command: python3.13 -B -m unittest discover -s tests
-exit code: 0
-Result: Ran 458 tests; passed 418; skipped 40; failed 0; errors 0
-Skip accounting: 35 environment-gated suites (20 launching + 15 offline) + OdinMac 3
-+ host C compiler 1 (condition satisfied, executed) + PrivateTrustcache 1 (unset)
-+ P1 PrivateBootRuns 1 (unset) = 40 skipped; compiler suite passed.
-
-Targeted suites
-- test_boot_evidence.py: Ran 43 tests; OK; exit 0 (4 new r2 cases: anchor rules, out-of-range anchor, function_of, offset mapping)
-- test_boot_runs.py: Ran 51 tests; OK (skipped=1 T970_TEST_BOOT_RUNS unset); exit 0 (new: offline missing/mismatch refusal, linker -v fallback)
-- test_negative_inputs.py: Ran 38 tests; OK; exit 0
-- test_accounting.py: Ran 33 tests; OK; exit 0
-- test_trustcache.py: Ran 107 tests; OK (skipped=1 T970_TEST_TRUSTCACHE unset); exit 0
-- test_image4.py: Ran 8 tests; OK; exit 0 (file unchanged)
-- MarkdownLinks: Ran 2 tests; OK; exit 0
-- tools.test_accounting --all --scan-only: exit 0; problems empty
-- T970_TEST_TRUSTCACHE='' / T970_TEST_BOOT_RUNS='' negatives: expected failure 1 (exit 1), unchanged
-- ruff check --no-cache . && ruff format --check --no-cache .: exit 0 (All checks passed; 143 files formatted)
-- git diff --check: exit 0
-- git diff --exit-code <baseline> HEAD -- frozen paths, tests/test_image4.py, historical docs: exit 0
-
-----------------------------------------------------------------------
-LABVM results
-
-Default discovery (clean checkout at the experiment commit)
-Command: python3 -B -m unittest discover -s tests
-exit code: 0
-Result: Ran 458 tests; OK (skipped=40)
-Note: the untracked restore helper left in the lab repo by the restore step was moved into the
-private history directory so the working tree matches the commit; no tracked file was changed.
-- test_image4.py: Ran 8 tests; OK; exit 0
-- Ruff in LABVM: not installed (check item ruff:missing); formatting/blank check done on MACHOST; git diff --check exit 0
-
-Explicit private suites (real inputs, offline, no QEMU launch)
-- linked_boot (verified extra samples, independent history dir): Ran 3 tests; OK; exit 0
-- provider (verify19/trial/internal.macho, 75e0f359...): Ran 10 tests; OK; exit 0
-- fileset (rebuilt pieces, equivalent): Ran 6 tests; OK; exit 0  [rebuilt, equivalent]
-- catalogue (rebuilt pieces, one non-equivalent): Ran 6 tests; FAILED (errors=1); exit 1
-  Actual error: pinned() rejects linked/member.macho (expected 3c0d5b53..., rebuilt d710bb7d...)
-  Recorded as rebuilt-not-equivalent; not counted as verified pass.
-- trustcache (valid v0.28 old private results): Ran 107 tests; OK; exit 0 (input_identity unverified)
-- T970_TEST_BOOT_RUNS=<results/p1> (P1 two sessions): Ran 1 test; FAILED (failures=1); exit 1
-  Actual error: missing private artifacts: repeat.json (because both sessions were refused)
-
-----------------------------------------------------------------------
-Private accounting (tools.test_accounting --all --private)
-
-Command: python3 -B -m tools.test_accounting --all --private --receipt <receipt> --resolved <resolved> --json <json> --text <text>
-exit code: 1 (non-zero summary with a complete ledger; problems empty)
-Summary: rows 41; ran 5; not_run 36; launching 20; offline 17
-- launching: 20 not-run input-missing, actual_launches 0 (fixtures not delivered/extracted; no launch)
-- offline: fileset ran 1/1 pass exit 0 [rebuilt equivalent]; linked_boot ran 1/1 pass exit 0;
-  provider ran 1/1 pass exit 0; catalogue not-run digest-mismatch unverified [rebuilt not-equivalent];
-  trustcache ran 1/1 pass exit 0 unverified; 11 other offline suites not-run input-missing
-- odinmac: 3 not-run odinmac-missing
-- host-cc (compiler): 1 ran 1/1 pass exit 0
-- P1 addition (boot_runs): not-run input-missing (repeat.json absent; sessions refused)
-- Rebuilt subset counts are listed per test_id and counted once: fileset ran/passed 1, failed 0,
-  errors 0, exit 0; catalogue not-run/3/unverified. No rebuilt piece is counted as a historical original.
-
-Table (as produced):
-test accounting (private)
-test_id | class | status | discovered | ran | passed | failed | errors | skipped | actual_launches | exit_code | reason
-test_arm_start.ColdEntry.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_bootcpu.BootCPU.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_clock.EarlyClock.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_cpuid.CPUIdentity.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_handoff.Handoff.test_guest | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_lab.Lab.test_vm | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_locks.Locks.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_native.Native.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_osfmk.MachineProbe.test_wrong_cluster_guest | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_pexpert.Evidence.test_guest | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_platform.Platform.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_platform.Platform.test_wrong_clock | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_running.Running.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_smp.Multiprocessor.test_seven_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_startup.StartupTests.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_timeouts.Timeouts.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_timers.Timers.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_wfe.Events.test_live | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_wfe.Events.test_mismatched_counter | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_xnu.KernelObjects.test_guest | launching | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_catalogue.Catalogue.test_rebuild | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | digest-mismatch
-test_duo.Duo.test_real_objects | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_extensions.Extensions.test_local_collection | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_fileset.Collection.test_private_member | offline | ran | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | unknown
-test_lifecycle.Lifecycle.test_rebuild_variants | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_linked_boot.LinkedBoot.test_build | offline | ran | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | unknown
-test_locks.Locks.test_objects | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_macos_target.Target.test_profile | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_module.Module.test_member_and_callbacks | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_pairing.Pairing.test_private_comparison | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_provider.Provider.test_private_kernel | offline | ran | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | unknown
-test_startup.StartupTests.test_specs | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_startup_inventory.StartupInventory.test_live | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_timeout_compare.ObjectComparison.test_local_objects | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_timers.Timers.test_objects | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-test_lab.Odin.test_md5 | odin | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | unknown | odinmac-missing
-test_lab.Odin.test_members | odin | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | unknown | odinmac-missing
-test_lab.Odin.test_pit | odin | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | unknown | odinmac-missing
-test_timeouts.Timeouts.test_concat | compiler | ran | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | unknown
-test_trustcache.PrivateTrustcache.test_private_artifacts | offline | ran | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | unknown
-test_boot_runs.PrivateBootRuns.test_private_runs | offline | not-run | 1 | unknown | unknown | unknown | unknown | unknown | 0 | 3 | input-missing
-
-----------------------------------------------------------------------
-Q1 option 3 rebuild of six historical pieces (LABVM independent copy)
-
-Copy alias: rebuild-root (independent directory created inside LABVM; alias reproduces the
-historical build-root prefix so linker-embedded object paths match the historical pins).
-History alias: history. Inputs: delivered archive members only (main packages and extra volumes),
-repository scripts, archive-local compiler/ld. SOURCE archives, repository and frozen layers unchanged.
-Tools: clang version 24.0.0git; @(#)PROGRAM:ld  PROJECT:ld64-956.6; Python 3.13.5.
-
-| suite | piece | output sha256 | history pin | comparison | history field |
-| --- | --- | --- | --- | --- | --- |
-| fileset-0.22 | ordered/member.macho | df4f24d9a79cce2b175c200db64ca487fd908551de431e88fe6acdb58b86caab | df4f24d9a79cce2b175c200db64ca487fd908551de431e88fe6acdb58b86caab | 一致 | reports/fileset-0.22/link.json#chained_sha256 |
-| fileset-0.22 | lab.macho | 794f7fefb248cb74f743f8ed0417b1c2c91b49ad8d92c71c0187f11d5a4d7cb4 | 794f7fefb248cb74f743f8ed0417b1c2c91b49ad8d92c71c0187f11d5a4d7cb4 | 一致 | reports/fileset-0.22/layout.json#sha256 |
-| catalogue-0.26 | linked/member.macho | d710bb7d46bbb6c44ef369133c1421b324e01d58833f37d86e4b3537607982a0 | 3c0d5b536ccffbfb97705d73df687dca51cae559a038dca296f288d6a0c2992a | 不符（非等价） | reports/catalogue-0.26/link.json#chained_sha256 |
-| catalogue-0.26 | linked/source.o | 84d920186c5e5e5d72dd08eeb3f6b46f910c7a645816e08c05748173b2946a22 | 84d920186c5e5e5d72dd08eeb3f6b46f910c7a645816e08c05748173b2946a22 | 一致 | reports/catalogue-0.26/link.json#source_sha256 |
-| catalogue-0.26 | linked/attempt2.o | 919683ec7758581c111608540629426a2268f20e1044548ae4c606644b4aff5c | 919683ec7758581c111608540629426a2268f20e1044548ae4c606644b4aff5c | 一致 | reports/catalogue-0.26/link.json#attempts[1] |
-| catalogue-0.26 | linked/attempt4.o | 8271e0dd9bc7496f787869bada2d113f3ef4e15a00ddd9afa9c366931fe894b0 | 8271e0dd9bc7496f787869bada2d113f3ef4e15a00ddd9afa9c366931fe894b0 | 一致 | reports/catalogue-0.26/link.json#attempts[3] |
-
-Per-piece private evidence (commands, input aliases/digests, origin archive members, step-0 receipt
-cross-check) is stored in the private rebuild record; only digests and relations are public.
-
-----------------------------------------------------------------------
-Step-0, controls, preflight and step-6 status
-
-step-0 (E1-E8): pass
-- terms_count: 12; selftest: OK 30 (zsh); per-word injection 12/12 hit;
-  clean control 0; missing term or bad permission: 2
-- layers: base, prep, lab-restore, lab-dev; chain: lab-dev > lab-restore > prep > base
-- isolation: {"restrict-on-once": true, "loopback-only": true, "dns-closed": true, "mirror-closed": true, "host-closed": true, "external-closed": true, "ipv6-closed": true, "no-default-route": true}
-- inputs verified: 9; history samples verified: 19
-- check-build/check-boot: ready / exit 0; extra archive listed: 274,952 entries; no unsafe member paths
-- B0/reserve old bundles verified against published v0.28 manifest digests; old packages untouched
-
-controls freeze (step-4/6):
-- member_sha256: 64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585 (expected 64ce9ba9..., match)
-- collection_sha256: ddaa497e2a8cb933bcf490817d6c27e6d86b84d8ebbc8b9f2f4df9f25ba844f1 (expected ddaa497e..., match)
-- manifest_sha256: 4c55ae55bc13cbc38bf3ea295fec0a5bab4f1d3b0fdb2052fdbeffa8dce8c239
-- amfi_interface_rel: 0xa69f30; fault anchors and probe recorded in symbols.json
-- single-byte cache copy: preflight exit 3 digest-mismatch zero launches; run exit 3 zero launches no started
-
-preflight:
-- decision admitted; exit 0; started false; launches 0; all checks true (versions, commit, attachment,
-  controlled, tool, receipt, tool-command)
-
-step-6 matrix and aux (refused at admission):
-- reason: callsite-count; outer function _load_static_trust_cache 0x26a7374..0x26a7878 contains
-  three linked indirect calls (0x26a7494, 0x26a758c, 0x26a76a8); rule BR-5/AC-R3-14 requires a
-  unique site and refuses zero or multiple sites; no site was guessed
-- session-1: not-run; exit 3; reason callsite-count; launches 0; completed 0; coverage_missing all four
-- session-2: not-run; exit 3; reason callsite-count; launches 0; completed 0; coverage_missing all four
-- started records: 0; QEMU experiment launches: 0
-- aux legacy-smoke (manifest+sha384): not-run; planned 3; actual 0; exit 3
-- aux legacy-smoke (early model): not-run; planned 3; actual 0; exit 3
-- aux calibration: not-run; planned 3; actual 0; exit 3
-- aux rebuild: not-run; planned 0; actual 0; exit 3
-- matrix: not frozen (calibration refused); repeat/publish: not run (no valid sessions)
-
-----------------------------------------------------------------------
-Private acceptance status
-
-AC-R3-01..05: pass (step-0 gates and receipts)
-AC-R3-13: pass (anchors, functions, boundary sources, collection-relative offsets, interface value)
-AC-R3-54: pass (freeze digests match published; single-byte copy exit 3 zero launches)
-AC-R3-59: pass for the ledger (41 rows ran/not-run with reasons, unknown counts, rebuilt subset split)
-AC-R3-60: partially met: independent copy + archive-only inputs verified; 5/6 pieces equal history pins,
-  1 non-equivalent single-listed; linked_boot and provider samples rerun offline (pass);
-  catalogue not-run digest-mismatch/unverified with executed failure kept
-AC-R3-61..66: blocked at admission (callsite-count; zero launches; sessions not-run; matrix unfrozen)
-AC-R3-70: not met: LABVM default discovery passes and old private trustcache rerun passes, but
-  T970_TEST_BOOT_RUNS fails on missing repeat.json because no valid session exists
-AC-R3-71: publication scanned with the real term list (see below); status/reports split matrix, aux,
-  suite-managed counts, invalid sessions, coverage gaps and limitations
-
-F1 real term gates (MACHOST):
-- redact_selftest.sh (zsh): OK 30; exit 0 (bash 3.2 locale failure documented unchanged)
-- redact_scan.sh over the six public JSON reports, docs/startup-0.29.md, reports/tests-0.29.txt
-  and the issue comment body: CLEAN, exit 0
-- README.md: the branch diff is CLEAN; a full-file scan hits one pre-existing baseline line
-  (an unrelated repository URL whose owner string equals a private alias value, present
-  unchanged since before v0.28); the line is outside this branch diff and was not modified
-- scan_commit.sh HEAD: CLEAN diff; CLEAN commits; exit 0
-
-Limitations: see reports/startup-0.29/status.json and docs/startup-0.29.md. P1 is not complete.
+三、未完成与结论
+- 三行 control 行（ctl-base、ctl-product、ctl-nvram）在 r4 观察清单下未取得预期 guard panic，而是 8 次已处理异常（_bzero 写权限故障）后以未登记文本 panic 停止；同一镜像在 v0.27/v0.28 旧入口观察清单下给出缺失项 guard panic，且观察清单增删任意一个地址即改变该行为（已用未执行地址复现），因此本环境无法在规格要求的观察清单下重现这三行的预期停止。
+- 旧入口 aux 两次均因 r2 的 image4_boot.fault_rules 只做内核镜像锚点解析而失败（扩展锚点 symbol-missing），未产生真实启动。
+- repeat 结论 insufficient（退出 4）；P1 未完成。未伪造、未重试掩盖。

@@ -175,3 +175,5 @@ python3 -B trustcache_boot.py compare --origin results/tc28/origin.json --parity
 6. `early model` 的摘要与集合差异条数仅属当次构建实例，不是固定值。
 7. 旧 `status` 里的 `base_sha` 是项目基线，八份核心记录里的是实验提交，两份 check 记录为 null；v0.29 的新记录分开写 `project_base_sha` 与 `experiment_commit`。
 8. 修复前三个方法均报错：`E2`–`E4` 的 18 例在旧记录第 4115 行，整个 `observation` 的 6 例中 2 例在旧记录第 4081 行报错、另 4 例正常拒绝；旧测试记录第 63、79 行同此说明。
+
+9. v0.29 r4 实测：旧入口观察清单（`image4_boot.checkpoints`）下 guard 阶段（base/product/nvram）稳定给出各自的缺失项 panic；在该清单上增加任意一个观察地址（含从未执行的地址）会使这些启动改走另一条路径（`_bzero` 无效地址写故障后以未登记文本 panic）。本项只记录环境事实，不改写 v0.28 的判定、结论或存档记录。
