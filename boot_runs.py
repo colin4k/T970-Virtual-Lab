@@ -2728,7 +2728,13 @@ def private_bundles(controls_dir, b0_dir, reserve_dir):
         ("reserve", reserve_dir),
     ):
         context = load_bundle_context(directory)
-        if context["role"] != role:
+        declared = context["role"] or context["manifest"].get("group")
+        accepted = {
+            "controls": ("controls",),
+            "B0": ("B0", "baseline"),
+            "reserve": ("reserve",),
+        }
+        if declared not in accepted[role]:
             raise RefusedError("binding-invalid", "bundle role mismatch")
         contexts[role] = context
     return contexts
