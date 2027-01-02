@@ -25,7 +25,7 @@ import boot_evidence as be
 import image4_boot
 import linked_boot as boot
 import trustcache_boot as tc
-from native import FRAME
+from native import FRAME, PA
 
 SCHEMA_VERSION = be.SCHEMA_VERSION
 
@@ -3123,6 +3123,27 @@ def _launch_environment(work):
 OSKEXT_START_RETURN = "oskext.start.return"
 KERNEL_OWNER = "com.apple.kernel"
 AMFI_OWNER = "com.apple.driver.AppleMobileFileIntegrity"
+# The cold-boot checkpoints run before the MMU is on and are watched at their
+# physical address; their relative position is the same kernel offset.
+COLD_BASE = PA
+
+
+def observation_offset(address):
+    """Non-negative relative position of one watch address (BR-12)."""
+    if address >= be.BASE:
+        return address - be.BASE
+    return address - COLD_BASE
+
+
+def canonical_offset(offset_rel):
+    """Canonical relative position of one recorded checkpoint offset."""
+    if (
+        isinstance(offset_rel, int)
+        and not isinstance(offset_rel, bool)
+        and offset_rel < 0
+    ):
+        return offset_rel + (be.BASE - COLD_BASE)
+    return offset_rel
 
 
 def observation_set(sy, collection, points, sites):
@@ -3167,7 +3188,7 @@ def observation_set(sy, collection, points, sites):
             {
                 "class": point_class,
                 "name": name,
-                "offset_rel": address - be.BASE,
+                "offset_rel": observation_offset(address),
                 "owner": owner,
             }
         )
@@ -3215,6 +3236,7 @@ def observation_set(sy, collection, points, sites):
         "watch": watch,
         "observation_set": entries,
         "observation_sha256": be.observation_digest(entries),
+        "addresses": {observation_offset(address): address for address in watch},
     }
 
 
@@ -3237,10 +3259,10 @@ def check_manifest_points(manifest, entries):
         )
 
 
-def watch_for_arm(arms, arm):
+def watch_for_arm(arms, arm, addresses):
     """Address -> name watch list of one observation arm."""
     points = arms[arm]["points"]
-    return {be.BASE + entry["offset_rel"]: entry["name"] for entry in points}
+    return {addresses[entry["offset_rel"]]: entry["name"] for entry in points}
 
 
 def _prepare_roles(contexts, resolved, work):
@@ -3271,6 +3293,7 @@ def _prepare_roles(contexts, resolved, work):
         prepared[role] = {
             "sy": sy,
             "watch": built["watch"],
+            "addresses": built["addresses"],
             "observation_set": built["observation_set"],
             "observation_sha256": built["observation_sha256"],
             "arms": arms,
@@ -3749,7 +3772,7 @@ def projection_sequence(frames, points):
     for frame in frames or []:
         if not isinstance(frame, dict):
             continue
-        offset = frame.get("offset_rel")
+        offset = canonical_offset(frame.get("offset_rel"))
         if offset not in names:
             continue
         sequence.append([names[offset], offset])
@@ -3784,7 +3807,12 @@ def r4_reference_sequences(directories):
                 continue
             if checkpoint.get("name") in be.PANIC_FRAMES:
                 break
-            sequence.append([checkpoint.get("name"), checkpoint.get("offset_rel")])
+            sequence.append(
+                [
+                    checkpoint.get("name"),
+                    canonical_offset(checkpoint.get("offset_rel")),
+                ]
+            )
         sequences.append(
             {
                 "session_id": session["session_id"],
@@ -4875,7 +4903,7 @@ def _private_observation_check(args):
                 "matrix": False,
             }
             atomic_write_json(runs_dir / f"{run_id}.started.json", started)
-            watch = watch_for_arm(arms, arm)
+            watch = watch_for_arm(arms, arm, prepared["controls"]["addresses"])
             observation = {
                 "controls": {
                     "sy": prepared["controls"]["sy"],

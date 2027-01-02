@@ -595,7 +595,7 @@ def extension_points(view, collection):
             "digest-mismatch: changed extension code",
         )
         kmod = bundles[name].get("_PrelinkKmodInfo")
-        entry = fix.get(kmod + delta + 180) if isinstance(kmod, int) else None
+        entry = fix.get((kmod & MASK) + delta + 180) if isinstance(kmod, int) else None
         require(
             isinstance(entry, tuple) and isinstance(entry[0], int),
             "observation-incomplete: extension entry " + name,
