@@ -2162,10 +2162,10 @@ def compile_return_probe(work, instruction_at):
         "abi-invalid: TCReturn_t layout",
     )
     codes = list(_ir_bytes(ir, "t970_return_error_codes"))
-    names = [
-        part.decode("ascii")
-        for part in _ir_bytes(ir, "t970_return_error_names").split(b"\0")
-    ]
+    raw_names = _ir_bytes(ir, "t970_return_error_names").split(b"\0")
+    if raw_names and raw_names[-1] == b"":
+        raw_names.pop()
+    names = [part.decode("ascii") for part in raw_names]
     require(len(codes) == codes_size == len(names), "abi-invalid: error table length")
     require(
         codes
