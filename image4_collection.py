@@ -656,7 +656,6 @@ def anchor_ranges(view, anchors, collection=None, member=None):
     import boot_evidence as be
 
     base = view["base"]
-    delta = view["delta"]
     require(isinstance(anchors, (list, tuple)) and anchors, "range-invalid: anchors")
     result = {}
     kc = view["reader"].Image(bytes(collection)) if collection is not None else None
