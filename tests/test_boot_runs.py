@@ -2151,6 +2151,8 @@ class CliEntry(unittest.TestCase):
             self.assertEqual(code, 2)
 
     def test_matrix_freeze_cli(self):
+        # BR-13: a missing control record with no build inputs is refused
+        # before any matrix is written; it never freezes an unbound matrix.
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "matrix.json"
             code = br.main(
@@ -2166,19 +2168,8 @@ class CliEntry(unittest.TestCase):
                     str(Path(td) / "check"),
                 ]
             )
-            self.assertEqual(code, 0)
-            matrix = json.loads(out.read_text())
-            self.assertEqual(br.validate_matrix(matrix), [])
-            self.assertEqual(len(matrix["rows"]), 10)
-            self.assertEqual(
-                [row["row_id"] for row in matrix["rows"]], list(br.P1_ROW_IDS)
-            )
-            short = next(
-                row for row in matrix["rows"] if row["row_id"] == "b0-model-short"
-            )
-            self.assertEqual(
-                short["limits"], {"total_ms": 180000, "after_entry_ms": 500}
-            )
+            self.assertEqual(code, 3)
+            self.assertFalse(out.exists())
 
     def test_run_cli_requires_private_host(self):
         with tempfile.TemporaryDirectory() as td:
@@ -2403,7 +2394,10 @@ OBSERVATION_STOP = {
     "category": "missing-product",
     "known_site": False,
 }
-OBSERVATION_PROJECTION = "2" * 64
+OBSERVATION_PROJECTION_SEQUENCE = [["vector-0", 0x20000], ["_arm_init", 0x20040]]
+OBSERVATION_PROJECTION = be.canonical_digest(OBSERVATION_PROJECTION_SEQUENCE)
+OBSERVATION_REFERENCE_SEQUENCE = [["vector-0", 0x20000], ["_arm_init", 0x20040]]
+OBSERVATION_REFERENCE_SHA = be.canonical_digest(OBSERVATION_REFERENCE_SEQUENCE)
 OBSERVATION_COMMIT = "a" * 40
 
 
@@ -2423,8 +2417,19 @@ def neutral_launches(arms, probe=(0, 0, 0, 0, 0, 0)):
                 "expected_stop": True,
                 "sequence_sha256": OBSERVATION_PROJECTION,
                 "projection_sha256": OBSERVATION_PROJECTION,
+                "projection": [list(item) for item in OBSERVATION_PROJECTION_SEQUENCE],
                 "probe_hits": "not-observed" if arm == "A" else value,
-                "hits": [],
+                "hits": (
+                    []
+                    if arm == "A"
+                    else [
+                        {
+                            "name": be.MODULE_ENTRY_NAME,
+                            "offset_rel": tbe.MODULE_ENTRY,
+                            "count": value,
+                        }
+                    ]
+                ),
                 "private_id_missing": [],
                 "incomplete_reasons": [],
                 "complete": True,
@@ -2441,17 +2446,19 @@ def observation_check_record(
     mutate=None,
 ):
     """A neutral observation check record for the fixture arms."""
+    references = [
+        {
+            "session_id": f"r4-session-{index}",
+            "run_id": f"r4-run-{index}",
+            "sequence_sha256": OBSERVATION_REFERENCE_SHA,
+            "sequence": [list(item) for item in OBSERVATION_REFERENCE_SEQUENCE],
+        }
+        for index in (1, 2)
+    ]
     record = br.build_observation_check(
         arms,
         neutral_launches(arms) if launches is None else launches,
-        [
-            {
-                "session_id": "r4-session",
-                "run_id": "r4-run",
-                "sequence_sha256": "4" * 64,
-                "sequence": [],
-            }
-        ],
+        references,
         matches,
         experiment_commit=experiment_commit,
         bundle={
@@ -2472,6 +2479,54 @@ def observation_check_record(
             }
         )
     return record
+
+
+OBSERVATION_MUTATIONS = (
+    "swap-b-c",
+    "drop-b-set",
+    "b-stop",
+    "drop-projection",
+    "clear-references",
+    "negative-hits",
+)
+
+
+def observation_check_mutant(arms, name):
+    """One independent BR-13 mutation of a valid record, digest recomputed."""
+
+    def mutate(record):
+        if name == "swap-b-c":
+            record["launches"][1], record["launches"][2] = (
+                record["launches"][2],
+                record["launches"][1],
+            )
+        elif name == "drop-b-set":
+            for item in record["arms"]:
+                if item["arm"] == "B":
+                    del item["observation_set"]
+        elif name == "b-stop":
+            for launch in record["launches"]:
+                if launch["arm"] == "B":
+                    launch["expected_stop"] = False
+                    launch["panic_frame"] = "other-frame"
+                    break
+        elif name == "drop-projection":
+            for launch in record["launches"]:
+                launch.pop("projection_sha256", None)
+                launch.pop("sequence_sha256", None)
+        elif name == "clear-references":
+            record["r4_comparison"]["references"] = []
+        elif name == "negative-hits":
+            for launch in record["launches"]:
+                if launch["arm"] == "B":
+                    launch["probe_hits"] = -1
+                    for item in launch["hits"]:
+                        item["count"] = -1
+                    break
+        else:
+            raise AssertionError(name)
+
+    return observation_check_record(arms, mutate=mutate)
 
 
 def fake_macho(base_va):
@@ -3297,6 +3352,25 @@ class FreezeCli(unittest.TestCase):
         self.assertEqual(br.main(self.matrix_args(out)), 3)
         self.assertFalse(out.exists())
 
+    def test_matrix_freeze_refuses_every_record_mutation(self):
+        for name in OBSERVATION_MUTATIONS:
+            self.write_record(observation_check_mutant(self.arms, name))
+            out = self.root / f"matrix-{name}.json"
+            self.assertEqual(br.main(self.matrix_args(out)), 3, name)
+            self.assertFalse(out.exists(), name)
+
+    def test_matrix_freeze_refuses_missing_record(self):
+        (self.check_dir / "observation_check.json").unlink()
+        out = self.root / "matrix.json"
+        self.assertEqual(br.main(self.matrix_args(out)), 3)
+        self.assertFalse(out.exists())
+
+    def test_matrix_freeze_refuses_malformed_arms(self):
+        self.prepared["controls"]["arms"] = 7
+        out = self.root / "matrix.json"
+        self.assertEqual(br.main(self.matrix_args(out)), 3)
+        self.assertFalse(out.exists())
+
 
 class AuxChain(unittest.TestCase):
     """AC-R4-82: the aux entries dispatch through the same launch chain."""
@@ -4012,6 +4086,18 @@ class ObservationBinding(unittest.TestCase):
     def test_valid_record_and_binding_pass(self):
         self.assertEqual(self.problems(), [])
 
+    def test_each_record_mutation_is_refused_with_valid_binding(self):
+        for name in OBSERVATION_MUTATIONS:
+            record = observation_check_mutant(self.arms, name)
+            binding = {
+                "check_record_sha256": record["check_record_sha256"],
+                "arm_digests": {
+                    arm: self.arms[arm]["observation_sha256"]
+                    for arm in br.OBSERVATION_ARMS
+                },
+            }
+            self.assertTrue(self.problems(record=record, binding=binding), name)
+
     def test_x34_only_arm_summary_changes(self):
         arms = self.arms
         for arm in br.OBSERVATION_ARMS:
@@ -4089,115 +4175,174 @@ class ObservationBinding(unittest.TestCase):
         ):
             br.load_observation_check(Path(td))
 
-    def test_non_neutral_or_missing_record_refuses_run_zero_launch(self):
+    def _run_with_record(self, root, record):
         from unittest import mock
 
+        root.mkdir(parents=True, exist_ok=True)
+        check = root / "check"
+        check.mkdir()
+        (check / "observation_check.json").write_text(
+            json.dumps(record, ensure_ascii=False)
+        )
+        binding = {
+            "check_record_sha256": record.get("check_record_sha256"),
+            "arm_digests": {
+                arm: self.arms[arm]["observation_sha256"] for arm in br.OBSERVATION_ARMS
+            },
+        }
+        matrix = br.freeze_matrix(
+            1000,
+            callsites={
+                role: tbe.SITES["callsites_sha256"]
+                for role in ("controls", "B0", "reserve")
+            },
+            observations={
+                role: self.arms["C"]["observation_sha256"]
+                for role in ("controls", "B0", "reserve")
+            },
+            observation_check=binding,
+        )
+        matrix_path = root / "matrix.json"
+        matrix_path.write_text(json.dumps(matrix, ensure_ascii=False))
+        contexts = {
+            role: {
+                "member_sha256": br.PUBLISHED["controls_member"],
+                "collection_sha256": br.PUBLISHED["controls_collection"],
+                "manifest_sha256": "3" * 64,
+                "role": role,
+                "member_path": __file__,
+                "collection": b"x",
+                "member": b"y",
+                "manifest": {},
+            }
+            for role in ("controls", "B0", "reserve")
+        }
+        resolved = {
+            role: {
+                "sites": tbe.SITES,
+                "extension_points": fixture_extension_points(),
+            }
+            for role in ("controls", "B0", "reserve")
+        }
+        prepared = {
+            role: {
+                "observation_sha256": self.arms["C"]["observation_sha256"],
+                "observation_set": fixture_point_list(),
+                "observed_points": [
+                    item["offset_rel"] for item in fixture_point_list()
+                ],
+                "arms": self.arms,
+                "sy": {},
+                "mapping": (BASE, 0),
+                "watch": {},
+            }
+            for role in ("controls", "B0", "reserve")
+        }
+        launched = []
+
+        def fake_run_session(*args, **kwargs):
+            launched.append((args, kwargs))
+            return {"exit_code": 0}
+
+        session = root / "session"
+        with (
+            mock.patch.object(br, "_private_default_inputs", lambda *a, **k: ({}, {})),
+            mock.patch.object(
+                br,
+                "private_preflight",
+                lambda *a, **k: {"decision": "admitted", "items": [], "checks": {}},
+            ),
+            mock.patch.object(br, "private_bundles", lambda *a, **k: contexts),
+            mock.patch.object(br, "_private_resolve", lambda *a, **k: resolved),
+            mock.patch.object(br, "_prepare_roles", lambda *a, **k: prepared),
+            mock.patch.object(br, "_git_head", lambda: OBSERVATION_COMMIT),
+            mock.patch.object(br, "run_session", fake_run_session),
+        ):
+            code = br.main(
+                [
+                    "run",
+                    "--matrix",
+                    str(matrix_path),
+                    "--controls",
+                    str(root / "c"),
+                    "--b0",
+                    str(root / "b"),
+                    "--reserve",
+                    str(root / "r"),
+                    "--work",
+                    str(root / "w"),
+                    "--prelink",
+                    str(root / "p"),
+                    "--cache",
+                    str(root / "ca"),
+                    "--observation-check",
+                    str(check),
+                    "--session",
+                    str(session),
+                ]
+            )
+        return code, session, launched
+
+    def _assert_run_refused(self, root, record, label):
+        code, session, launched = self._run_with_record(root, record)
+        self.assertEqual(code, 3, label)
+        self.assertEqual(launched, [], label)
+        self.assertTrue((session / "session.json").is_file(), label)
+        record_saved = json.loads((session / "session.json").read_text())
+        self.assertEqual(record_saved["status"], "not-run", label)
+        self.assertEqual(record_saved["launches"], 0, label)
+        self.assertFalse((session / "runs").exists(), label)
+
+    def test_neutral_record_reaches_the_session_launch(self):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
+            code, session, launched = self._run_with_record(
+                Path(td) / "valid", self.record
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(len(launched), 1)
+            self.assertFalse((session / "session.json").exists())
+
+    def test_non_neutral_record_refuses_run_zero_launch(self):
+        with tempfile.TemporaryDirectory() as td:
             launches = neutral_launches(self.arms, probe=(0, 0, 1, 0, 0, 0))
             record = observation_check_record(self.arms, launches=launches)
-            check = root / "check"
-            check.mkdir()
-            (check / "observation_check.json").write_text(
-                json.dumps(record, ensure_ascii=False)
-            )
-            matrix = br.freeze_matrix(
-                1000,
-                callsites={
-                    role: tbe.SITES["callsites_sha256"]
-                    for role in ("controls", "B0", "reserve")
-                },
-                observations={
-                    role: self.arms["C"]["observation_sha256"]
-                    for role in ("controls", "B0", "reserve")
-                },
-                observation_check=self.binding,
-            )
-            matrix_path = root / "matrix.json"
-            matrix_path.write_text(json.dumps(matrix, ensure_ascii=False))
-            contexts = {
-                role: {
-                    "member_sha256": br.PUBLISHED["controls_member"],
-                    "collection_sha256": br.PUBLISHED["controls_collection"],
-                    "manifest_sha256": "3" * 64,
-                    "role": role,
-                    "member_path": __file__,
-                    "collection": b"x",
-                    "member": b"y",
-                    "manifest": {},
-                }
-                for role in ("controls", "B0", "reserve")
-            }
-            resolved = {
-                role: {
-                    "sites": tbe.SITES,
-                    "extension_points": fixture_extension_points(),
-                }
-                for role in ("controls", "B0", "reserve")
-            }
-            prepared = {
-                role: {
-                    "observation_sha256": self.arms["C"]["observation_sha256"],
-                    "observation_set": fixture_point_list(),
-                    "observed_points": [
-                        item["offset_rel"] for item in fixture_point_list()
-                    ],
-                    "arms": self.arms,
-                    "sy": {},
-                    "mapping": (BASE, 0),
-                    "watch": {},
-                }
-                for role in ("controls", "B0", "reserve")
-            }
-            session = root / "session"
-            with (
-                mock.patch.object(
-                    br, "_private_default_inputs", lambda *a, **k: ({}, {})
-                ),
-                mock.patch.object(
-                    br,
-                    "private_preflight",
-                    lambda *a, **k: {"decision": "admitted", "items": [], "checks": {}},
-                ),
-                mock.patch.object(br, "private_bundles", lambda *a, **k: contexts),
-                mock.patch.object(br, "_private_resolve", lambda *a, **k: resolved),
-                mock.patch.object(br, "_prepare_roles", lambda *a, **k: prepared),
-            ):
-                code = br.main(
-                    [
-                        "run",
-                        "--matrix",
-                        str(matrix_path),
-                        "--controls",
-                        str(root / "c"),
-                        "--b0",
-                        str(root / "b"),
-                        "--reserve",
-                        str(root / "r"),
-                        "--work",
-                        str(root / "w"),
-                        "--prelink",
-                        str(root / "p"),
-                        "--cache",
-                        str(root / "ca"),
-                        "--observation-check",
-                        str(check),
-                        "--session",
-                        str(session),
-                    ]
+            self._assert_run_refused(Path(td) / "non-neutral", record, "non-neutral")
+
+    def test_each_mutation_refuses_run_zero_launch(self):
+        with tempfile.TemporaryDirectory() as td:
+            for name in OBSERVATION_MUTATIONS:
+                record = observation_check_mutant(self.arms, name)
+                self._assert_run_refused(Path(td) / name, record, name)
+                self.assertTrue(
+                    br.observation_check_problems(
+                        record, None, self.arms, self.expected
+                    ),
+                    name,
                 )
-            self.assertEqual(code, 3)
-            self.assertTrue((session / "session.json").is_file())
-            record_saved = json.loads((session / "session.json").read_text())
-            self.assertEqual(record_saved["status"], "not-run")
-            self.assertEqual(record_saved["launches"], 0)
-            self.assertFalse((session / "runs").exists())
+
+    def test_malformed_inputs_are_reported_not_raised(self):
+        self.assertTrue(
+            br.observation_check_problems(self.record, None, 7, self.expected)
+        )
+        self.assertTrue(
+            br.observation_check_problems(7, None, self.arms, self.expected)
+        )
+        self.assertTrue(br.observation_check_problems(self.record, None, self.arms, 7))
+        self.assertTrue(br.observation_check_problems(None, None, None, None))
 
 
 class ObservationCheckDriver(unittest.TestCase):
     """BR-13: the fixed six-launch control driver with a launch double."""
 
-    def run_check(self, td, *, probe=(0, 0, 0, 0, 0, 0), reference_ok=True):
+    def run_check(
+        self,
+        td,
+        *,
+        probe=(0, 0, 0, 0, 0, 0),
+        reference_ok=True,
+        wrong_b_arm=False,
+        trace_parsed=True,
+    ):
         from unittest import mock
 
         root = Path(td)
@@ -4293,7 +4438,7 @@ class ObservationCheckDriver(unittest.TestCase):
                     "seed_sha256": "b" * 64,
                     "trace_sha256": "c" * 64,
                 },
-                "trace_parsed": True,
+                "trace_parsed": trace_parsed,
             }
 
         reference = []
@@ -4363,6 +4508,13 @@ class ObservationCheckDriver(unittest.TestCase):
             "--cache",
             str(root / "ca"),
         ]
+        watch_for_arm = br.watch_for_arm
+
+        def maybe_wrong_watch(arms, arm, addresses):
+            if wrong_b_arm and arm == "B":
+                return watch_for_arm(arms, "A", addresses)
+            return watch_for_arm(arms, arm, addresses)
+
         with (
             mock.patch.object(br, "_private_default_inputs", lambda *a, **k: ({}, {})),
             mock.patch.object(
@@ -4378,6 +4530,7 @@ class ObservationCheckDriver(unittest.TestCase):
             mock.patch.object(
                 br, "_private_row_launcher", lambda *a, **k: fake_launcher
             ),
+            mock.patch.object(br, "watch_for_arm", maybe_wrong_watch),
             mock.patch.object(br, "_git_head", lambda: OBSERVATION_COMMIT),
         ):
             code = br.main(args)
@@ -4456,6 +4609,73 @@ class ObservationCheckDriver(unittest.TestCase):
             record = json.loads((out / "observation_check.json").read_text())
             self.assertEqual(record["verdict"], "cause-unconfirmed")
             self.assertFalse(record["r4_matches"])
+
+    def _expected(self):
+        return {
+            "experiment_commit": OBSERVATION_COMMIT,
+            "qemu_version": br.PUBLISHED["qemu"],
+            "bundle": {
+                "role": "controls",
+                "member_sha256": br.PUBLISHED["controls_member"],
+                "collection_sha256": br.PUBLISHED["controls_collection"],
+                "manifest_sha256": "3" * 64,
+            },
+        }
+
+    def test_neutral_record_passes_the_shared_verifier(self):
+        with tempfile.TemporaryDirectory() as td:
+            code, out, arms, _ = self.run_check(td)
+            self.assertEqual(code, 0)
+            record = json.loads((out / "observation_check.json").read_text())
+            self.assertEqual(
+                br.observation_check_problems(record, None, arms, self._expected()),
+                [],
+            )
+
+    def test_wrong_actual_arm_is_incomplete(self):
+        # BR-13 / X35: the digest is rebuilt from the watch mapping actually
+        # handed to the launcher, so a B arm launched with A's list cannot be
+        # neutral.
+        with tempfile.TemporaryDirectory() as td:
+            code, out, arms, _ = self.run_check(td, wrong_b_arm=True)
+            self.assertEqual(code, 4)
+            record = json.loads((out / "observation_check.json").read_text())
+            self.assertEqual(record["verdict"], "incomplete")
+            self.assertEqual(record["exit_code"], 4)
+            for launch in record["launches"]:
+                if launch["arm"] == "B":
+                    self.assertFalse(launch["complete"])
+                    self.assertIn(
+                        "observation-digest-mismatch", launch["incomplete_reasons"]
+                    )
+                    self.assertEqual(
+                        launch["observation_sha256"],
+                        arms["A"]["observation_sha256"],
+                    )
+            self.assertTrue(
+                br.observation_check_problems(record, None, arms, self._expected())
+            )
+
+    def test_unparsed_trace_marks_counts_not_observed(self):
+        with tempfile.TemporaryDirectory() as td:
+            code, out, arms, _ = self.run_check(td, trace_parsed=False)
+            self.assertEqual(code, 4)
+            record = json.loads((out / "observation_check.json").read_text())
+            self.assertEqual(record["verdict"], "incomplete")
+            for launch in record["launches"]:
+                self.assertFalse(launch["complete"])
+                self.assertIn("trace-truncated", launch["incomplete_reasons"])
+                self.assertTrue(launch["hits"])
+                self.assertTrue(
+                    all(item["count"] == "not-observed" for item in launch["hits"])
+                )
+                if launch["arm"] == "A":
+                    self.assertEqual(launch["probe_hits"], "not-observed")
+                else:
+                    self.assertIsNone(launch["probe_hits"])
+            self.assertTrue(
+                br.observation_check_problems(record, None, arms, self._expected())
+            )
 
 
 if __name__ == "__main__":

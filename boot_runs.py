@@ -3274,6 +3274,46 @@ def watch_for_arm(arms, arm, addresses):
     return {addresses[entry["offset_rel"]]: entry["name"] for entry in points}
 
 
+def observation_set_from_watch(watch, prepared_role):
+    """Rebuild the watched observation list from the launch-boundary mapping.
+
+    The mapping actually handed to ``boot.launch`` is the only proof of what
+    was watched, so the arm's observation set is reconstructed from it
+    (address -> name) and the role's frozen point catalogue, never from a
+    planned arm list.  A mapping entry that cannot be resolved to one point
+    of the catalogue returns ``None``.
+    """
+    if not isinstance(watch, dict) or not watch:
+        return None
+    if not isinstance(prepared_role, dict):
+        return None
+    addresses = prepared_role.get("addresses")
+    points = prepared_role.get("observation_set")
+    if not isinstance(addresses, dict) or not isinstance(points, list):
+        return None
+    catalogue = {}
+    for entry in points:
+        if not isinstance(entry, dict):
+            return None
+        address = addresses.get(entry.get("offset_rel"))
+        if not isinstance(address, int) or isinstance(address, bool):
+            return None
+        catalogue[(address, entry.get("name"))] = entry
+    entries = []
+    for address, name in watch.items():
+        if not (
+            isinstance(address, int)
+            and not isinstance(address, bool)
+            and isinstance(name, str)
+        ):
+            return None
+        entry = catalogue.get((address, name))
+        if entry is None:
+            return None
+        entries.append(entry)
+    return entries
+
+
 def _prepare_roles(contexts, resolved, work):
     """Resolve symbols, the observation set and the three arms per bundle role."""
     del work
@@ -3925,7 +3965,39 @@ def observation_verdict(launches, matches):
     }
 
 
+def _is_hex_digest(value):
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
+def _is_count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _arm_digest(arms, arm):
+    source = arms.get(arm) if isinstance(arms, dict) else None
+    return source.get("observation_sha256") if isinstance(source, dict) else None
+
+
 def observation_check_problems(record, binding, arms, expected):
+    """Problems of one observation-neutrality record and its bindings (BR-13).
+
+    Every pass condition is rechecked from the record itself: structure and
+    order, each arm's actual list and digests, the six stops, the probe and
+    added-point counts, the common projection and both implementation r4
+    references.  Malformed input or any raised exception is reported as
+    ``observation-unverified`` instead of propagating.
+    """
+    try:
+        return _observation_check_problems(record, binding, arms, expected)
+    except Exception:  # noqa: BLE001 - refuse as observation-unverified
+        return ["observation-unverified: malformed"]
+
+
+def _observation_check_problems(record, binding, arms, expected):
     """Problems of one observation-neutrality record and its bindings."""
     problems = []
 
@@ -3935,27 +4007,17 @@ def observation_check_problems(record, binding, arms, expected):
     if not isinstance(record, dict) or record.get("kind") != "observation_check":
         bad("record")
         return problems
+    if record.get("schema_version") != SCHEMA_VERSION:
+        bad("schema")
     digest = record.get("check_record_sha256")
     body = {key: value for key, value in record.items() if key != "check_record_sha256"}
     try:
         recomputed = be.canonical_digest(body)
     except ValueError:
         return ["observation-unverified: record-canonical"]
-    if not (isinstance(digest, str) and digest == recomputed):
+    if not _is_hex_digest(digest) or digest != recomputed:
         bad("record-digest")
-    launches = record.get("launches")
-    verdict = observation_verdict(launches, record.get("r4_matches"))
-    if record.get("verdict") != "neutral" or verdict["verdict"] != "neutral":
-        bad("verdict")
-    if record.get("exit_code") != EXIT_OK:
-        bad("exit-code")
-    if (
-        record.get("planned_launches") != OBSERVATION_CHECK_LAUNCHES
-        or record.get("actual_launches") != OBSERVATION_CHECK_LAUNCHES
-        or not isinstance(launches, list)
-        or len(launches) != OBSERVATION_CHECK_LAUNCHES
-    ):
-        bad("launches")
+    expected = expected if isinstance(expected, dict) else {}
     for key in ("experiment_commit", "qemu_version"):
         if not isinstance(expected.get(key), str) or record.get(key) != expected[key]:
             bad(key)
@@ -3969,41 +4031,204 @@ def observation_check_problems(record, binding, arms, expected):
         if record_bundle.get(key) != expected_bundle.get(key):
             bad("bundle:" + key)
             break
+    recomputed_arms = arms if isinstance(arms, dict) else {}
     arm_digests = (
         record.get("arm_digests") if isinstance(record.get("arm_digests"), dict) else {}
     )
-    arm_records = {
-        item.get("arm"): item
-        for item in record.get("arms") or []
-        if isinstance(item, dict)
-    }
-    recomputed_arms = arms if isinstance(arms, dict) else {}
-    for arm in OBSERVATION_ARMS:
-        expected_digest = (recomputed_arms.get(arm) or {}).get("observation_sha256")
-        entry = arm_records.get(arm)
-        if not (
-            isinstance(expected_digest, str)
-            and arm_digests.get(arm) == expected_digest
-            and isinstance(entry, dict)
-            and entry.get("observation_sha256") == expected_digest
-        ):
-            bad("arm:" + arm)
+    if set(arm_digests) != set(OBSERVATION_ARMS):
+        bad("arm-digests")
+    arm_entries = record.get("arms")
+    if not isinstance(arm_entries, list) or len(arm_entries) != len(OBSERVATION_ARMS):
+        bad("arms")
+        arm_entries = []
+    arm_records = {}
+    for index, item in enumerate(arm_entries):
+        if not isinstance(item, dict) or item.get("arm") != OBSERVATION_ARMS[index]:
+            bad("arm-order")
             continue
-        if list(entry.get("added_points") or []) != list(
-            (recomputed_arms.get(arm) or {}).get("added_points") or []
+        arm_records[OBSERVATION_ARMS[index]] = item
+    for arm in OBSERVATION_ARMS:
+        source = recomputed_arms.get(arm)
+        if not isinstance(source, dict):
+            bad("recomputed-arm:" + arm)
+            continue
+        expected_digest = source.get("observation_sha256")
+        try:
+            source_points = be.observation_points(source.get("points"))
+            source_digest = be.observation_digest(source_points)
+        except (TypeError, ValueError):
+            bad("recomputed-set:" + arm)
+            continue
+        if not _is_hex_digest(expected_digest) or expected_digest != source_digest:
+            bad("recomputed-digest:" + arm)
+        if arm_digests.get(arm) != expected_digest:
+            bad("arm-digest:" + arm)
+        entry = arm_records.get(arm)
+        if not isinstance(entry, dict):
+            bad("arm-record:" + arm)
+            continue
+        if entry.get("observation_sha256") != expected_digest:
+            bad("arm:" + arm)
+        added = source.get("added_points")
+        if not isinstance(added, list) or list(entry.get("added_points") or []) != list(
+            added
         ):
             bad("arm-points:" + arm)
-        own = [
-            launch
-            for launch in launches or []
-            if isinstance(launch, dict) and launch.get("arm") == arm
-        ]
-        if len(own) != 2:
-            bad("arm-launches:" + arm)
-        for launch in own:
-            if launch.get("observation_sha256") != expected_digest:
-                bad("launch-arm:" + arm)
-                break
+        try:
+            recorded_points = be.observation_points(entry.get("observation_set"))
+        except (TypeError, ValueError):
+            bad("arm-set:" + arm)
+            continue
+        if recorded_points != source_points:
+            bad("arm-set:" + arm)
+        elif be.observation_digest(recorded_points) != expected_digest:
+            bad("arm-set-digest:" + arm)
+    probe_offset = None
+    b_source = recomputed_arms.get("B")
+    b_added = b_source.get("added_points") if isinstance(b_source, dict) else None
+    if (
+        isinstance(b_added, list)
+        and len(b_added) == 1
+        and isinstance(b_added[0], int)
+        and not isinstance(b_added[0], bool)
+    ):
+        probe_offset = b_added[0]
+    launches = record.get("launches")
+    if not isinstance(launches, list) or len(launches) != OBSERVATION_CHECK_LAUNCHES:
+        bad("launches")
+        launches = []
+    verdict = observation_verdict(launches, record.get("r4_matches"))
+    if record.get("verdict") != "neutral" or verdict["verdict"] != "neutral":
+        bad("verdict")
+    if record.get("exit_code") != EXIT_OK:
+        bad("exit-code")
+    if (
+        record.get("planned_launches") != OBSERVATION_CHECK_LAUNCHES
+        or record.get("actual_launches") != OBSERVATION_CHECK_LAUNCHES
+    ):
+        bad("launch-count")
+    projection_digests = set()
+    projection_lists = []
+    for index, launch in enumerate(launches):
+        where = "launch:" + str(index + 1)
+        if not isinstance(launch, dict):
+            bad(where)
+            continue
+        if launch.get("ordinal") != index + 1:
+            bad(where + ":ordinal")
+        arm = launch.get("arm")
+        if arm != OBSERVATION_CHECK_ORDER[index]:
+            bad(where + ":arm")
+        if launch.get("observation_sha256") != _arm_digest(recomputed_arms, arm):
+            bad(where + ":summary")
+        if launch.get("complete") is not True:
+            bad(where + ":complete")
+        reasons = launch.get("incomplete_reasons")
+        if not isinstance(reasons, list) or reasons:
+            bad(where + ":incomplete-reasons")
+        if launch.get("expected_stop") is not True:
+            bad(where + ":expected-stop")
+        if launch.get("panic_frame") != "panic_npx":
+            bad(where + ":panic-frame")
+        stop = launch.get("stop")
+        if not (
+            isinstance(stop, dict)
+            and stop.get("outcome") == "rejected"
+            and stop.get("category") == "missing-product"
+        ):
+            bad(where + ":stop")
+        sequence = launch.get("sequence_sha256")
+        projection = launch.get("projection_sha256")
+        if not _is_hex_digest(sequence) or not _is_hex_digest(projection):
+            bad(where + ":projection-digest")
+        elif sequence != projection:
+            bad(where + ":projection-sequence")
+        else:
+            projection_digests.add(projection)
+        projection_list = launch.get("projection")
+        if not isinstance(projection_list, list) or not projection_list:
+            bad(where + ":projection")
+        else:
+            projection_lists.append(projection_list)
+            try:
+                if be.canonical_digest(projection_list) != projection:
+                    bad(where + ":projection-list")
+            except (TypeError, ValueError):
+                bad(where + ":projection-list")
+        hits = launch.get("hits")
+        if not isinstance(hits, list):
+            bad(where + ":hits")
+            hits = []
+        counts = {}
+        for item in hits:
+            if not (
+                isinstance(item, dict)
+                and isinstance(item.get("offset_rel"), int)
+                and not isinstance(item.get("offset_rel"), bool)
+                and _is_count(item.get("count"))
+            ):
+                bad(where + ":hit-count")
+                continue
+            counts[item["offset_rel"]] = item["count"]
+        probe = launch.get("probe_hits")
+        if arm == "A":
+            if probe != "not-observed":
+                bad(where + ":probe-hits")
+        elif not _is_count(probe):
+            bad(where + ":probe-hits")
+        elif probe_offset is None or counts.get(probe_offset) != probe:
+            bad(where + ":probe-count")
+    if len(projection_digests) > 1:
+        bad("projection-common")
+    if any(item != projection_lists[0] for item in projection_lists):
+        bad("projection-common")
+    if record.get("r4_matches") is not True:
+        bad("r4-matches")
+    comparison = (
+        record.get("r4_comparison")
+        if isinstance(record.get("r4_comparison"), dict)
+        else {}
+    )
+    if comparison.get("matches") is not True:
+        bad("r4-comparison-matches")
+    references = comparison.get("references")
+    if not isinstance(references, list) or len(references) != 2:
+        bad("r4-references")
+        references = []
+    sessions = []
+    reference_digests = []
+    for index, item in enumerate(references):
+        where = "r4-reference:" + str(index + 1)
+        if not isinstance(item, dict):
+            bad(where)
+            continue
+        session_id = item.get("session_id")
+        if not (isinstance(session_id, str) and session_id):
+            bad(where + ":session")
+        else:
+            sessions.append(session_id)
+        if not (isinstance(item.get("run_id"), str) and item.get("run_id")):
+            bad(where + ":run")
+        sequence = item.get("sequence")
+        sequence_digest = item.get("sequence_sha256")
+        if not isinstance(sequence, list) or not sequence:
+            bad(where + ":sequence")
+            continue
+        try:
+            recomputed_sequence = be.canonical_digest(sequence)
+        except (TypeError, ValueError):
+            bad(where + ":sequence")
+            continue
+        if (
+            not _is_hex_digest(sequence_digest)
+            or sequence_digest != recomputed_sequence
+        ):
+            bad(where + ":sequence-digest")
+        reference_digests.append(sequence_digest)
+    if len(sessions) != 2 or len(set(sessions)) != 2:
+        bad("r4-sessions")
+    if len(reference_digests) == 2 and reference_digests[0] != reference_digests[1]:
+        bad("r4-reference-match")
     if binding is not None:
         if (
             not isinstance(binding, dict)
@@ -4012,15 +4237,24 @@ def observation_check_problems(record, binding, arms, expected):
             bad("binding-record")
         binds = (
             binding.get("arm_digests")
-            if isinstance(binding.get("arm_digests"), dict)
+            if isinstance(binding, dict)
+            and isinstance(binding.get("arm_digests"), dict)
             else {}
         )
+        if set(binds) != set(OBSERVATION_ARMS):
+            bad("binding-arms")
         for arm in OBSERVATION_ARMS:
-            if binds.get(arm) != (recomputed_arms.get(arm) or {}).get(
-                "observation_sha256"
-            ):
+            if binds.get(arm) != _arm_digest(recomputed_arms, arm):
                 bad("binding-arm:" + arm)
     return problems
+
+
+def _observation_problems(record, binding, arms, expected):
+    """Run observation_check_problems with any failure refused as unverified."""
+    try:
+        return observation_check_problems(record, binding, arms, expected)
+    except Exception:  # noqa: BLE001 - refuse as observation-unverified
+        return ["observation-unverified: malformed"]
 
 
 def build_observation_check(
@@ -4246,65 +4480,61 @@ def _dispatch(args):
                 )
             require(args.out is not None, "--out required for matrix freeze")
             require(args.out.parent.is_dir(), "output directory missing")
+            require(not args.out.exists(), "output already exists")
             require(
                 args.after_entry_short is not None,
                 "--after-entry-short required for the matrix",
             )
             ms = round(args.after_entry_short * 1000)
-            callsites = None
-            observations = None
-            binding = None
-            if any(
-                item is not None
-                for item in (args.controls, args.b0, args.reserve, args.work)
-            ):
-                for name in ("work", "prelink", "cache", "controls", "b0", "reserve"):
-                    require(
-                        getattr(args, name) is not None,
-                        f"matrix binding requires --{name}",
-                    )
-                contexts = private_bundles(args.controls, args.b0, args.reserve)
-                _require_published_controls(contexts["controls"])
-                resolved = _private_resolve(
-                    args.work, args.prelink, args.cache, contexts
+            require(
+                SHORT_MS_MIN <= ms <= SHORT_MS_MAX,
+                "short limit must be 1 to 1000 milliseconds",
+            )
+            record = load_observation_check(args.observation_check)
+            for name in ("work", "prelink", "cache", "controls", "b0", "reserve"):
+                require(
+                    getattr(args, name) is not None,
+                    f"matrix binding requires --{name}",
                 )
-                with _launch_environment(args.work):
-                    prepared = _prepare_roles(contexts, resolved, args.work)
-                callsites = {
-                    role: item["sites"]["callsites_sha256"]
-                    for role, item in resolved.items()
-                }
-                observations = {
-                    role: item["observation_sha256"] for role, item in prepared.items()
-                }
-                controls = prepared.get("controls")
-                if not isinstance(controls, dict):
-                    raise RefusedError(
-                        "observation-incomplete", "controls observation set missing"
-                    )
-                record = load_observation_check(args.observation_check)
-                expected = {
-                    "experiment_commit": _git_head(),
-                    "qemu_version": PUBLISHED["qemu"],
-                    "bundle": {
-                        "role": "controls",
-                        "member_sha256": contexts["controls"]["member_sha256"],
-                        "collection_sha256": contexts["controls"]["collection_sha256"],
-                        "manifest_sha256": contexts["controls"]["manifest_sha256"],
-                    },
-                }
-                problems = observation_check_problems(
-                    record, None, controls["arms"], expected
+            contexts = private_bundles(args.controls, args.b0, args.reserve)
+            _require_published_controls(contexts["controls"])
+            resolved = _private_resolve(args.work, args.prelink, args.cache, contexts)
+            with _launch_environment(args.work):
+                prepared = _prepare_roles(contexts, resolved, args.work)
+            callsites = {
+                role: item["sites"]["callsites_sha256"]
+                for role, item in resolved.items()
+            }
+            observations = {
+                role: item["observation_sha256"] for role, item in prepared.items()
+            }
+            controls = prepared.get("controls")
+            if not isinstance(controls, dict):
+                raise RefusedError(
+                    "observation-incomplete", "controls observation set missing"
                 )
-                if problems:
-                    raise RefusedError("observation-unverified", problems[0])
-                binding = {
-                    "check_record_sha256": record["check_record_sha256"],
-                    "arm_digests": {
-                        arm: controls["arms"][arm]["observation_sha256"]
-                        for arm in OBSERVATION_ARMS
-                    },
-                }
+            expected = {
+                "experiment_commit": _git_head(),
+                "qemu_version": PUBLISHED["qemu"],
+                "bundle": {
+                    "role": "controls",
+                    "member_sha256": contexts["controls"]["member_sha256"],
+                    "collection_sha256": contexts["controls"]["collection_sha256"],
+                    "manifest_sha256": contexts["controls"]["manifest_sha256"],
+                },
+            }
+            problems = _observation_problems(
+                record, None, controls.get("arms"), expected
+            )
+            if problems:
+                raise RefusedError("observation-unverified", problems[0])
+            binding = {
+                "check_record_sha256": record["check_record_sha256"],
+                "arm_digests": {
+                    arm: _arm_digest(controls.get("arms"), arm)
+                    for arm in OBSERVATION_ARMS
+                },
+            }
             matrix = freeze_matrix(
                 ms,
                 callsites=callsites,
@@ -4423,23 +4653,33 @@ def _private_run(args):
             raise RefusedError(
                 "observation-unverified", "matrix has no observation binding"
             )
-        problems = observation_check_problems(
-            record, binding, observation["controls"]["arms"], expected
+        controls = (
+            observation.get("controls") if isinstance(observation, dict) else None
         )
+        arms = controls.get("arms") if isinstance(controls, dict) else None
+        problems = _observation_problems(record, binding, arms, expected)
         if problems:
             raise RefusedError("observation-unverified", problems[0])
         for row in matrix.get("rows") or []:
             if not isinstance(row, dict):
                 raise RefusedError("observation-set-mismatch", "invalid row")
             role = row.get("bundle_role")
-            arms = (observation.get(role) or {}).get("arms") or {}
-            digest = (arms.get("C") or {}).get("observation_sha256")
+            digest = _arm_digest(
+                ((observation.get(role) or {}).get("arms") or {})
+                if isinstance(observation.get(role), dict)
+                else {},
+                "C",
+            )
             if not isinstance(digest, str) or row.get("observation_sha256") != digest:
                 raise RefusedError(
                     "observation-set-mismatch",
                     "row observation digest: " + str(row.get("row_id")),
                 )
         for role, prepared in observation.items():
+            if not isinstance(prepared, dict) or not isinstance(
+                resolved.get(role), dict
+            ):
+                raise RefusedError("observation-incomplete", "prepared role missing")
             resolved[role]["observed_points"] = list(prepared["observed_points"])
             resolved[role]["observation_sha256"] = prepared["observation_sha256"]
     except RefusedError as exc:
@@ -4947,18 +5187,23 @@ def _private_observation_check(args):
             projection = projection_sequence(
                 evidence.get("full_frames"), arms["A"]["points"]
             )
+            parsed_trace = evidence.get("trace_parsed") is True
             hits = [
                 {
                     "name": entry["name"],
                     "offset_rel": entry["offset_rel"],
-                    "count": next(
-                        (
-                            item["count"]
-                            for item in evidence.get("hits") or []
-                            if item["offset_rel"] == entry["offset_rel"]
-                            and item["name"] == entry["name"]
-                        ),
-                        0,
+                    "count": (
+                        next(
+                            (
+                                item["count"]
+                                for item in evidence.get("hits") or []
+                                if item["offset_rel"] == entry["offset_rel"]
+                                and item["name"] == entry["name"]
+                            ),
+                            0,
+                        )
+                        if parsed_trace
+                        else "not-observed"
                     ),
                 }
                 for entry in arms[arm]["points"]
@@ -4970,29 +5215,26 @@ def _private_observation_check(args):
             ]
             if arm == "A" or not probe_entries:
                 probe_hits = "not-observed" if arm == "A" else None
-            elif evidence.get("trace_parsed") is True:
+            elif parsed_trace:
                 probe_hits = next(
                     (
                         item["count"]
                         for item in hits
                         if item["offset_rel"] == probe_entries[0]["offset_rel"]
+                        and isinstance(item["count"], int)
                     ),
                     0,
                 )
             else:
                 probe_hits = None
-            arm_digest = be.observation_digest(arms[arm]["points"])
-            actual_digest = be.observation_digest(
-                [
-                    {
-                        "class": entry["class"],
-                        "name": entry["name"],
-                        "offset_rel": entry["offset_rel"],
-                        "owner": entry["owner"],
-                    }
-                    for entry in arms[arm]["points"]
-                ]
-            )
+            actual_points = observation_set_from_watch(watch, prepared["controls"])
+            actual_digest = None
+            if actual_points is not None:
+                try:
+                    actual_digest = be.observation_digest(actual_points)
+                except (TypeError, ValueError):
+                    actual_digest = None
+            arm_digest = arms[arm]["observation_sha256"]
             panic = (
                 evidence.get("panic") if isinstance(evidence.get("panic"), dict) else {}
             )
