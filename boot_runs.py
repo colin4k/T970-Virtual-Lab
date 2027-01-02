@@ -3791,11 +3791,17 @@ def projection_sequence(frames, points):
 
 
 def _r4_projection_points(points):
-    """C arm points that the implementation r4 list already contained."""
+    """C arm points that the implementation r4 list already contained.
+
+    Implementation r4 watched the kernel and p1-call classes plus the OSKext
+    startup return (from the legacy checkpoint builder), but none of the
+    extension points the shared builder adds.
+    """
     return [
         entry
         for entry in points
-        if entry.get("class") in ("kernel", "p1-call") or entry.get("name") == "_panic"
+        if entry.get("class") in ("kernel", "p1-call")
+        or entry.get("name") in ("_panic", OSKEXT_START_RETURN)
     ]
 
 

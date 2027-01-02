@@ -2320,7 +2320,7 @@ def fixture_point_list():
             "owner": "com.apple.kernel",
         },
         {
-            "class": "kernel",
+            "class": "extension-return",
             "name": "oskext.start.return",
             "offset_rel": OSKEXT_START_RETURN,
             "owner": "com.apple.kernel",
@@ -3841,6 +3841,14 @@ class ObservationArms(unittest.TestCase):
                 ["amfi.return", AMFI_RETURN],
                 ["amfi.load-module", tbe.MODULE_ENTRY],
             ],
+        )
+        # the implementation r4 projection keeps the OSKext startup return
+        self.assertIn(
+            ["oskext.start.return", OSKEXT_START_RETURN],
+            br.projection_sequence(
+                [{"name": "oskext.start.return", "offset_rel": OSKEXT_START_RETURN}],
+                br._r4_projection_points(fixture_point_list()),
+            ),
         )
         self.assertNotEqual(
             be.observation_digest(extra), be.observation_digest(fixture_point_list())
