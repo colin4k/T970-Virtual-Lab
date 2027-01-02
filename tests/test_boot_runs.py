@@ -798,6 +798,27 @@ class SuiteAdmission(unittest.TestCase):
         )
         self.assertEqual(verified["input_identity"], "verified")
 
+    def test_offline_suite_refuses_missing_or_mismatch(self):
+        missing = self.inputs(missing=True)
+        record = br.admit_suite(self.suite("offline", 0), missing, make_receipt())
+        self.assertEqual(record["decision"], "refused")
+        self.assertEqual(record["reason"], "input-missing")
+        self.assertEqual(record["exit_code"], 3)
+        self.assertEqual(record["actual_launches"], 0)
+        mismatch = [
+            {
+                "input": "clock.adt",
+                "required": True,
+                "expected": "a" * 64,
+                "actual": "b" * 64,
+                "anchors": {"published": "a" * 64},
+            }
+        ]
+        record = br.admit_suite(self.suite("offline", 0), mismatch, make_receipt())
+        self.assertEqual(
+            (record["decision"], record["reason"]), ("refused", "digest-mismatch")
+        )
+
     def test_suite_launch_count_and_exit_resolution(self):
         record = br.admit_suite(
             self.suite("launching", 3), self.inputs(), make_receipt()

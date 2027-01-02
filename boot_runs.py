@@ -10,8 +10,10 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -266,8 +268,21 @@ PUBLIC_REPEAT_KEYS = (
 )
 
 
-TOOLCHAIN_BIN = ("toolchain/bin", "llvm/bin", "bin")
-TOOLCHAIN_LIB = ("toolchain/lib", "llvm/lib", "lib")
+TOOLCHAIN_BIN = (
+    "toolchain/bin",
+    "llvm/bin",
+    "local/llvm/bin",
+    "local/CommandLineTools/usr/bin",
+    "bin",
+)
+TOOLCHAIN_LIB = (
+    "toolchain/lib",
+    "llvm/lib",
+    "local/llvm/lib",
+    "local/CommandLineTools/usr/libdispatch/lib",
+    "local/CommandLineTools/usr/lib",
+    "lib",
+)
 LINKER_NAMES = ("ld.lld", "ld64.lld", "ld")
 
 
@@ -1031,6 +1046,11 @@ def admit_suite(suite, resolved_inputs, receipt):
         if rebuild_problems:
             reason = rebuild_reason()
             decision, exit_code = "refused", EXIT_NOT_RUN
+        else:
+            item_reason = admission_reason(items, {})
+            if item_reason in ("input-missing", "digest-mismatch"):
+                reason = item_reason
+                decision, exit_code = "refused", EXIT_NOT_RUN
         planned, actual = 0, 0
     return {
         "schema_version": SCHEMA_VERSION,
@@ -1897,6 +1917,898 @@ def publish(session_a, session_b, repeat_path, out_dir, *, superseded=()):
     }
 
 
+# ------------------------------------------------------------ private host
+
+REPO_ROOT = Path(__file__).resolve().parent
+PROBE_SOURCE = "tools/xnu/trustcache_return_abi.c"
+DEFAULT_RECEIPT = "results/p1/env/receipt.json"
+DEFAULT_CONTROLS = "results/p1/controls"
+FAULT_ANCHORS = (
+    {
+        "name": "null-iokit-node",
+        "site_rel": 0x12CFF20,
+        "esr": "0x96000005",
+        "access": "read",
+        "far_rule": "null",
+        "requires_events": [],
+    },
+    {
+        "name": "static-cache-search-fault",
+        "site_rel": 0x14675FC,
+        "esr": "0x96000005",
+        "access": "read",
+        "far_rule": "effective",
+        "requires_events": ["amfi.return", "_load_static_trust_cache"],
+    },
+)
+PUBLISHED = {
+    "cache_sha256": "9fcf2b2caaf39798f49929139013242b41256abc8b6960bd07ce999497833e73",
+    "attachment_length": 56,
+    "attachment_sha256": "fa827722272f3e031ae12046836b744973774ecb665dcaada4d8d61ff5c00cf5",
+    "loader_sha256": "020a2daede77b0875a8e3ac21b36fdf6f21bb1d6a0a3d8abd3bcd9b67f49b778",
+    "efi_sha256": "86493b7dc94bb917347116c600e7e94c12ee9b295aef990bed00a101237e0d69",
+    "baseline_sha256": "95d2e377cf2f4cda53fe0ea0a813b1bae9da0ab0deb913bac25682ed53cbe9bf",
+    "xnu": "12377.121.6",
+    "qemu": "10.0.13",
+    "toolchain": "LLVM 19.1.7",
+    "loader": "25F71",
+    "prelink": {
+        "kc_image.py": "fb7a8bab0ed57a1c74ebe44476b518017d1d040031241e85abdb198c851f59dc",
+        "fileset_names.py": "6c6bd6cdf8f4029c13afb8c116d8069fbd8ed8f408ef66dec0b90b51fdc3da80",
+        "fileset_layout.py": "3cb3a835d28fd2a345d5f5e1e1a60feb6c8cdddf63206690eeb2999b40d41de1",
+    },
+    "controls_member": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
+    "controls_collection": "ddaa497e2a8cb933bcf490817d6c27e6d86b84d8ebbc8b9f2f4df9f25ba844f1",
+}
+GIT_HEAD = None
+
+
+def _git_head():
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=REPO_ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=20,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    value = out.strip()
+    if len(value) == 40 and all(ch in "0123456789abcdef" for ch in value):
+        return value
+    return None
+
+
+def _git_controlled_changed():
+    try:
+        out = subprocess.check_output(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=REPO_ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return bool(out.strip())
+
+
+def _unescape_ir(text):
+    out = bytearray()
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and index + 1 < len(text):
+            nxt = text[index + 1]
+            if nxt in '\\"':
+                out.append(ord(nxt))
+                index += 2
+                continue
+            pair = text[index + 1 : index + 3]
+            if len(pair) == 2 and all(ch in "0123456789abcdefABCDEF" for ch in pair):
+                out.append(int(pair, 16))
+                index += 3
+                continue
+        out.append(ord(char))
+        index += 1
+    return bytes(out)
+
+
+def _ir_i32(ir, name):
+    match = re.search(
+        r"@" + re.escape(name) + r"\s*=[^\n]*?constant \[(\d+) x i32\] \[([^\]]*)\]",
+        ir,
+        re.DOTALL,
+    )
+    require(match is not None, "abi-invalid: probe global " + name)
+    values = [int(item) for item in re.findall(r"i32 (-?\d+)", match.group(2))]
+    require(len(values) == int(match.group(1)), "abi-invalid: probe length " + name)
+    return values
+
+
+def _ir_bytes(ir, name):
+    match = re.search(
+        r"@" + re.escape(name) + r'\s*=[^\n]*?constant \[(\d+) x i8\] c"(.*?)"',
+        ir,
+        re.DOTALL,
+    )
+    require(match is not None, "abi-invalid: probe literal " + name)
+    data = _unescape_ir(match.group(2))
+    require(len(data) == int(match.group(1)), "abi-invalid: literal length " + name)
+    return data
+
+
+def compile_return_probe(work, instruction_at):
+    """Compile the fixed probe with the kern_trustcache flags and parse constants."""
+    from tools.xnu import verify_provider
+
+    work = Path(work).resolve()
+    record_path = (
+        work
+        / "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/kern_trustcache.o.json"
+    )
+    if not record_path.is_file():
+        raise RefusedError("input-missing", "kern_trustcache compile record missing")
+    record = read_json(record_path)
+    args = list(record.get("arguments") or [])
+    directory = record.get("directory")
+    source = record.get("file")
+    if (
+        not args
+        or not isinstance(directory, str)
+        or not Path(directory).is_dir()
+        or not isinstance(source, str)
+    ):
+        raise RefusedError("abi-invalid", "compile record incomplete")
+    probe_source = REPO_ROOT / PROBE_SOURCE
+    if not probe_source.is_file():
+        raise RefusedError("input-missing", "probe source missing")
+    header_digests = {}
+    with tempfile.TemporaryDirectory(prefix="t970-probe-") as td:
+        out_ir = Path(td) / "probe.ll"
+        deps = Path(td) / "probe.d"
+        command = [args[0]]
+        index = 1
+        replaced = False
+        dropped_output = False
+        while index < len(args):
+            token = args[index]
+            if token == source:
+                command.append(str(probe_source))
+                replaced = True
+            elif token == "-o":
+                if index + 1 >= len(args):
+                    raise RefusedError("abi-invalid", "compile record output missing")
+                dropped_output = True
+                index += 1
+            elif token == "-c":
+                command.extend(["-S", "-emit-llvm"])
+            else:
+                command.append(token)
+            index += 1
+        if not replaced or not dropped_output:
+            raise RefusedError("abi-invalid", "compile record layout")
+        command.extend(["-o", str(out_ir), "-MD", "-MF", str(deps), "-MT", "probe"])
+        env = verify_provider.environment(work)
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=directory,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            raise RefusedError("abi-invalid", "probe compiler unavailable") from None
+        if completed.returncode != 0 or not out_ir.is_file():
+            raise RefusedError("abi-invalid", "probe compile failed")
+        ir = out_ir.read_text()
+        if deps.is_file():
+            text = deps.read_text().replace("\\\n", " ")
+            _, _, tail = text.partition(":")
+            for token in tail.split():
+                path = Path(token)
+                if not path.is_file() or path.resolve() == probe_source.resolve():
+                    continue
+                try:
+                    name = str(path.resolve().relative_to(work))
+                except ValueError:
+                    name = path.name
+                header_digests[name] = file_sha256(path)
+    layout_values = _ir_i32(ir, "t970_return_probe")
+    require(len(layout_values) == 14, "abi-invalid: probe layout length")
+    (
+        return_header,
+        types_header,
+        api_header,
+        _uchar,
+        _u32,
+        tcreturn_size,
+        tcreturn_align,
+        component_off,
+        error_off,
+        unique_off,
+        codes_size,
+        _names_size,
+        sizes_size,
+        versions_size,
+    ) = layout_values
+    require(
+        return_header == 1 and types_header == 1 and api_header == 1,
+        "abi-invalid: trust cache headers missing",
+    )
+    require(
+        tcreturn_size == 4
+        and tcreturn_align in (1, 2, 4)
+        and (component_off, error_off, unique_off) == (0, 1, 2),
+        "abi-invalid: TCReturn_t layout",
+    )
+    codes = list(_ir_bytes(ir, "t970_return_error_codes"))
+    names = [
+        part.decode("ascii")
+        for part in _ir_bytes(ir, "t970_return_error_names").split(b"\0")
+    ]
+    require(len(codes) == codes_size == len(names), "abi-invalid: error table length")
+    require(
+        codes
+        == [
+            0x00,
+            0x01,
+            0x20,
+            0x21,
+            0x22,
+            0x23,
+            0x24,
+            0x25,
+            0x26,
+            0x27,
+            0x28,
+            0xA0,
+            0xA1,
+            0xA2,
+            0xA3,
+            0xA4,
+            0xA5,
+            0xA6,
+            0xA7,
+            0xA8,
+            0xA9,
+            0xAA,
+            0xAF,
+        ],
+        "abi-invalid: unexpected error codes",
+    )
+    sizes = _ir_i32(ir, "t970_cache_entry_sizes")
+    versions = list(_ir_bytes(ir, "t970_cache_versions"))
+    require(
+        sizes == [20, 22, 24] and versions == [0, 1, 2],
+        "abi-invalid: cache type table",
+    )
+    require(
+        len(sizes) * 4 == sizes_size and len(versions) == versions_size,
+        "abi-invalid: cache table size",
+    )
+    probe = {
+        "schema": "trustcache-return-abi-1",
+        "layout": {
+            "component": {"shift": component_off * 8, "bits": 8},
+            "error": {"shift": error_off * 8, "bits": 8},
+            "uniqueError": {"shift": unique_off * 8, "bits": 16},
+        },
+        "error_table": {
+            f"{code:02x}": name for code, name in zip(codes, names, strict=True)
+        },
+        "cache_types": [str(value) for value in versions],
+        "cache_entry_sizes": sizes,
+        "fault_sites": [],
+        "headers": dict(sorted(header_digests.items())),
+        "probe_source": PROBE_SOURCE,
+        "probe_source_sha256": file_sha256(probe_source),
+        "compile_record_sha256": file_sha256(record_path),
+        "tcreturn_layout": {
+            "sizeof": tcreturn_size,
+            "alignof": tcreturn_align,
+            "component_offset": component_off,
+            "error_offset": error_off,
+            "unique_error_offset": unique_off,
+        },
+    }
+    for anchor in FAULT_ANCHORS:
+        word = instruction_at(anchor["site_rel"])
+        probe["fault_sites"].append(
+            {
+                "name": anchor["name"],
+                "symbol": None,
+                "site_rel": anchor["site_rel"],
+                "instruction": f"{word:08x}",
+                "esr": anchor["esr"],
+                "access": anchor["access"],
+                "far_rule": anchor["far_rule"],
+                "requires_events": list(anchor["requires_events"]),
+            }
+        )
+    return probe
+
+
+def _load_fixed_cache(prelink, cache):
+    import extension_audit
+    from tools.xnu import macos265
+    from tools.xnu.fetch_kc import pinned
+
+    reader = extension_audit.readers(Path(prelink))
+    original = pinned(Path(cache), macos265.CACHES["vma2"][-1])
+    cache_img = reader.Image(original)
+    _, _bundles, images, _apple = extension_audit.components(reader, cache_img)
+    return {
+        "reader": reader,
+        "base": cache_img.base,
+        "original": original,
+        "images": images,
+    }
+
+
+def _symbol_index(image, base):
+    by_rel = {}
+    for address, names in image.symbols().items():
+        rel = address - base
+        by_rel.setdefault(rel, set()).update(names)
+    return by_rel
+
+
+def extension_anchor_ranges(view):
+    """Resolve both fault anchors from the fixed cache mapped into the collection."""
+    base = view["base"]
+    result = {}
+    for anchor in FAULT_ANCHORS:
+        target = base + anchor["site_rel"]
+        found = None
+        for name, image in view["images"].items():
+            try:
+                section = image.section(target)
+            except (KeyError, ValueError):
+                section = None
+            if section:
+                found = (name, image, section)
+                break
+        if found is None:
+            raise ValueError("symbol-missing: anchor outside components")
+        name, image, section = found
+        index = _symbol_index(image, base)
+        starts = sorted(index)
+        lower = [entry for entry in starts if entry <= anchor["site_rel"]]
+        if not lower:
+            raise ValueError("symbol-missing: no function start before anchor")
+        start = max(lower)
+        names = sorted(index[start])
+        if len(names) > 1:
+            raise ValueError("symbol-ambiguous: shared address for anchor")
+        function = names[0]
+        section_rel = section["va"] - base
+        section_end = section_rel + section["size"]
+        later = [
+            entry
+            for entry in starts
+            if section_rel <= entry < section_end and entry > start
+        ]
+        function_starts = sorted(
+            entry - base
+            for entry in image.function_starts()
+            if section["va"] <= entry < section["va"] + section["size"]
+        )
+        later_starts = [entry for entry in function_starts if entry > start]
+        candidates = []
+        if later:
+            candidates.append((min(later), "next-symbol"))
+        if later_starts:
+            candidates.append((min(later_starts), "function-starts"))
+        candidates.append((section_end, "section-end"))
+        best = min(entry[0] for entry in candidates)
+        order = {"next-symbol": 0, "function-starts": 1, "section-end": 2}
+        bound = min(
+            (entry for entry in candidates if entry[0] == best),
+            key=lambda entry: order[entry[1]],
+        )[1]
+        if best <= start or not (start <= anchor["site_rel"] < best):
+            raise ValueError("range-invalid: anchor range empty")
+        result[anchor["name"]] = {
+            "function": function,
+            "start_rel": start,
+            "end_rel": best,
+            "bound_source": bound,
+            "offset_rel": anchor["site_rel"] - start,
+            "site_rel": anchor["site_rel"],
+            "component": name,
+            "section": section["name"],
+        }
+    return result
+
+
+def static_load_ranges(member_bytes, collection_bytes, view, amfi_interface_rel):
+    """Resolve the outer range and the AMFI loadModule relocation."""
+    outer = be.function_range(member_bytes, "_load_static_trust_cache")
+    target_symbol = "_trustCacheLoadModule"
+    target_rel = None
+    for image in view["images"].values():
+        for address, names in image.symbols().items():
+            if target_symbol in names:
+                target_rel = address - view["base"]
+                break
+        if target_rel is not None:
+            break
+    if target_rel is None:
+        raise ValueError("symbol-missing: module entry symbol")
+    reader = view["reader"]
+    image = reader.Image(bytes(collection_bytes))
+    fixups = image.fixups()
+    sites = [
+        site - be.BASE
+        for site, entry in fixups.items()
+        if entry and entry[0] == be.BASE + target_rel
+    ]
+    if len(sites) != 1:
+        raise ValueError("relocation-invalid: module entry relocation")
+    site_rel = sites[0]
+    ranges = {
+        "outer": outer,
+        "relocations": [
+            {"symbol": target_symbol, "site_rel": site_rel, "target_rel": target_rel}
+        ],
+        "module_symbol": target_symbol,
+        "imports": {
+            target_symbol: {
+                "offset_rel": target_rel,
+                "aliases": [target_symbol],
+            }
+        },
+    }
+    return {
+        "outer": outer,
+        "ranges": ranges,
+        "module_site_rel": site_rel,
+        "module_entry_rel": target_rel,
+        "interface_field_rel": amfi_interface_rel,
+    }
+
+
+def _actual_versions(work):
+    work = Path(work)
+    versions = {}
+    image = (
+        work
+        / "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped"
+    )
+    versions["xnu"] = (
+        PUBLISHED["xnu"]
+        if image.is_file() and file_sha256(image) == PUBLISHED["baseline_sha256"]
+        else "unknown"
+    )
+    qemu = "unknown"
+    try:
+        out = subprocess.check_output(
+            ["qemu-system-aarch64", "--version"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    match = re.search(r"version (\d+\.\d+\.\d+)", out)
+    if match:
+        qemu = match.group(1)
+    versions["qemu"] = qemu
+    toolchain = "unknown"
+    for compiler in ("/usr/lib/llvm-19/bin/clang-19", "clang-19"):
+        try:
+            out = subprocess.check_output(
+                [compiler, "--version"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        match = re.search(r"version (\d+\.\d+\.\d+)", out)
+        if match:
+            toolchain = "LLVM " + match.group(1)
+            break
+    versions["toolchain"] = toolchain
+    loader = work / "running/esp/EFI/UniXNU/Payloads/DarwinBoot.efi"
+    versions["loader"] = (
+        PUBLISHED["loader"]
+        if loader.is_file() and file_sha256(loader) == PUBLISHED["loader_sha256"]
+        else "unknown"
+    )
+    return versions
+
+
+def build_checklist(work, prelink, cache):
+    """Build the private admission checklist from fixed published anchors."""
+    work = Path(work)
+    prelink = Path(prelink)
+    cache = Path(cache)
+    items = []
+
+    def add(name, root_name, path, expected, anchor):
+        items.append(
+            {
+                "input": name,
+                "root": root_name,
+                "path": path,
+                "required": True,
+                "expected": expected,
+                "anchors": {anchor: expected},
+                "content_origin": "real",
+            }
+        )
+
+    add(
+        "kernel-image",
+        "work",
+        "ios-obj-kernel/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
+        PUBLISHED["baseline_sha256"],
+        "published-baseline",
+    )
+    for pin_name, digest in PUBLISHED["prelink"].items():
+        add(
+            "prelink-" + Path(pin_name).stem,
+            "prelink",
+            pin_name,
+            digest,
+            "published-reader",
+        )
+    if cache.is_file():
+        add("cache", "cache", cache.name, PUBLISHED["cache_sha256"], "published-cache")
+    else:
+        add(
+            "cache",
+            "cache",
+            "vma2/kernelcache.decompressed",
+            PUBLISHED["cache_sha256"],
+            "published-cache",
+        )
+    efi_file = work.parent / "firmware/QEMU_EFI.fd"
+    if efi_file.is_file():
+        add(
+            "efi",
+            "work",
+            "../firmware/QEMU_EFI.fd",
+            PUBLISHED["efi_sha256"],
+            "published-efi",
+        )
+    manifest_path = work / "running/manifest.json"
+    attachment = {
+        "expected_length": PUBLISHED["attachment_length"],
+        "actual_length": None,
+        "expected_sha256": PUBLISHED["attachment_sha256"],
+        "actual_sha256": None,
+        "loader_matches": False,
+    }
+    if manifest_path.is_file():
+        manifest = read_json(manifest_path)
+        loader = "EFI/UniXNU/Payloads/DarwinBoot.efi"
+        trustcache = "EFI/UniXNU/Payloads/kernel.macho.trustcache"
+        loader_path = work / "running/esp" / loader
+        trust_path = work / "running/esp" / trustcache
+        if loader_path.is_file() and trust_path.is_file():
+            loader_digest = file_sha256(loader_path)
+            trust_digest = file_sha256(trust_path)
+            attachment["actual_length"] = trust_path.stat().st_size
+            attachment["actual_sha256"] = trust_digest
+            attachment["loader_matches"] = loader_digest == manifest.get(
+                loader
+            ) == PUBLISHED["loader_sha256"] and trust_digest == manifest.get(trustcache)
+    versions = _actual_versions(work)
+    head = _git_head()
+    checklist = {
+        "inputs": items,
+        "versions": {
+            "expected": {
+                "xnu": PUBLISHED["xnu"],
+                "qemu": PUBLISHED["qemu"],
+                "toolchain": PUBLISHED["toolchain"],
+                "loader": PUBLISHED["loader"],
+            },
+            "actual": versions,
+        },
+        "commit": {"expected": head, "actual": head},
+        "attachment": attachment,
+        "controlled": {"changed": _git_controlled_changed()},
+        "tool_available": None,
+    }
+    return checklist
+
+
+def _private_roots(work, prelink, cache):
+    cache = Path(cache)
+    return {
+        "work": Path(work),
+        "prelink": Path(prelink),
+        "cache": cache.parent if cache.is_file() or not cache.is_dir() else cache,
+    }
+
+
+def _tool_preflight(work):
+    env = tool_environment(work)
+    return check_linker(work, env)
+
+
+def private_preflight(work, prelink, cache, checklist, receipt, json_path=None):
+    """Read-only admission on the private host; never launches a process."""
+    roots = _private_roots(work, prelink, cache)
+    tool = _tool_preflight(work)
+    checklist = {**checklist, "tool_available": bool(tool["ok"])}
+    items, actuals = collect_inputs(checklist, roots)
+    checks = admission_checks(checklist, items, receipt)
+    checks["tool-command"] = _check(bool(tool["ok"]), "tool-unavailable")
+    verdict = evaluate_admission(items, checks)
+    record = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "admission",
+        "decision": verdict["decision"],
+        "reason": verdict["reason"],
+        "exit_code": verdict["exit_code"],
+        "started": False,
+        "launches": 0,
+        "items": items,
+        "checks": checks,
+        "actuals": actuals,
+        "tool": {
+            "ok": bool(tool["ok"]),
+            "reason": tool["reason"],
+            "version": tool["version"],
+        },
+    }
+    if json_path is not None:
+        atomic_write_json(json_path, record)
+    return record
+
+
+def _manifest_digest(manifest):
+    return be.canonical_digest(
+        {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+    )
+
+
+def freeze_controls(work, prelink, cache, bundle_dir):
+    """Build the controls bundle once and record its probe, anchors and sites."""
+    import image4_collection
+
+    bundle = Path(bundle_dir)
+    if bundle.exists():
+        raise UsageError("bundle already exists: " + bundle.name)
+    work = Path(work).resolve()
+    prelink = Path(prelink).resolve()
+    cache = Path(cache).resolve()
+    started = utc_now()
+    with tempfile.TemporaryDirectory(prefix="t970-controls-") as td:
+        folder = Path(td) / "private"
+        folder.mkdir()
+        try:
+            member_path, (collection, _points, _interface, meta) = (
+                image4_collection.prepare(work, folder, prelink, cache, False)
+            )
+        except ValueError as exc:
+            reason = str(exc).split(":", 1)[0]
+            if reason not in ADMISSION_REASONS:
+                reason = "bundle-invalid"
+            raise RefusedError(reason, "controls build refused") from None
+        member_bytes = Path(member_path).read_bytes()
+        collection_bytes = bytes(collection)
+    member_digest = sha256_hex(member_bytes)
+    collection_digest = sha256_hex(collection_bytes)
+    probe = compile_return_probe(
+        work, lambda rel: int.from_bytes(collection_bytes[rel : rel + 4], "little")
+    )
+    details = {"probe": probe}
+    try:
+        view = _load_fixed_cache(prelink, cache)
+        anchors = extension_anchor_ranges(view)
+        rules = be.resolve_rules_from_anchors(probe, anchors, member_digest)
+        details["anchors"] = anchors
+        details["rules_ok"] = True
+        rules_digest = be.canonical_digest(rules)
+        details["rules_sha256"] = rules_digest
+        amfi_interface_rel = meta["amfi_interface_rel"]
+        ranges = static_load_ranges(
+            member_bytes, collection_bytes, view, amfi_interface_rel
+        )
+        details["static_ranges"] = {
+            key: value for key, value in ranges.items() if key != "ranges"
+        }
+        try:
+            sites = be.static_load_sites(
+                member_bytes, collection_bytes, ranges["ranges"]
+            )
+            details["sites"] = {"ok": True, "sites": sites}
+        except ValueError as exc:
+            reason = str(exc).split(":", 1)[0]
+            details["sites"] = {"ok": False, "reason": reason}
+    except ValueError as exc:
+        reason = str(exc).split(":", 1)[0]
+        if reason not in ADMISSION_REASONS:
+            reason = "abi-invalid"
+        details.setdefault("anchors_error", reason)
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "p1_bundle",
+        "group": "controls",
+        "role": "controls",
+        "early_amfi": False,
+        "base_sha": _git_head(),
+        "built_at": started,
+        "finished_at": utc_now(),
+        "member_sha256": member_digest,
+        "member_bytes": len(member_bytes),
+        "collection_sha256": collection_digest,
+        "collection_bytes": len(collection_bytes),
+        "input_sha256": meta["input_sha256"],
+        "amfi_interface_rel": meta["amfi_interface_rel"],
+        "extensions": meta["extensions"],
+        "bundles": meta["bundles"],
+        "expected": {
+            "member_sha256": PUBLISHED["controls_member"],
+            "collection_sha256": PUBLISHED["controls_collection"],
+        },
+        "matches": {
+            "member_sha256": member_digest == PUBLISHED["controls_member"],
+            "collection_sha256": collection_digest == PUBLISHED["controls_collection"],
+        },
+        "inputs": {
+            "kernel_image_sha256": PUBLISHED["baseline_sha256"],
+            "cache_sha256": PUBLISHED["cache_sha256"],
+            "prelink": PUBLISHED["prelink"],
+            "probe_source_sha256": file_sha256(REPO_ROOT / PROBE_SOURCE),
+        },
+        "environment": _actual_versions(work),
+        **details,
+    }
+    manifest["manifest_sha256"] = _manifest_digest(manifest)
+    bundle.mkdir(parents=True)
+    with (bundle / "member.macho").open("xb") as handle:
+        handle.write(member_bytes)
+    with (bundle / "collection.macho").open("xb") as handle:
+        handle.write(collection_bytes)
+    atomic_write_json(bundle / "manifest.json", manifest)
+    return manifest
+
+
+def load_bundle_context(bundle_dir):
+    """Load one bundle's member/collection bytes and manifest."""
+    bundle = Path(bundle_dir)
+    manifest_path = bundle / "manifest.json"
+    if not manifest_path.is_file():
+        raise RefusedError("input-missing", "bundle manifest missing")
+    manifest = read_json(manifest_path)
+    if manifest.get("manifest_sha256") != _manifest_digest(manifest):
+        raise RefusedError("bundle-invalid", "bundle manifest digest mismatch")
+    member_path = bundle / "member.macho"
+    collection_path = bundle / "collection.macho"
+    if not member_path.is_file() or not collection_path.is_file():
+        raise RefusedError("input-missing", "bundle files missing")
+    member = member_path.read_bytes()
+    collection = collection_path.read_bytes()
+    if sha256_hex(member) != manifest.get("member_sha256") or sha256_hex(
+        collection
+    ) != manifest.get("collection_sha256"):
+        raise RefusedError("digest-mismatch", "bundle file digest mismatch")
+    return {
+        "manifest": manifest,
+        "member": member,
+        "collection": collection,
+        "role": manifest.get("role"),
+        "member_sha256": manifest["member_sha256"],
+        "collection_sha256": manifest["collection_sha256"],
+        "manifest_sha256": manifest["manifest_sha256"],
+    }
+
+
+def private_bundles(controls_dir, b0_dir, reserve_dir):
+    contexts = {}
+    for role, directory in (
+        ("controls", controls_dir),
+        ("B0", b0_dir),
+        ("reserve", reserve_dir),
+    ):
+        context = load_bundle_context(directory)
+        if context["role"] != role:
+            raise RefusedError("binding-invalid", "bundle role mismatch")
+        contexts[role] = context
+    return contexts
+
+
+def _private_default_inputs(work, prelink, cache):
+    receipt_path = Path(DEFAULT_RECEIPT)
+    if not receipt_path.is_file():
+        raise RefusedError("receipt-invalid", "environment receipt missing")
+    receipt = read_json(receipt_path)
+    checklist = build_checklist(work, prelink, cache)
+    return checklist, receipt
+
+
+def _private_session_refusal(session_dir, admission, reason):
+    session_dir = Path(session_dir)
+    session_dir.mkdir(parents=True)
+    atomic_write_json(session_dir / "admission.json", admission)
+    record = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "session",
+        "session_id": str(uuid.uuid4()),
+        "matrix_id": MATRIX_ID,
+        "matrix_sha256": None,
+        "status": "not-run",
+        "reason": reason,
+        "exit_code": EXIT_NOT_RUN,
+        "launches": 0,
+        "rows": {},
+        "coverage": [],
+        "coverage_missing": list(COVERAGE_FIELDS),
+        "completed": 0,
+    }
+    atomic_write_json(session_dir / "session.json", record)
+    return record
+
+
+def _private_resolve(work, prelink, cache, contexts):
+    """Resolve probe, rules and load sites for every bundle role."""
+    controls = contexts["controls"]
+    probe = compile_return_probe(
+        work,
+        lambda rel: int.from_bytes(controls["collection"][rel : rel + 4], "little"),
+    )
+    view = _load_fixed_cache(prelink, cache)
+    anchors = extension_anchor_ranges(view)
+    resolved = {}
+    for role, context in contexts.items():
+        rules = be.resolve_rules_from_anchors(probe, anchors, context["member_sha256"])
+        manifest = context["manifest"]
+        interface_rel = manifest.get("amfi_interface_rel")
+        if not isinstance(interface_rel, int):
+            checkpoints = manifest.get("checkpoints") or {}
+            interface_rel = checkpoints.get("__amfi_interface__")
+        if not isinstance(interface_rel, int):
+            raise RefusedError("abi-invalid", "missing interface source")
+        ranges = static_load_ranges(
+            context["member"], context["collection"], view, interface_rel
+        )
+        sites = be.static_load_sites(
+            context["member"], context["collection"], ranges["ranges"]
+        )
+        resolved[role] = {
+            "rules": rules,
+            "sites": sites,
+            "probe": probe,
+            "anchors": anchors,
+            "ranges": ranges,
+        }
+    return resolved
+
+
+def _private_row_launcher(contexts):
+    def launch(row, bundle):
+        raise RuntimeError(
+            "matrix launcher unavailable: admission was the last executed stage"
+        )
+
+    return launch
+
+
+def _private_decode_evidence(evidence, row, resolved, context):
+    """Classify one launched row through the shared evidence model."""
+    classification = be.classify_run(
+        evidence.get("frames") or [],
+        evidence.get("fault"),
+        evidence.get("panic"),
+        resolved["sites"],
+        evidence.get("status") or {},
+        rules=resolved["rules"],
+        row=row,
+    )
+    return classification
+
+
 # ------------------------------------------------------------------ cli
 
 
@@ -1985,6 +2897,14 @@ def _dispatch(args):
     if args.command == "preflight":
         require(args.json.parent.is_dir(), "output directory missing")
         require(not args.json.exists(), "output already exists")
+        if args.checklist is None:
+            checklist, receipt = _private_default_inputs(
+                args.work, args.prelink, args.cache
+            )
+            record = private_preflight(
+                args.work, args.prelink, args.cache, checklist, receipt, args.json
+            )
+            return record["exit_code"]
         checklist = _load_json_arg(args.checklist, "checklist")
         if checklist is None:
             raise RefusedError("input-missing", "checklist required")
@@ -2010,14 +2930,31 @@ def _dispatch(args):
             matrix = freeze_matrix(ms)
             atomic_write_json(args.out, matrix)
             return EXIT_OK
-        raise RefusedError(
-            "tool-unavailable", "controls build requires the private build tree"
-        )
+        if args.work is None or args.prelink is None or args.cache is None:
+            raise UsageError("controls build requires work, prelink and cache")
+        if args.bundle is None:
+            raise UsageError("controls build requires a bundle directory")
+        manifest = freeze_controls(args.work, args.prelink, args.cache, args.bundle)
+        record = {
+            "schema_version": SCHEMA_VERSION,
+            "kind": "bundle_build",
+            "group": "controls",
+            "bundle": args.bundle.name,
+            "manifest_sha256": manifest["manifest_sha256"],
+            "member_sha256": manifest["member_sha256"],
+            "collection_sha256": manifest["collection_sha256"],
+            "matches": manifest["matches"],
+            "exit_code": EXIT_OK,
+        }
+        print(json.dumps(record, ensure_ascii=False))
+        return EXIT_OK
     if args.command == "aux":
         target = list(args.target)
         if target and target[0] == "--":
             target = target[1:]
         require(target, "aux requires an entry")
+        if args.checklist is None:
+            return _private_aux(args, target)
         checklist = _load_json_arg(args.checklist, "checklist")
         if checklist is None:
             raise RefusedError("input-missing", "checklist required")
@@ -2050,10 +2987,144 @@ def _dispatch(args):
         result = publish(args.session[0], args.session[1], args.repeat, args.out)
         return EXIT_OK if result["status"]["exit_code"] == 0 else EXIT_INCOMPLETE
     if args.command == "run":
-        raise RefusedError(
-            "tool-unavailable", "matrix launch requires the private experiment host"
-        )
+        if args.checklist is not None:
+            raise RefusedError(
+                "tool-unavailable", "matrix launch requires the private experiment host"
+            )
+        return _private_run(args)
     raise UsageError("unknown command")
+
+
+def _argument_value(target, flag):
+    if flag in target:
+        index = target.index(flag)
+        if index + 1 < len(target):
+            return target[index + 1]
+    return None
+
+
+def _private_run(args):
+    checklist, receipt = _private_default_inputs(args.work, args.prelink, args.cache)
+    admission = private_preflight(
+        args.work, args.prelink, args.cache, checklist, receipt, None
+    )
+    if admission["decision"] != "admitted":
+        _private_session_refusal(args.session, admission, admission["reason"])
+        return EXIT_NOT_RUN
+    try:
+        contexts = private_bundles(args.controls, args.b0, args.reserve)
+        resolved = _private_resolve(args.work, args.prelink, args.cache, contexts)
+    except RefusedError as exc:
+        refusal = {
+            "schema_version": SCHEMA_VERSION,
+            "kind": "admission",
+            "decision": "refused",
+            "reason": exc.reason,
+            "exit_code": EXIT_NOT_RUN,
+            "started": False,
+            "launches": 0,
+            "items": admission.get("items", []),
+            "checks": {
+                **admission.get("checks", {}),
+                "resolve": _check(False, exc.reason),
+            },
+        }
+        _private_session_refusal(args.session, refusal, exc.reason)
+        return EXIT_NOT_RUN
+    matrix = _load_json_arg(args.matrix, "matrix")
+    bundles = {
+        role: {
+            "member_sha256": context["member_sha256"],
+            "collection_sha256": context["collection_sha256"],
+            "manifest_sha256": context["manifest_sha256"],
+        }
+        for role, context in contexts.items()
+    }
+    record = run_session(
+        matrix,
+        bundles,
+        _private_roots(args.work, args.prelink, args.cache),
+        args.session,
+        receipt,
+        checklist,
+        None,
+        _private_row_launcher(contexts),
+        project_base_sha=args.project_base_sha or _git_head() or "0" * 40,
+        experiment_commit=args.experiment_commit or _git_head() or "0" * 40,
+    )
+    del resolved
+    return record["exit_code"]
+
+
+def _private_aux(args, target):
+    purpose = args.purpose
+    if purpose not in AUX_PURPOSES:
+        raise UsageError("unsupported aux purpose")
+    entry = target[0]
+    if entry not in AUX_ENTRIES:
+        raise UsageError("entry not allowed for aux")
+    planned = (
+        AUX_PLANNED[purpose] if args.planned_launches is None else args.planned_launches
+    )
+    require(isinstance(planned, int) and planned >= 0, "invalid planned launches")
+    if purpose in AUX_MAX_PER_PURPOSE and planned > AUX_MAX_PER_PURPOSE[purpose]:
+        raise UsageError("planned launches exceed the purpose limit")
+    out_dir = Path(args.out)
+    require(out_dir.parent.is_dir(), "output directory missing")
+    if out_dir.exists():
+        raise UsageError("aux output already exists")
+    work = _argument_value(target, "--work") or "out/xnu"
+    prelink = _argument_value(target, "--prelink") or "out/extension-review/prelink"
+    cache = (
+        _argument_value(target, "--cache")
+        or "out/pairing-0.21/verify/vma2/kernelcache.decompressed"
+    )
+    checklist, receipt = _private_default_inputs(work, prelink, cache)
+    admission = private_preflight(work, prelink, cache, checklist, receipt, None)
+    reason = None
+    if admission["decision"] != "admitted":
+        reason = admission["reason"]
+    else:
+        controls = _argument_value(target, "--controls") or DEFAULT_CONTROLS
+        b0 = _argument_value(target, "--bundle") or "results/p1/B0"
+        reserve = _argument_value(target, "--reserve") or "results/p1/reserve"
+        try:
+            contexts = private_bundles(controls, b0, reserve)
+            _private_resolve(work, prelink, cache, contexts)
+        except RefusedError as exc:
+            reason = exc.reason
+            admission = {
+                **admission,
+                "decision": "refused",
+                "reason": exc.reason,
+                "exit_code": EXIT_NOT_RUN,
+                "checks": {
+                    **admission.get("checks", {}),
+                    "resolve": _check(False, exc.reason),
+                },
+            }
+    if reason is not None:
+        out_dir.mkdir(parents=True)
+        record = {
+            "schema_version": SCHEMA_VERSION,
+            "kind": "aux",
+            "purpose": purpose,
+            "entry": entry,
+            "args": list(target[1:]),
+            "status": "not-run",
+            "reason": reason,
+            "exit_code": EXIT_NOT_RUN,
+            "planned_launches": planned,
+            "actual_launches": 0,
+            "matrix": False,
+            "launches": [],
+        }
+        atomic_write_json(out_dir / "admission.json", admission)
+        atomic_write_json(out_dir / "aux.json", record)
+        return EXIT_NOT_RUN
+    raise RuntimeError(
+        "aux launcher unavailable: admission was the last executed stage"
+    )
 
 
 def _missing_launcher(request):

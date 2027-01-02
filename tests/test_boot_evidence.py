@@ -1404,5 +1404,84 @@ class CrossCases(unittest.TestCase):
         self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
 
 
+class AnchorRules(unittest.TestCase):
+    """BR-3: extension anchors resolved from fixed cache mapped to collection."""
+
+    def test_rules_from_anchor_ranges(self):
+        anchors = {
+            "null-iokit-node": {
+                "function": "_PE_init_iokit",
+                "start_rel": IOKIT_START,
+                "end_rel": IOKIT_START + 0x40,
+                "bound_source": "next-symbol",
+            },
+            "static-cache-search-fault": {
+                "function": "_searchChainForUUID",
+                "start_rel": SEARCH_START,
+                "end_rel": SEARCH_START + 0x40,
+                "bound_source": "next-symbol",
+            },
+        }
+        rules = be.resolve_rules_from_anchors(PROBE, anchors, "f" * 64)
+        self.assertEqual(rules["image_sha256"], "f" * 64)
+        self.assertEqual(
+            rules["by_name"]["null-iokit-node"]["function"], "_PE_init_iokit"
+        )
+        self.assertEqual(
+            rules["by_name"]["static-cache-search-fault"]["offset_rel"],
+            SEARCH_SITE - SEARCH_START,
+        )
+        attributed = be.attribute_fault(
+            tbe_fault_search(), rules, ("amfi.return", "_load_static_trust_cache")
+        )
+        self.assertTrue(attributed["known_site"])
+
+    def test_anchor_outside_range_rejected(self):
+        anchors = {
+            "null-iokit-node": {
+                "function": "_PE_init_iokit",
+                "start_rel": IOKIT_START,
+                "end_rel": IOKIT_START + 0x10,
+                "bound_source": "next-symbol",
+            },
+            "static-cache-search-fault": {
+                "function": "_searchChainForUUID",
+                "start_rel": SEARCH_START,
+                "end_rel": SEARCH_START + 0x40,
+                "bound_source": "next-symbol",
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "symbol-ambiguous"):
+            be.resolve_rules_from_anchors(PROBE, anchors)
+        with self.assertRaisesRegex(ValueError, "range-invalid"):
+            be.resolve_rules_from_anchors(PROBE, {})
+
+    def test_function_of_matches_function_range(self):
+        parsed = be._parse_macho(IMAGE)
+        found = be._function_of(IMAGE, SEARCH_SITE, parsed)
+        self.assertEqual(found, be.function_range(IMAGE, "_searchChainForUUID"))
+        with self.assertRaises(ValueError):
+            be._function_of(IMAGE, TEXT_END + 0x100, parsed)
+
+    def test_macho_file_offsets_are_mapped(self):
+        padded = b"\0" * 0x40 + IMAGE
+        with self.assertRaises(ValueError):
+            be.static_load_sites(
+                padded,
+                COLLECTION,
+                default_ranges(),
+            )
+
+
+def tbe_fault_search():
+    return {
+        "elr": BASE + SEARCH_SITE,
+        "far": 0x33000009,
+        "esr": 0x96000005,
+        "opcode": SEARCH_OPCODE,
+        "regs": {"X19": 0x33000000},
+    }
+
+
 if __name__ == "__main__":
     unittest.main()

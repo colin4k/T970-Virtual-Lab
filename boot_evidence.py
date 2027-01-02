@@ -384,7 +384,13 @@ def function_range(image, symbol):
     """
     require(isinstance(symbol, str) and symbol, "range-invalid: symbol")
     parsed = _parse_macho(image)
-    defined = _defined_symbols(parsed)
+    return _range_from_parsed(parsed, symbol)
+
+
+def _range_from_parsed(parsed, symbol, defined=None):
+    """Evaluate one symbol range on an already parsed Mach-O image."""
+    if defined is None:
+        defined = _defined_symbols(parsed)
     definitions = [item for item in defined if item["name"] == symbol]
     if not definitions:
         raise ValueError("symbol-missing: " + symbol)
@@ -399,22 +405,29 @@ def function_range(image, symbol):
         section["addr"] <= value < section["addr"] + section["size"]
     ):
         raise ValueError("range-invalid: symbol outside section")
+    return _function_range_for_value(parsed, defined, section, definitions[0])
+
+
+def _function_range_for_value(parsed, defined, section, item):
+    """Return the range of one defined symbol using a parsed image."""
+    symbol = item["name"]
+    value = item["value"]
     aliases = {
-        item["name"]
-        for item in defined
-        if item["value"] == value
-        and item["name"] != symbol
-        and item["sect"] == definitions[0]["sect"]
+        other["name"]
+        for other in defined
+        if other["value"] == value
+        and other["name"] != symbol
+        and other["sect"] == item["sect"]
     }
     if aliases:
         raise ValueError("symbol-ambiguous: shared address for " + symbol)
     candidates = []
     next_symbol = [
-        item["value"]
-        for item in defined
-        if item["sect"] == definitions[0]["sect"]
-        and item["value"] > value
-        and item["name"] != symbol
+        other["value"]
+        for other in defined
+        if other["sect"] == item["sect"]
+        and other["value"] > value
+        and other["name"] != symbol
     ]
     if next_symbol:
         candidates.append((min(next_symbol), "next-symbol"))
@@ -428,12 +441,11 @@ def function_range(image, symbol):
         if same_section:
             candidates.append((min(same_section), "function-starts"))
     candidates.append((section["addr"] + section["size"], "section-end"))
-    # ties keep next-symbol, then function-starts, then section-end
-    best = min(item[0] for item in candidates)
+    best = min(entry[0] for entry in candidates)
     order = {"next-symbol": 0, "function-starts": 1, "section-end": 2}
     source = min(
-        (item for item in candidates if item[0] == best),
-        key=lambda item: order[item[1]],
+        (entry for entry in candidates if entry[0] == best),
+        key=lambda entry: order[entry[1]],
     )[1]
     if best <= value:
         raise ValueError("range-invalid: empty function range")
@@ -478,9 +490,16 @@ def static_load_sites(member, collection, ranges):
     data = bytes(member) if isinstance(member, (bytes, bytearray)) else None
     require(data is not None, "range-invalid: member bytes")
     require(end <= len(data), "range-invalid: outer range beyond member")
+    parsed = _image_layout(data)
+
+    def word_at(rel):
+        offset = _rel_to_offset(parsed, rel)
+        require(offset + 4 <= len(data), "range-invalid: instruction beyond image")
+        return struct.unpack_from("<I", data, offset)[0]
+
     sites = []
     for offset in range(start, end, 4):
-        word = struct.unpack_from("<I", data, offset)[0]
+        word = word_at(offset)
         kind = _is_linked_indirect(word)
         if kind is not None:
             sites.append((offset, kind))
@@ -537,21 +556,108 @@ def static_load_sites(member, collection, ranges):
                 "relocation-invalid: binding offset",
             )
     outer_returns = []
-    for offset in range(0, len(data) - 3, 4):
-        word = struct.unpack_from("<I", data, offset)[0]
+    for rel, file_offset in _instruction_words(parsed, data):
+        word = struct.unpack_from("<I", data, file_offset)[0]
         if word & 0xFC000000 != 0x94000000:
             continue
         immediate = word & 0x03FFFFFF
         if immediate & 0x02000000:
             immediate -= 0x04000000
-        if offset + immediate * 4 == start:
-            outer_returns.append(offset + 4)
+        if rel + immediate * 4 == start:
+            outer_returns.append(rel + 4)
     outer_returns.sort()
     return {
         "outer_entry": start,
         "module_entry": module_entry,
         "module_return": module_return,
         "outer_returns": outer_returns,
+    }
+
+
+def _image_layout(data):
+    """Return the parsed Mach-O header when ``data`` is a Mach-O image."""
+    try:
+        return _parse_macho(data, reason="range-invalid")
+    except ValueError:
+        return None
+
+
+def _rel_to_offset(parsed, rel):
+    """Map a BASE-relative address to its file offset in ``data``."""
+    if parsed is None:
+        return rel
+    va = BASE + rel
+    for section in parsed["sections"]:
+        if section["addr"] <= va < section["addr"] + section["size"]:
+            return section["offset"] + (va - section["addr"])
+    return rel
+
+
+def _instruction_words(parsed, data):
+    """Yield (relative address, file offset) pairs for 4-byte aligned words."""
+    if parsed is None:
+        for offset in range(0, len(data) - 3, 4):
+            yield offset, offset
+        return
+    for section in parsed["sections"]:
+        size = min(section["size"], max(0, len(data) - section["offset"]))
+        for index in range(0, size - 3, 4):
+            yield section["addr"] - BASE + index, section["offset"] + index
+
+
+def resolve_rules_from_anchors(probe, anchors, image_sha256=None):
+    """Build fault rules from pre-resolved anchor ranges.
+
+    ``anchors`` maps each fault class to its resolved function range
+    (``function``, ``start_rel``, ``end_rel``, ``bound_source``).  Kernel
+    symbols are resolved from the current member; extension symbols come from
+    the fixed cache and are remapped into the collection (BR-3).
+    """
+    parsed_anchors = _probe_fault_sites(probe)
+    require(isinstance(anchors, dict), "range-invalid: anchors")
+    rules = []
+    for anchor in parsed_anchors:
+        found = anchors.get(anchor["name"])
+        require(isinstance(found, dict), "range-invalid: anchor range")
+        start = found.get("start_rel")
+        end = found.get("end_rel")
+        function = found.get("function")
+        bound_source = found.get("bound_source")
+        require(
+            isinstance(start, int)
+            and isinstance(end, int)
+            and not isinstance(start, bool)
+            and not isinstance(end, bool)
+            and 0 <= start < end
+            and isinstance(function, str)
+            and function
+            and isinstance(bound_source, str)
+            and bound_source,
+            "range-invalid: anchor range fields",
+        )
+        require(
+            start <= anchor["site_rel"] < end,
+            "symbol-ambiguous: anchor outside named function",
+        )
+        rules.append(
+            {
+                **anchor,
+                "function": function,
+                "start_rel": start,
+                "end_rel": end,
+                "bound_source": bound_source,
+                "offset_rel": anchor["site_rel"] - start,
+            }
+        )
+    require(
+        len({rule["name"] for rule in rules}) == len(rules),
+        "abi-invalid: duplicate fault rule",
+    )
+    return {
+        "image_sha256": image_sha256,
+        "rules": rules,
+        "by_name": {rule["name"]: rule for rule in rules},
+        "abi": _abi_block(probe),
     }
 
 
@@ -569,14 +675,32 @@ def _text_symbol_names(parsed):
 
 def _function_of(image, site_rel, parsed):
     """Unique function containing the site, resolved through defined symbols."""
+    defined = _defined_symbols(parsed)
+    sections = {section["index"]: section for section in parsed["sections"]}
     matches = []
-    for name in _text_symbol_names(parsed):
-        try:
-            found = function_range(image, name)
-        except ValueError as exc:
-            if "symbol-ambiguous" in str(exc):
-                raise
+    for sect_index, items in _by_section(defined).items():
+        section = sections.get(sect_index)
+        if section is None or section["segment"] != "__TEXT_EXEC":
             continue
+        values = sorted(
+            {
+                item["value"]
+                for item in items
+                if section["addr"] <= item["value"] < section["addr"] + section["size"]
+            }
+        )
+        starts = [value for value in values if value - BASE <= site_rel]
+        if not starts:
+            continue
+        value = max(starts)
+        for name in {item["name"] for item in items if item["value"] == value}:
+            if len([entry for entry in defined if entry["name"] == name]) > 1:
+                raise ValueError("symbol-ambiguous: several functions contain site")
+        names = {item["name"] for item in items if item["value"] == value}
+        if len(names) > 1:
+            raise ValueError("symbol-ambiguous: several functions contain site")
+        item = next(entry for entry in items if entry["name"] in names)
+        found = _function_range_for_value(parsed, defined, section, item)
         if found["start_rel"] <= site_rel < found["end_rel"]:
             matches.append(found)
     if not matches:
@@ -584,6 +708,13 @@ def _function_of(image, site_rel, parsed):
     if len({item["start_rel"] for item in matches}) > 1:
         raise ValueError("symbol-ambiguous: several functions contain site")
     return matches[0]
+
+
+def _by_section(defined):
+    grouped = {}
+    for item in defined:
+        grouped.setdefault(item["sect"], []).append(item)
+    return grouped
 
 
 def _probe_fault_sites(probe):

@@ -775,7 +775,14 @@ def account_entry(
             "planned_launches": entry["planned_launches"],
             "test_ids": [entry["test_id"]],
         }
-        items = resolved_inputs(entry) if callable(resolved_inputs) else resolved_inputs
+        if callable(resolved_inputs):
+            items = resolved_inputs(entry)
+        elif isinstance(resolved_inputs, dict):
+            items = resolved_inputs.get(entry["suite"])
+            if items is None:
+                items = resolved_inputs.get(entry["test_id"])
+        else:
+            items = resolved_inputs
         admission = boot_runs.admit_suite(spec, items or [], receipt)
         if admission["decision"] == "refused":
             row.update(
