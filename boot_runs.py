@@ -324,24 +324,32 @@ def check_linker(work, env=None, runner=subprocess.run):
         }
     run_env = dict(os.environ)
     run_env.update(environment)
-    try:
-        completed = runner(
-            [str(linker), "--version"],
-            capture_output=True,
-            text=True,
-            env=run_env,
-            timeout=30,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return {
-            "ok": False,
-            "reason": "tool-unavailable",
-            "path": str(linker),
-            "version": None,
-        }
-    output = (completed.stdout or completed.stderr or "").strip()
-    ok = completed.returncode == 0 and bool(output)
+    output = ""
+    ok = False
+    for probe in ("--version", "-v"):
+        try:
+            completed = runner(
+                [str(linker), probe],
+                capture_output=True,
+                text=True,
+                env=run_env,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return {
+                "ok": False,
+                "reason": "tool-unavailable",
+                "path": str(linker),
+                "version": None,
+            }
+        text = (completed.stdout or completed.stderr or "").strip()
+        if completed.returncode == 0 and text:
+            output = text
+            ok = True
+            break
+        if not output and text:
+            output = text
     return {
         "ok": ok,
         "reason": None if ok else "tool-unavailable",

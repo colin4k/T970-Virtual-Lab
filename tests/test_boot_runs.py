@@ -1146,6 +1146,22 @@ class Persistence(unittest.TestCase):
             self.assertFalse(empty["ok"])
             self.assertEqual(empty["reason"], "tool-unavailable")
 
+    def test_linker_version_falls_back_to_dash_v(self):
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td) / "work"
+            binary = work / "toolchain/bin"
+            binary.mkdir(parents=True)
+            linker = binary / "ld"
+            linker.write_text(
+                "#!/bin/sh\n"
+                'if [ "$1" = "--version" ]; then echo "unknown option" >&2; exit 1; fi\n'
+                "echo '@(#)PROGRAM:ld  PROJECT:ld64-956.6'\n"
+            )
+            linker.chmod(linker.stat().st_mode | stat.S_IXUSR)
+            result = br.check_linker(work)
+            self.assertTrue(result["ok"])
+            self.assertIn("ld64-956.6", result["version"])
+
 
 class CrossSessionCases(unittest.TestCase):
     """AC-R3-29 to AC-R3-31 and AC-R3-42 to AC-R3-45: repeat verdicts."""
