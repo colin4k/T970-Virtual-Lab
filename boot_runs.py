@@ -3170,7 +3170,7 @@ def observation_set(sy, collection, points, sites):
         _reject(
             isinstance(address, int)
             and not isinstance(address, bool)
-            and address >= be.BASE
+            and address > 0
             and isinstance(name, str)
             and name
             and point_class in be.OBSERVATION_CLASSES
