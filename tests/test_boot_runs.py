@@ -2296,6 +2296,8 @@ def fixture_checkpoints(sy, binary, points, extra=()):
     for index in range(16):
         watch[sy["_ExceptionVectorsBase"] + 128 * index] = f"vector-{index}"
     watch[BASE + OSKEXT_START_RETURN] = "module.return"
+    # the v0.28 list also watches the outer entry, which is a p1-call point
+    watch[BASE + tbe.OUTER_START] = "_load_static_trust_cache"
     watch.update(points)
     for address, name in extra:
         watch[address] = name
@@ -2955,6 +2957,13 @@ class LaunchChain(unittest.TestCase):
         self.assertEqual(watch[BASE + AMFI_RETURN], "amfi.return")
         self.assertEqual(watch[BASE + EXT_ENTRY], EXTENSION_OWNER)
         self.assertEqual(watch[BASE + PANIC_NPX], "panic_npx")
+        outer = [
+            entry
+            for entry in built["observation_set"]
+            if entry["offset_rel"] == tbe.OUTER_START
+        ]
+        self.assertEqual(len(outer), 1)
+        self.assertEqual(outer[0]["class"], "p1-call")
         self.assertEqual(watch[BASE + OSKEXT_START_RETURN], "oskext.start.return")
         self.assertEqual(watch[self.sy["_panic"]], "_panic")
         arms = be.observation_arms(built["observation_set"])

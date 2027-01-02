@@ -3183,12 +3183,21 @@ def observation_set(sy, collection, points, sites):
             existing is None or existing == name,
             "observation-incomplete: address conflict",
         )
+        offset = observation_offset(address)
+        if existing is not None:
+            # one watch point seen by a more specific class keeps one entry;
+            # the classes are added in order kernel, extension, p1-call
+            for entry in entries:
+                if entry["offset_rel"] == offset:
+                    entry["class"] = point_class
+                    entry["owner"] = owner
+                    return
         watch[address] = name
         entries.append(
             {
                 "class": point_class,
                 "name": name,
-                "offset_rel": observation_offset(address),
+                "offset_rel": offset,
                 "owner": owner,
             }
         )
