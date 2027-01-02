@@ -2,26 +2,77 @@
   "schema_version": "1.0",
   "kind": "repeat_report",
   "matrix_id": "p1",
-  "matrix_sha256": "cc11a8bd702f9e0af42e5c1e82705571ea8d53101f8596d9061cded7ba1d6c23",
+  "matrix_sha256": "745a14dca29b0764fb30035d87d4c628c1662c2c14a5751f8e8cf99f4a0b829c",
   "sessions": [
-    "c78fbaad-3f9a-4633-a149-194f19b522c2",
-    "06d57ae4-36e1-40ed-87cd-a75f08134a1f"
+    "8bea42ef-c206-47ad-ae23-e56a45959ba4",
+    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a"
   ],
   "superseded_sessions": [],
   "integrity": {
     "matrix_valid": true,
     "problems": []
   },
-  "independent": false,
-  "fingerprints": {},
+  "independent": true,
+  "fingerprints": {
+    "b0-model": {
+      "a": "b459342991fe2350f3beaa9e9f6b48e7d9fc609e323600fe2c4f779393fc195f",
+      "b": "b459342991fe2350f3beaa9e9f6b48e7d9fc609e323600fe2c4f779393fc195f",
+      "match": true
+    },
+    "b0-model-short": {
+      "a": "a6a0098750e16a9fa4d6df1daf2d1a05d31b194d21676e229dace05233128f93",
+      "b": "a6a0098750e16a9fa4d6df1daf2d1a05d31b194d21676e229dace05233128f93",
+      "match": true
+    },
+    "b0-sha384": {
+      "a": "31c20f7b332d056043bc0f6e8414a207d7e6d763146544c179e6ff10f51cddc0",
+      "b": "31c20f7b332d056043bc0f6e8414a207d7e6d763146544c179e6ff10f51cddc0",
+      "match": true
+    },
+    "ctl-base": {
+      "a": "9928ada2e57c3e787c47c0b76cebcbc0d029094ba8b80ffd99b12061548760d3",
+      "b": "9928ada2e57c3e787c47c0b76cebcbc0d029094ba8b80ffd99b12061548760d3",
+      "match": true
+    },
+    "ctl-manifest": {
+      "a": "63859597117af009b7831674f5ed7e760e4b1b322159c1508bafff2dcc07e150",
+      "b": "63859597117af009b7831674f5ed7e760e4b1b322159c1508bafff2dcc07e150",
+      "match": true
+    },
+    "ctl-nvram": {
+      "a": "4141b9b86738d1b670d674a388fcce90bfa13c386f93b24ff1326e41b592a115",
+      "b": "4141b9b86738d1b670d674a388fcce90bfa13c386f93b24ff1326e41b592a115",
+      "match": true
+    },
+    "ctl-options": {
+      "a": "544e16861d116628a3b224969f4f1419f7be4900c9f5bf546a8a5534e70647cc",
+      "b": "544e16861d116628a3b224969f4f1419f7be4900c9f5bf546a8a5534e70647cc",
+      "match": true
+    },
+    "ctl-product": {
+      "a": "5e12c0546ba8469d93ad89b2e18ec88cce0374d0e13cc5bb3f27345b3709339c",
+      "b": "5e12c0546ba8469d93ad89b2e18ec88cce0374d0e13cc5bb3f27345b3709339c",
+      "match": true
+    },
+    "ctl-sha384": {
+      "a": "3898b97447c5413087819c232ea44fe9d7610c803a77a5e6ab2f0d3886653c42",
+      "b": "3898b97447c5413087819c232ea44fe9d7610c803a77a5e6ab2f0d3886653c42",
+      "match": true
+    },
+    "rsv-model": {
+      "a": "58a554a92f33ffe8cbc3ff286c6afd7643d2be51f1a822fb48b87a307e8bcf2d",
+      "b": "58a554a92f33ffe8cbc3ff286c6afd7643d2be51f1a822fb48b87a307e8bcf2d",
+      "match": true
+    }
+  },
   "items": [
     {
       "row_id": "b0-model",
       "a": {
-        "run_id": "514e048e-b5f8-4673-a31e-1f0143e0ca33"
+        "run_id": "83292936-1442-4dcc-bbcc-eec7c45e1ec5"
       },
       "b": {
-        "run_id": "624a91f4-02ed-4d34-9ec8-930b60a17c2f"
+        "run_id": "a2059a1e-aa23-4942-a393-af75163ac95a"
       },
       "row_complete": [
         true,
@@ -35,15 +86,15 @@
           "exception"
         ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "b0-model-short",
       "a": {
-        "run_id": "2657a302-2b1f-49fb-98ea-a99b1d5c4c72"
+        "run_id": "5fc10895-a2e1-403f-a39b-4cf809b014eb"
       },
       "b": {
-        "run_id": "2bdc0f1f-913d-46d0-8c66-7e7e2ae16873"
+        "run_id": "b20397c8-6d3c-4f8e-aea7-41abf5f4c5dc"
       },
       "row_complete": [
         true,
@@ -57,15 +108,15 @@
           "timeout"
         ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "b0-sha384",
       "a": {
-        "run_id": "4fcfb394-ce30-45a9-9548-70e4a982993e"
+        "run_id": "be0a08b5-64a4-4e07-87ee-22cbffd62d63"
       },
       "b": {
-        "run_id": "21463042-988e-449e-b3eb-3991b4919178"
+        "run_id": "be057d71-775a-4c23-a332-e5cbdddbaaa4"
       },
       "row_complete": [
         true,
@@ -79,33 +130,37 @@
           "rejected"
         ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "ctl-base",
       "a": {
-        "run_id": "d7d485d4-3e6e-47d4-9407-0b9cdbc635b1"
+        "run_id": "0b07de69-3e16-4e20-b016-9488855d573d"
       },
       "b": {
-        "run_id": "786b04f2-f31d-444a-b2c6-d3630597b9ce"
+        "run_id": "e8976904-3fd2-4c62-a699-3e2e8f916c31"
       },
       "row_complete": [
-        false,
-        false
+        true,
+        true
       ],
       "coverage": [
-        [],
-        []
+        [
+          "rejected"
+        ],
+        [
+          "rejected"
+        ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "ctl-manifest",
       "a": {
-        "run_id": "083cad2c-a131-4e5f-9073-7b043b694596"
+        "run_id": "34093cbe-f681-421c-996c-cfd5bc7310e9"
       },
       "b": {
-        "run_id": "73851f4e-4838-4c5c-85c7-75084d8a026a"
+        "run_id": "0ad04349-f78a-4a19-976d-eb3b0f1d7df0"
       },
       "row_complete": [
         true,
@@ -119,33 +174,37 @@
           "exception"
         ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "ctl-nvram",
       "a": {
-        "run_id": "00b9f37e-1f0e-4ef0-825b-b62f65028911"
+        "run_id": "2de5ec9b-34c5-4252-aa31-f3c8278e5397"
       },
       "b": {
-        "run_id": "ea50800e-c521-4828-8077-c6a61f036e17"
+        "run_id": "8f01b25b-856b-4ad6-9c82-9612953a1795"
       },
       "row_complete": [
-        false,
-        false
+        true,
+        true
       ],
       "coverage": [
-        [],
-        []
+        [
+          "rejected"
+        ],
+        [
+          "rejected"
+        ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "ctl-options",
       "a": {
-        "run_id": "c3393d11-d3a0-4310-ba46-93657668c59f"
+        "run_id": "22953547-0c33-4550-8ad0-c7652cd44ea8"
       },
       "b": {
-        "run_id": "27f26492-fd5f-455f-a06f-a16205361796"
+        "run_id": "8b8dabe2-bc36-425a-9e47-b2eef34c265e"
       },
       "row_complete": [
         true,
@@ -159,33 +218,37 @@
           "rejected"
         ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "ctl-product",
       "a": {
-        "run_id": "b3fe6a49-05ce-4568-a2cd-1bb06e5caea8"
+        "run_id": "6e36d14b-6c25-49b6-9821-d3503243a61b"
       },
       "b": {
-        "run_id": "9fb00165-2c16-447c-98d0-98ade2172842"
+        "run_id": "98bd1f11-478d-4d04-aa35-db806c21b143"
       },
       "row_complete": [
-        false,
-        false
+        true,
+        true
       ],
       "coverage": [
-        [],
-        []
+        [
+          "rejected"
+        ],
+        [
+          "rejected"
+        ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "ctl-sha384",
       "a": {
-        "run_id": "bc8b3fea-eb3a-46e8-8915-73d95f41f599"
+        "run_id": "5ecd729f-201a-4735-9be2-bd2d3080c18e"
       },
       "b": {
-        "run_id": "fb236537-fa48-4d66-9715-bd351be9f4bd"
+        "run_id": "d126d875-8634-4861-8f77-afb1d0dd7377"
       },
       "row_complete": [
         true,
@@ -199,15 +262,15 @@
           "rejected"
         ]
       ],
-      "consistent": false
+      "consistent": true
     },
     {
       "row_id": "rsv-model",
       "a": {
-        "run_id": "605c2944-ab06-4622-992b-8947c8258a1e"
+        "run_id": "7823ab48-48f8-4d78-ac0e-c11e117effcf"
       },
       "b": {
-        "run_id": "f72bff2e-5f64-4988-904a-0857092eceb1"
+        "run_id": "db421f53-804c-4b69-9591-9794dbdca1a9"
       },
       "row_complete": [
         true,
@@ -223,26 +286,41 @@
           "exception"
         ]
       ],
-      "consistent": false
+      "consistent": true
     }
   ],
-  "coverage": {},
-  "coverage_missing": {},
-  "excluded": [],
-  "differences": [
-    {
-      "kind": "missing",
-      "rows": []
+  "coverage": {
+    "8bea42ef-c206-47ad-ae23-e56a45959ba4": {
+      "categories": [
+        "returned",
+        "rejected",
+        "exception",
+        "timeout"
+      ],
+      "sources": [
+        "guard-panic"
+      ],
+      "tc_return": "not-observed"
     },
-    {
-      "kind": "incomplete",
-      "rows": [
-        "ctl-base",
-        "ctl-nvram",
-        "ctl-product"
-      ]
+    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a": {
+      "categories": [
+        "returned",
+        "rejected",
+        "exception",
+        "timeout"
+      ],
+      "sources": [
+        "guard-panic"
+      ],
+      "tc_return": "not-observed"
     }
-  ],
-  "verdict": "insufficient",
-  "exit_code": 4
+  },
+  "coverage_missing": {
+    "8bea42ef-c206-47ad-ae23-e56a45959ba4": [],
+    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a": []
+  },
+  "excluded": [],
+  "differences": [],
+  "verdict": "repeatable",
+  "exit_code": 0
 }

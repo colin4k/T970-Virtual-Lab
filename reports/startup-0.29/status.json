@@ -2,15 +2,19 @@
   "schema_version": "1.0",
   "kind": "status",
   "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
-  "experiment_commit": "beb2dd5364ce14426850aa8f164b9e8f30606cad",
+  "experiment_commit": "87993fe4bc05cd3d63cab02abf38060ffb6673d3",
   "stage": "IMPLEMENTING-private-segment",
-  "status": "incomplete",
-  "reason": "row-expectation-mismatch",
-  "summary": "r4 real launch chain executed: preflight admitted, candidate set frozen for three builds (3 candidates each, identical digest), short limit calibrated at 1000 ms, matrix frozen, two independent sessions ran ten rows each with the required observation list; both sessions completed 7/10 rows with all four coverage categories, three control rows (base, product, nvram) stopped with an unregistered panic instead of their guard panic, so repeat is insufficient and P1 is not complete",
+  "status": "private-segment-complete",
+  "reason": null,
+  "summary": "r5 private segment executed on the frozen experiment commit: step-0 recheck passed, preflight admitted, three builds share the frozen candidate set (3 candidates, digest d59ee81b) and complete five-class observation sets (108 points each), the six-launch observation-neutrality control is neutral (probe hits 0 in both B and C arms, identical projections, C arm matches the implementation r4 references), both legacy entry smoke commands pass through the shared fixed-cache anchors (2 + 1 real launches), calibration is 3/3 after-entry timeout at 1000 ms, the bound matrix is frozen, two independent sessions ran ten rows each (20 cold launches, all rows complete, four coverage categories each) and repeat is repeatable",
   "step0": {
     "terms_selftest": "OK 30",
     "terms_count": 12,
+    "terms_sha256": "1431f4f444a6995659bb1223e7497dc0918f3f0db6307efde478a3b2e0d70173",
     "receipt_rechecked": true,
+    "receipt_status": "ready",
+    "history_samples_verified": 19,
+    "receipt_layers_unchanged": true,
     "layers": [
       "base",
       "prep",
@@ -33,7 +37,7 @@
       "ipv6-closed": true,
       "no-default-route": true
     },
-    "notes": "LABVM restarted in lab-dev; chain guard passed; read-only inputs and receipt re-verified; no new layer derived, no layer overwritten"
+    "notes": "LABVM shut down and restarted in lab-dev; chain guard passed; read-only inputs nine of nine verified; receipt rechecked and rewritten for this startup; no new layer derived, no layer overwritten"
   },
   "controls": {
     "member_sha256": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
@@ -42,8 +46,8 @@
     "reused_from": "r2 freeze (bundle not overwritten)"
   },
   "b0_reserve": {
-    "B0_member_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
-    "reserve_member_sha256": "a0707a4e67bfe8dd0173958255b8e82a1f2930344b506f44511617bb1843a82f",
+    "B0_member_sha256": "ed2cc5b215807622dc1314a60177335aeded8584e76be2c6f585de7ddd9ef7bf",
+    "reserve_member_sha256": "ab0509ee1c2527f7cc97406cc7d5f8135ab898cbb414e1572a6a9c0615549147",
     "used_as_built": true
   },
   "rebuild": {
@@ -52,400 +56,329 @@
     "matching_pins": 5,
     "not_equivalent": [
       "catalogue-0.26 linked/member.macho"
-    ]
+    ],
+    "notes": "Q1 rebuild evidence carries over unchanged; no rebuild in this segment"
   },
   "matrix_id": "p1",
   "matrix_frozen": true,
-  "matrix_sha256": "cc11a8bd702f9e0af42e5c1e82705571ea8d53101f8596d9061cded7ba1d6c23",
+  "matrix_sha256": "745a14dca29b0764fb30035d87d4c628c1662c2c14a5751f8e8cf99f4a0b829c",
   "short_limit_ms": 1000,
   "callsites": {
     "digest": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
     "candidates": 3,
-    "identical_across_builds": true
+    "identical_across_builds": true,
+    "candidate_offsets": [
+      40531096,
+      40531344,
+      40531628
+    ],
+    "r4_digest_match": true
+  },
+  "observation": {
+    "verdict": "neutral",
+    "concurrent_reasons": [],
+    "arm_digests": {
+      "A": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
+      "B": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
+      "C": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d"
+    },
+    "added_points": {
+      "A": [],
+      "B": [
+        21395644
+      ],
+      "C": [
+        21395644,
+        34787356,
+        40530804,
+        40531096,
+        40531344,
+        40531628
+      ]
+    },
+    "probe_point_rel": 21395644,
+    "observation_counts": {
+      "controls": {
+        "kernel": 81,
+        "extension-entry": 6,
+        "extension-return": 4,
+        "guard-panic": 11,
+        "p1-call": 6
+      },
+      "B0": {
+        "kernel": 81,
+        "extension-entry": 6,
+        "extension-return": 4,
+        "guard-panic": 11,
+        "p1-call": 6
+      },
+      "reserve": {
+        "kernel": 81,
+        "extension-entry": 6,
+        "extension-return": 4,
+        "guard-panic": 11,
+        "p1-call": 6
+      }
+    },
+    "observation_digests": {
+      "controls": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "B0": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
+      "reserve": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35"
+    },
+    "check_record_sha256": "4a116d458ba07e12f3e1a09ccef54af2a426f2ec443eb9dd7d5cfe83bc3aeca4",
+    "matrix_binding": {
+      "check_record_sha256": "4a116d458ba07e12f3e1a09ccef54af2a426f2ec443eb9dd7d5cfe83bc3aeca4",
+      "arm_digests": {
+        "A": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
+        "B": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
+        "C": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d"
+      }
+    },
+    "planned_launches": 6,
+    "actual_launches": 6,
+    "r4_matches": true,
+    "launches": [
+      {
+        "ordinal": 1,
+        "arm": "A",
+        "run_id": "8732a15f-5105-4967-9aae-cf70dd134712",
+        "observation_sha256": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
+        "stop": {
+          "outcome": "rejected",
+          "function": "_panic",
+          "offset_rel": null,
+          "function_offset": null,
+          "bound_source": null,
+          "fault_class": null,
+          "access": null,
+          "category": "missing-product",
+          "known_site": false
+        },
+        "panic_frame": "panic_npx",
+        "expected_stop": true,
+        "probe_hits": "not-observed",
+        "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "complete": true
+      },
+      {
+        "ordinal": 2,
+        "arm": "B",
+        "run_id": "17095753-594f-41d8-ad0a-9d472f6ba1ce",
+        "observation_sha256": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
+        "stop": {
+          "outcome": "rejected",
+          "function": "_panic",
+          "offset_rel": null,
+          "function_offset": null,
+          "bound_source": null,
+          "fault_class": null,
+          "access": null,
+          "category": "missing-product",
+          "known_site": false
+        },
+        "panic_frame": "panic_npx",
+        "expected_stop": true,
+        "probe_hits": 0,
+        "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "complete": true
+      },
+      {
+        "ordinal": 3,
+        "arm": "C",
+        "run_id": "92ac0cfa-2333-4e9c-9558-b8fc5bccd60d",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+        "stop": {
+          "outcome": "rejected",
+          "function": "_panic",
+          "offset_rel": null,
+          "function_offset": null,
+          "bound_source": null,
+          "fault_class": null,
+          "access": null,
+          "category": "missing-product",
+          "known_site": false
+        },
+        "panic_frame": "panic_npx",
+        "expected_stop": true,
+        "probe_hits": 0,
+        "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "complete": true
+      },
+      {
+        "ordinal": 4,
+        "arm": "C",
+        "run_id": "81bbcc40-adf0-4ee1-b982-769efb4b5e5e",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+        "stop": {
+          "outcome": "rejected",
+          "function": "_panic",
+          "offset_rel": null,
+          "function_offset": null,
+          "bound_source": null,
+          "fault_class": null,
+          "access": null,
+          "category": "missing-product",
+          "known_site": false
+        },
+        "panic_frame": "panic_npx",
+        "expected_stop": true,
+        "probe_hits": 0,
+        "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "complete": true
+      },
+      {
+        "ordinal": 5,
+        "arm": "B",
+        "run_id": "6316fce8-45b4-4f91-acd1-eb1ff3437607",
+        "observation_sha256": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
+        "stop": {
+          "outcome": "rejected",
+          "function": "_panic",
+          "offset_rel": null,
+          "function_offset": null,
+          "bound_source": null,
+          "fault_class": null,
+          "access": null,
+          "category": "missing-product",
+          "known_site": false
+        },
+        "panic_frame": "panic_npx",
+        "expected_stop": true,
+        "probe_hits": 0,
+        "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "complete": true
+      },
+      {
+        "ordinal": 6,
+        "arm": "A",
+        "run_id": "b9825db6-51e6-45e0-b6fa-09fefa46bcc9",
+        "observation_sha256": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
+        "stop": {
+          "outcome": "rejected",
+          "function": "_panic",
+          "offset_rel": null,
+          "function_offset": null,
+          "bound_source": null,
+          "fault_class": null,
+          "access": null,
+          "category": "missing-product",
+          "known_site": false
+        },
+        "panic_frame": "panic_npx",
+        "expected_stop": true,
+        "probe_hits": "not-observed",
+        "sequence_sha256": "4deb120b4d6bc07c8d7a8b34f09925180335c6462b60ec2d5874e21a14f6b826",
+        "complete": true
+      }
+    ]
   },
   "sessions": [
-    "c78fbaad-3f9a-4633-a149-194f19b522c2",
-    "06d57ae4-36e1-40ed-87cd-a75f08134a1f"
+    "8bea42ef-c206-47ad-ae23-e56a45959ba4",
+    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a"
   ],
-  "superseded_sessions": [],
+  "superseded_sessions": [
+    {
+      "session": "results/p1/session-1-r4",
+      "record": "commit a849197792071accfe4d2e0123952682fc0c8aca",
+      "reason": "observation list incomplete: the control rows lacked the extension observation points"
+    },
+    {
+      "session": "results/p1/session-2-r4",
+      "record": "commit a849197792071accfe4d2e0123952682fc0c8aca",
+      "reason": "observation list incomplete: the control rows lacked the extension observation points"
+    }
+  ],
   "aux_launches": {
+    "observation_check": {
+      "purpose": "observation-check",
+      "status": "ok",
+      "planned": 6,
+      "actual": 6,
+      "exit_code": 0,
+      "reason": null
+    },
+    "legacy_controls": {
+      "purpose": "legacy-smoke",
+      "status": "ok",
+      "planned": 2,
+      "actual": 2,
+      "exit_code": 0,
+      "reason": null
+    },
+    "legacy_early": {
+      "purpose": "legacy-smoke",
+      "status": "ok",
+      "planned": 1,
+      "actual": 1,
+      "exit_code": 0,
+      "reason": null
+    },
     "calibration": {
+      "purpose": "calibration",
       "status": "ok",
       "planned": 3,
       "actual": 3,
-      "exit_code": 0
-    },
-    "legacy_controls": {
-      "status": "incomplete",
-      "planned": 1,
-      "actual": 1,
-      "exit_code": 4,
-      "error": "ValueError"
-    },
-    "legacy_early": {
-      "status": "incomplete",
-      "planned": 1,
-      "actual": 1,
-      "exit_code": 4,
-      "error": "ValueError"
+      "exit_code": 0,
+      "reason": null
     }
   },
   "suite_managed_launches": 0,
   "session-1": {
-    "completed": 7,
-    "exit_code": 4,
+    "session_id": "8bea42ef-c206-47ad-ae23-e56a45959ba4",
+    "completed": 10,
     "coverage": [
       "returned",
       "rejected",
       "exception",
       "timeout"
     ],
-    "coverage_missing": [],
-    "coverage_sources": [
-      "guard-panic"
-    ],
-    "tc_return": "not-observed",
-    "rows": {
-      "b0-model": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "static-cache-search-fault",
-        "load_state": "module-called",
-        "outer_status": "not-returned",
-        "coverage": [
-          "exception"
-        ],
-        "calls": [
-          {
-            "callsite_id": null,
-            "callsite_status": null,
-            "closure": "not-returned-proven",
-            "outcome": "exception",
-            "reject_kind": null
-          }
-        ]
-      },
-      "b0-model-short": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "timeout",
-        "stop_category": "timeout",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "timeout"
-        ],
-        "calls": []
-      },
-      "b0-sha384": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "rejected",
-        "stop_category": "missing-model",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "rejected"
-        ],
-        "calls": []
-      },
-      "ctl-base": {
-        "row_complete": false,
-        "completed_by": null,
-        "incomplete_reason": "expectation-mismatch",
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [],
-        "calls": []
-      },
-      "ctl-manifest": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "null-iokit-node",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "exception"
-        ],
-        "calls": []
-      },
-      "ctl-nvram": {
-        "row_complete": false,
-        "completed_by": null,
-        "incomplete_reason": "expectation-mismatch",
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [],
-        "calls": []
-      },
-      "ctl-options": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "rejected",
-        "stop_category": "missing-chrp",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "rejected"
-        ],
-        "calls": []
-      },
-      "ctl-product": {
-        "row_complete": false,
-        "completed_by": null,
-        "incomplete_reason": "expectation-mismatch",
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [],
-        "calls": []
-      },
-      "ctl-sha384": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "rejected",
-        "stop_category": "missing-amfi",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "rejected"
-        ],
-        "calls": []
-      },
-      "rsv-model": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "outer-returned",
-        "outer_status": "returned",
-        "coverage": [
-          "returned",
-          "exception"
-        ],
-        "calls": [
-          {
-            "callsite_id": null,
-            "callsite_status": null,
-            "closure": "returned",
-            "outcome": "returned",
-            "reject_kind": null
-          }
-        ]
-      }
-    }
+    "exit_code": 0
   },
   "session-2": {
-    "completed": 7,
-    "exit_code": 4,
+    "session_id": "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a",
+    "completed": 10,
     "coverage": [
       "returned",
       "rejected",
       "exception",
       "timeout"
     ],
-    "coverage_missing": [],
-    "coverage_sources": [
-      "guard-panic"
-    ],
-    "tc_return": "not-observed",
-    "rows": {
-      "b0-model": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "static-cache-search-fault",
-        "load_state": "module-called",
-        "outer_status": "not-returned",
-        "coverage": [
-          "exception"
-        ],
-        "calls": [
-          {
-            "callsite_id": null,
-            "callsite_status": null,
-            "closure": "not-returned-proven",
-            "outcome": "exception",
-            "reject_kind": null
-          }
-        ]
-      },
-      "b0-model-short": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "timeout",
-        "stop_category": "timeout",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "timeout"
-        ],
-        "calls": []
-      },
-      "b0-sha384": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "rejected",
-        "stop_category": "missing-model",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "rejected"
-        ],
-        "calls": []
-      },
-      "ctl-base": {
-        "row_complete": false,
-        "completed_by": null,
-        "incomplete_reason": "expectation-mismatch",
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [],
-        "calls": []
-      },
-      "ctl-manifest": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "null-iokit-node",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "exception"
-        ],
-        "calls": []
-      },
-      "ctl-nvram": {
-        "row_complete": false,
-        "completed_by": null,
-        "incomplete_reason": "expectation-mismatch",
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [],
-        "calls": []
-      },
-      "ctl-options": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "rejected",
-        "stop_category": "missing-chrp",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "rejected"
-        ],
-        "calls": []
-      },
-      "ctl-product": {
-        "row_complete": false,
-        "completed_by": null,
-        "incomplete_reason": "expectation-mismatch",
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [],
-        "calls": []
-      },
-      "ctl-sha384": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "rejected",
-        "stop_category": "missing-amfi",
-        "load_state": "not-entered",
-        "outer_status": "not-entered",
-        "coverage": [
-          "rejected"
-        ],
-        "calls": []
-      },
-      "rsv-model": {
-        "row_complete": true,
-        "completed_by": null,
-        "incomplete_reason": null,
-        "evidence_status": "complete",
-        "stop_outcome": "exception",
-        "stop_category": "other-fault",
-        "load_state": "outer-returned",
-        "outer_status": "returned",
-        "coverage": [
-          "returned",
-          "exception"
-        ],
-        "calls": [
-          {
-            "callsite_id": null,
-            "callsite_status": null,
-            "closure": "returned",
-            "outcome": "returned",
-            "reject_kind": null
-          }
-        ]
-      }
+    "exit_code": 0
+  },
+  "verdict": "repeatable",
+  "independent": true,
+  "coverage": {
+    "8bea42ef-c206-47ad-ae23-e56a45959ba4": {
+      "categories": [
+        "returned",
+        "rejected",
+        "exception",
+        "timeout"
+      ],
+      "sources": [
+        "guard-panic"
+      ],
+      "tc_return": "not-observed"
+    },
+    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a": {
+      "categories": [
+        "returned",
+        "rejected",
+        "exception",
+        "timeout"
+      ],
+      "sources": [
+        "guard-panic"
+      ],
+      "tc_return": "not-observed"
     }
   },
-  "verdict": "insufficient",
-  "independent": false,
-  "coverage": {},
-  "coverage_missing": {},
-  "exit_code": 4,
-  "differences": [
-    {
-      "kind": "missing",
-      "rows": []
-    },
-    {
-      "kind": "incomplete",
-      "rows": [
-        "ctl-base",
-        "ctl-nvram",
-        "ctl-product"
-      ]
-    }
-  ],
+  "coverage_missing": {
+    "8bea42ef-c206-47ad-ae23-e56a45959ba4": [],
+    "4abf35e9-5e3d-4fc4-aff5-09bc4ac56e2a": []
+  },
+  "exit_code": 0,
+  "differences": [],
   "accounting": {
     "mode": "private",
     "rows": 41,
@@ -457,23 +390,23 @@
       "odinmac-missing": 3
     },
     "ran_ids": [
-      "test_fileset.Collection.test_private_member",
-      "test_linked_boot.LinkedBoot.test_build",
-      "test_provider.Provider.test_private_kernel",
-      "test_timeouts.Timeouts.test_concat",
-      "test_trustcache.PrivateTrustcache.test_private_artifacts"
+      "fileset",
+      "linked_boot",
+      "provider",
+      "host-cc",
+      "trustcache"
     ],
     "exit_code": 1,
+    "problems": [],
     "notes": "summary non-zero because 36 suites keep a recorded reason; ledger complete, problems empty"
   },
   "limitations": [
-    "three control rows (ctl-base, ctl-product, ctl-nvram) stopped with an unregistered panic (%s) after eight handled exceptions in _bzero instead of their guard panic; the guest outcome flips whenever the observation filter set changes (verified by adding one unexecuted address), so the 10-row session cannot be completed reproducibly in this environment",
-    "legacy-smoke aux failed with ValueError: image4_boot.fault_rules resolves both anchors against the kernel image only and refuses the extension anchor (symbol-missing: no function contains site); zero boots from the legacy entry",
-    "repeat verdict is insufficient (exit 4); coverage is not compared, independent is false",
+    "handled_faults list the recovered exception vectors with their relative positions; the per-exception ESR/FAR/ELR records are not parsed, so fault_class, access and function stay null",
+    "rejected coverage comes only from the registered guard panics; the tc-return source is not observed and is recorded as not-observed",
+    "rsv-model stops with an unresolved location (other-fault) after the paired loadModule return and outer return; the location stays unresolved with a reason, and the row completes on the paired return",
     "calibration produced three after-entry timeouts and does not feed matrix coverage",
-    "explicit T970_TEST_BOOT_RUNS run fails: repeat.json is present but not repeatable",
-    "private accounting is input-missing for 32 suites, odinmac-missing 3, digest-mismatch 1; 5 suites ran",
+    "the legacy entry smoke covers the two profile commands only; the old gdbstub observer path was not exercised",
     "two sessions do not make a stability claim; trust_verified stays false",
-    "not reviewed, not independently tested, not deployed and not merged; P1 is not complete"
+    "not reviewed and not independently tested; the developer does not declare P1 complete"
   ]
 }

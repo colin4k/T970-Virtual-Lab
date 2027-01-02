@@ -1,13 +1,13 @@
-v0.29 P1 测试记录（r4 真实启动链 + 私有重跑）
+v0.29 P1 测试记录（r5/r6 观察中性对照 + 私有重跑）
 项目基线 dc87b310889c89fedc4c38f05d5f412d75d208c7
-实验提交 beb2dd5364ce14426850aa8f164b9e8f30606cad
+实验提交 87993fe4bc05cd3d63cab02abf38060ffb6673d3
 分支 ai/issue-2-impl-r1；主机别名 MACHOST / LABVM（本地 Mac 与 LAB 内受限虚拟机）
 
-一、MACHOST 离线回归（默认发现，Python 3.13）
-test_id | command | exit | summary
-all | python3.13 -B -m unittest discover -s tests | 0 | Ran 497 tests；OK（skipped=40）
-test_boot_evidence | ... -p test_boot_evidence.py | 0 | Ran 58；OK
-test_boot_runs | ... -p test_boot_runs.py | 0 | Ran 75；OK（skipped=1，T970_TEST_BOOT_RUNS 未设）
+一、MACHOST 离线回归（默认发现，Python 3.13.12）
+test_id | command | exit code | summary
+all | python3.13 -B -m unittest discover -s tests | 0 | Ran 537 tests；OK（skipped=40）
+test_boot_evidence | ... -p test_boot_evidence.py | 0 | Ran 64；OK
+test_boot_runs | ... -p test_boot_runs.py | 0 | Ran 109；OK（skipped=1，T970_TEST_BOOT_RUNS 未设）
 test_negative_inputs | ... -p test_negative_inputs.py | 0 | Ran 38；OK
 test_accounting | ... -p test_accounting.py | 0 | Ran 33；OK
 test_trustcache | ... -p test_trustcache.py | 0 | Ran 107；OK（skipped=1）
@@ -15,30 +15,37 @@ test_image4 | ... -p test_image4.py | 0 | Ran 8；OK（文件未改动，仅作�
 test_linked_boot | ... -p test_linked_boot.py | 0 | Ran 3；OK（skipped=1）
 ruff check | uvx --offline ruff check --no-cache . | 0 | All checks passed
 ruff format | uvx --offline ruff format --check --no-cache . | 0 | 143 files already formatted
-记账扫描 | python3.13 -B -m tools.test_accounting --all --scan-only | 0 | 40 项登记 + P1 新增 1；problems 空
-空私有变量负例 | T970_TEST_TRUSTCACHE='' / T970_TEST_BOOT_RUNS='' 对应套件 | 1 / 1 | 仅私有套件失败，其余通过
+记账扫描 | python3.13 -B -m tools.test_accounting --all --scan-only | 0 | 41 项登记（35 环境变量、20 launching、15 offline、3 odin、1 compiler、1 trustcache；40 基线 + P1 1）；problems 空
+空私有变量负例 | T970_TEST_BOOT_RUNS='' / T970_TEST_TRUSTCACHE='' 对应套件 | 1 / 1 | 仅私有套件失败（discovered 全量发现不变），其余通过
+缺目录负例 | T970_TEST_BOOT_RUNS=/nonexistent -p test_boot_runs.py | 1 | PrivateBootRuns 报错（目录缺失），退出码非零
 空白检查 | git diff --check | 0 | 无空白错误
 冻结路径 | git diff --exit-code <base> HEAD -- <冻结 6 路径> tests/test_image4.py | 0 | 零改动
 
-二、LABVM 私有执行（r4；实验提交 beb2dd5364ce14426850aa8f164b9e8f30606cad，工作树干净）
-test_id | command | exit | summary
-preflight | boot_runs.py preflight --work ... --prelink ... --cache ... --json results/p1/preflight-r4.json | 0 | admitted；launches 0；无 started
-freeze callsites | boot_runs.py freeze --group callsites --controls ... --b0 ... --reserve ... --out results/p1/callsites.json | 0 | 三组构建各 3 个候选；callsites_sha256 d59ee81b…；launches 0
-calibration | boot_runs.py aux --purpose calibration -- ... image4_boot.py --stage model --after-entry 1 ... | 0 | 3/3 次 after-entry timeout；aux status ok
-freeze matrix | boot_runs.py freeze --group matrix ... --after-entry-short 1.0 --out results/p1/matrix.json | 0 | 10 行；行内 callsites_sha256 绑定三构建；短行 after_entry_ms=1000
-legacy-smoke (manifest+sha384) | boot_runs.py aux --purpose legacy-smoke --planned-launches 1 -- ... image4_boot.py --stage manifest --stage sha384 ... | 4 | launch-error（ValueError：image4_boot.fault_rules 只在内核镜像内求锚点，扩展锚点 symbol-missing）
-legacy-smoke (early model) | boot_runs.py aux --purpose legacy-smoke --planned-launches 1 -- ... image4_boot.py --early-amfi --stage model ... | 4 | 同上（零次真实启动）
-run session-1 | boot_runs.py run --matrix results/p1/matrix.json ... --session results/p1/session-1-r4 | 4 | 10 次冷启动；完成 7/10；四类覆盖齐全（returned/rejected/exception/timeout）；ctl-base、ctl-product、ctl-nvram 未完成（expectation-mismatch）
-run session-2 | 同命令，session-2-r4 | 4 | 与 session-1 逐行一致：完成 7/10；四类覆盖齐全；同样三行未完成
-repeat | boot_runs.py repeat session-1-r4 session-2-r4 --matrix results/p1/matrix.json --json results/p1/repeat.json | 4 | verdict insufficient；differences 仅 incomplete 行三行；未比较覆盖与独立性
-publish | boot_runs.py publish --session session-1-r4 --session session-2-r4 --repeat repeat.json --out results/p1/public | 4 | 公开投影 status/session-1/session-2/repeat 写出
-默认发现 | python3 -B -m unittest discover -s tests | 0 | Ran 497；OK（skipped=40）
-显式私有套件 | T970_TEST_BOOT_RUNS=$PWD/results/p1 ... -p test_boot_runs.py -v | 1 | PrivateBootRuns 失败：private repeat is not repeatable（repeat verdict insufficient）
-私有记账 | python3 -B -m tools.test_accounting --all --private --receipt ... --resolved ... | 1 | 41 行：5 ran、36 not-run（32 input-missing、3 odinmac-missing、1 digest-mismatch）；台账完整、problems 空、汇总非零
+二、LABVM 私有执行（r5；冻结实验提交 87993fe4bc05cd3d63cab02abf38060ffb6673d3，工作树干净）
+test_id | command | exit code | summary
+step-0 复核 | chain_guard lab-dev；vm_start lab-dev；词表自检与逐词门禁；只读输入盘九件与两项 layout check | 0 | CHAIN-OK lab-dev > lab-restore > prep > base；OK 30；逐词 12/12；9/9 verified；check build/boot ready；层与底层摘要未变
+preflight | boot_runs.py preflight --work out/xnu --prelink out/extension-review/prelink --cache <fixed cache> --json results/p1-r5/preflight.json | 0 | admitted；launches 0；无 started
+freeze callsites | boot_runs.py freeze --group callsites --controls ... --b0 ... --reserve ... --out results/p1-r5/callsites.json | 0 | 三组各 3 个候选（+288/+536/+820）；callsites_sha256 d59ee81b…；观察集合各 108 点（kernel 81、extension-entry 6、extension-return 4、guard-panic 11、p1-call 6）；launches 0
+aux observation-check | boot_runs.py aux --purpose observation-check --out results/p1-r5/aux/observation-check --reference-session results/p1/session-1-r4 --reference-session results/p1/session-2-r4 --controls ... | 0 | 固定 6 次 A B C C B A；verdict neutral；concurrent_reasons []；六次 complete、均由 panic_npx 得 missing-product；B/C probe_hits 0/0/0/0；sequence_sha256 4deb120b…；r4_matches true；check_record_sha256 4a116d45…；planned 6 / actual 6
+aux legacy-smoke (manifest+sha384) | boot_runs.py aux --purpose legacy-smoke --out results/p1-r5/aux/legacy-controls -- image4_boot.py ... --stage manifest --stage sha384 --json ... | 0 | 一次命令调用一次旧入口；planned 2 / actual 2；停止 null-iokit-node、missing-amfi；逐次 started 与结束记录
+aux legacy-smoke (early model) | boot_runs.py aux --purpose legacy-smoke --out results/p1-r5/aux/legacy-early -- image4_boot.py ... --early-amfi --stage model --json ... | 0 | planned 1 / actual 1；停止 static-cache-search-fault
+calibration | boot_runs.py aux --purpose calibration --out results/p1-r5/aux/calibration --bundle results/tc28/B0 --stage model --after-entry 1.0 --work ... | 0 | 3/3 次 after-entry timeout（after_entry_ms=1000）；行完成；不补矩阵覆盖
+freeze matrix | boot_runs.py freeze --group matrix --controls ... --b0 ... --reserve ... --after-entry-short 1.0 --observation-check results/p1-r5/aux/observation-check --out results/p1-r5/matrix.json | 0 | 10 行；matrix_sha256 745a14dc…；observation_check 绑定 check_record_sha256 4a116d45… 与三臂摘要；行内 callsites/observation 摘要与各构建 C 臂一致
+run session-1 | boot_runs.py run --matrix results/p1-r5/matrix.json ... --observation-check results/p1-r5/aux/observation-check --session results/p1-r5/session-1 | 0 | 10 次冷启动；完成 10/10；四类覆盖齐全（returned/rejected/exception/timeout）；tc_return not-observed
+run session-2 | 同命令，--session results/p1-r5/session-2 | 0 | 10 次冷启动；完成 10/10；覆盖齐全；与 session-1 逐行一致
+repeat | boot_runs.py repeat session-1 session-2 --matrix matrix.json --json results/p1-r5/repeat.json | 0 | verdict repeatable；independent true；differences []；coverage_missing 两会话均空
+publish | boot_runs.py publish --session session-1 --session session-2 --repeat repeat.json --out results/p1-r5/public | 0 | 公开投影 status/session-1/session-2/repeat 写出
+显式私有套件 | T970_TEST_BOOT_RUNS=$PWD/results/p1-r5 python3 -B -m unittest discover -s tests -p test_boot_runs.py -v | 0 | Ran 109；OK（PrivateBootRuns 通过：repeatable、10/10）
+默认发现 | python3 -B -m unittest discover -s tests | 0 | Ran 537；OK（skipped=40；最终 head 复核）
+私有记账 | python3 -B -m tools.test_accounting --all --private --receipt results/p1/env/receipt.json --resolved results/p1/env/resolved.json --json results/p1-r5/env/accounting.json --text results/p1-r5/env/accounting.txt | 1 | 41 行：5 ran、36 not-run（32 input-missing、3 odinmac-missing、1 digest-mismatch）；台账完整、problems 空、汇总非零
 F1 自检 | zsh tools/redact_selftest.sh | 0 | OK 30
 F1 词表校验 | python3 -I tools/redact.py terms <真实词表> | 0 | 12 项；0600、逐行 LF、覆盖必填实值
+发布前复扫 | bash tools/redact_scan.sh 与 scan_commit.sh HEAD | 0 | 词表命中 1；提交与报告无敏感词
 
-三、未完成与结论
-- 三行 control 行（ctl-base、ctl-product、ctl-nvram）在 r4 观察清单下未取得预期 guard panic，而是 8 次已处理异常（_bzero 写权限故障）后以未登记文本 panic 停止；同一镜像在 v0.27/v0.28 旧入口观察清单下给出缺失项 guard panic，且观察清单增删任意一个地址即改变该行为（已用未执行地址复现），因此本环境无法在规格要求的观察清单下重现这三行的预期停止。
-- 旧入口 aux 两次均因 r2 的 image4_boot.fault_rules 只做内核镜像锚点解析而失败（扩展锚点 symbol-missing），未产生真实启动。
-- repeat 结论 insufficient（退出 4）；P1 未完成。未伪造、未重试掩盖。
+三、结论与限制
+- 观察中性对照 neutral（退出 0）：B 与 C 两臂各两次的探针命中次数均为 0，六次停止均为 panic_npx 的已登记 missing-product，公共投影逐项相同，C 臂去掉扩展点后与实现 r4 的 ctl-base 序列一致。
+- 两个会话共 20 次矩阵冷启动，每会话十行齐全、逐行一致，四类覆盖齐全；repeat 结论 repeatable（退出 0）。aux 次数单列（observation-check 6、legacy-smoke 3、calibration 3），suite-managed 0 次，均不计入矩阵 20 次与覆盖。
+- 作废会话：实现 r4 的 session-1-r4 与 session-2-r4（提交 a849197），原因：观察清单不完整；原记录保留。
+- 未运行：suite-managed 启动套件（记账 not-run 并保留原因）、旧入口 gdbstub 路径。
+- 未验证：独立测试、代码评审、部署（不适用）、真机与内容信任。
+- handled_faults 逐条给出向量与相对位置；未逐次解析 ESR/FAR/ELR，fault_class/access/function 记 null（限制）。unknown/not-run 不做推断、不补覆盖。

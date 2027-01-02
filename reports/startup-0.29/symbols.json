@@ -3,23 +3,22 @@
   "kind": "symbols",
   "status": "parsed",
   "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
-  "experiment_commit": "beb2dd5364ce14426850aa8f164b9e8f30606cad",
+  "experiment_commit": "87993fe4bc05cd3d63cab02abf38060ffb6673d3",
   "controls": {
     "member_sha256": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
     "collection_sha256": "ddaa497e2a8cb933bcf490817d6c27e6d86b84d8ebbc8b9f2f4df9f25ba844f1",
     "expected_member_sha256": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
-    "expected_collection_sha256": "ddaa497e2a8cb933bcf490817d6c27e6d86b84d8ebbc8b9f2f4df9f25ba844f1"
+    "expected_collection_sha256": "ddaa497e2a8cb933bcf490817d6c27e6d86b84d8ebbc8b9f2f4df9f25ba844f1",
+    "manifest_sha256": "4c55ae55bc13cbc38bf3ea295fec0a5bab4f1d3b0fdb2052fdbeffa8dce8c239"
   },
-  "amfi_interface_rel": null,
-  "amfi_interface_rel_value": 288,
   "roles": {
     "controls": {
       "member_sha256": "64ce9ba9018d2749e98e7fae408d9e9b644e649bdb9f7d27e64e9ecca3fa7585",
       "collection_sha256": "ddaa497e2a8cb933bcf490817d6c27e6d86b84d8ebbc8b9f2f4df9f25ba844f1",
       "manifest_sha256": "4c55ae55bc13cbc38bf3ea295fec0a5bab4f1d3b0fdb2052fdbeffa8dce8c239",
       "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
-      "outer_entry_rel": 40530804,
       "module_entry_rel": 21395644,
+      "outer_entry_rel": 40530804,
       "field_offset": 288,
       "outer_returns_rel": [
         34787356
@@ -45,16 +44,698 @@
           "return_rel": 40531628,
           "function_offset": 820,
           "return_shared": false
+        }
+      ],
+      "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "observation_counts": {
+        "kernel": 81,
+        "extension-entry": 6,
+        "extension-return": 4,
+        "guard-panic": 11,
+        "p1-call": 6
+      },
+      "observation_total": 108,
+      "observation_arms": {
+        "A": {
+          "observation_sha256": "66785622ce50f41b3a293a545597181440bb7c5b51bfcc4ad67a50509f60bb59",
+          "added_points": []
+        },
+        "B": {
+          "observation_sha256": "3c6ca61fa311f4bf165fafcce211aaa57196e9da2ebca80be372cd215056eb67",
+          "added_points": [
+            21395644
+          ]
+        },
+        "C": {
+          "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+          "added_points": [
+            21395644,
+            34787356,
+            40530804,
+            40531096,
+            40531344,
+            40531628
+          ]
+        }
+      },
+      "observation_set": [
+        {
+          "class": "extension-entry",
+          "name": "com.apple.driver.AppleMobileFileIntegrity",
+          "offset_rel": 21396088,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.iokit.CoreAnalyticsFamily",
+          "offset_rel": 25934756,
+          "owner": "com.apple.iokit.CoreAnalyticsFamily"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108,
+          "owner": "com.apple.iokit.IOCryptoAcceleratorFamily"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928,
+          "owner": "com.apple.kec.corecrypto"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776,
+          "owner": "com.apple.kext.CoreTrust"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "extension-return",
+          "name": "amfi.return",
+          "offset_rel": 21298908,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-return",
+          "name": "amfi_policy",
+          "offset_rel": 21328348,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-return",
+          "name": "image4.return",
+          "offset_rel": 19698712,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "extension-return",
+          "name": "oskext.start.return",
+          "offset_rel": 42079712,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "guard-panic",
+          "name": "_panic",
+          "offset_rel": 43795924,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19833996,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834176,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834268,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834376,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834592,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834708,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19835528,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836220,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836596,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836824,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "kernel",
+          "name": "ConfigureIOKit",
+          "offset_rel": 42447752,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "OSKext::load",
+          "offset_rel": 42061736,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "OSKext::start",
+          "offset_rel": 42078572,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_InitIOKit",
+          "offset_rel": 42447384,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_OSRuntimeSignStructors",
+          "offset_rel": 42182160,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_OSRuntimeSignStructorsInFileset",
+          "offset_rel": 42182232,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_consistent_debug_inherit",
+          "offset_rel": 43632972,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_get_random_seed",
+          "offset_rel": 43631188,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_init_iokit",
+          "offset_rel": 43635148,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_init_platform",
+          "offset_rel": 43636324,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_set_kc_header",
+          "offset_rel": 43631424,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_StartIOKitMatching",
+          "offset_rel": 42447792,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "__start",
+          "offset_rel": 36734088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_amfi_interface_register",
+          "offset_rel": 42350308,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_arm_init",
+          "offset_rel": 43850848,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_arm_vm_init",
+          "offset_rel": 36692088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_bsd_init",
+          "offset_rel": 39948332,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_bootstrap",
+          "offset_rel": 36671888,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_data_init",
+          "offset_rel": 36673740,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_init",
+          "offset_rel": 36673260,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_crypto_random_kmem_ctx_size",
+          "offset_rel": 42348740,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_img4_interface_register",
+          "offset_rel": 42350156,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_bootstrap",
+          "offset_rel": 34784044,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_bootstrap_thread",
+          "offset_rel": 34786392,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_startup_bootstrap",
+          "offset_rel": 43816708,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_machine_startup",
+          "offset_rel": 36752120,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_ml_get_boot_cpu_number",
+          "offset_rel": 36757820,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_ml_parse_cpu_topology",
+          "offset_rel": 36753848,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_pmap_bootstrap",
+          "offset_rel": 36560732,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_pmap_data_bootstrap",
+          "offset_rel": 36642780,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_bootstrap",
+          "offset_rel": 34663212,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_init",
+          "offset_rel": 34663888,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_update_offline_state_locked",
+          "offset_rel": 34662756,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_register_and_init_prng",
+          "offset_rel": 36542772,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_register_crypto_functions",
+          "offset_rel": 42341812,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_rtclock_early_init",
+          "offset_rel": 36785744,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_running_timer_clear",
+          "offset_rel": 34970020,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sched_init",
+          "offset_rel": 43815564,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sched_processor_change_mode_locked",
+          "offset_rel": 34751460,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_serial_init",
+          "offset_rel": 43640040,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_set_mmu_ttb",
+          "offset_rel": 36764684,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_start_first_cpu",
+          "offset_rel": 36741212,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_static_if_init",
+          "offset_rel": 34788820,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_thread_bootstrap",
+          "offset_rel": 43818200,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_timer_call_init",
+          "offset_rel": 34956156,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_trust_cache_runtime_init",
+          "offset_rel": 40528412,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_vm_mem_bootstrap",
+          "offset_rel": 43832724,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_zalloc_iokit_lockdown",
+          "offset_rel": 35059448,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "addCollection",
+          "offset_rel": 42119960,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "addCollection.return",
+          "offset_rel": 55887316,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "amfi_core_entitlements_register",
+          "offset_rel": 42350372,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "common_start",
+          "offset_rel": 36741752,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "initWithInfo",
+          "offset_rel": 42015876,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "initWithInfo.return",
+          "offset_rel": 42118428,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadKernelComponentKexts",
+          "offset_rel": 55888984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadKernelExternalComponents",
+          "offset_rel": 55889292,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadSecurityExtensions",
+          "offset_rel": 55891964,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "mac_policy_register",
+          "offset_rel": 43648700,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readBooterExtensions",
+          "offset_rel": 55887588,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readBuiltinPersonalities",
+          "offset_rel": 55890220,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readPrelinkedExtensions",
+          "offset_rel": 55886680,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readStartupExtensions",
+          "offset_rel": 55886472,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-0",
+          "offset_rel": 36712448,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-1",
+          "offset_rel": 36712576,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-10",
+          "offset_rel": 36713728,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-11",
+          "offset_rel": 36713856,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-12",
+          "offset_rel": 36713984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-13",
+          "offset_rel": 36714112,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-14",
+          "offset_rel": 36714240,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-15",
+          "offset_rel": 36714368,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-2",
+          "offset_rel": 36712704,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-3",
+          "offset_rel": 36712832,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-4",
+          "offset_rel": 36712960,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-5",
+          "offset_rel": 36713088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-6",
+          "offset_rel": 36713216,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-7",
+          "offset_rel": 36713344,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-8",
+          "offset_rel": 36713472,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-9",
+          "offset_rel": 36713600,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vnguard_policy_init",
+          "offset_rel": 40101464,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "withInfo",
+          "offset_rel": 42014648,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "_load_static_trust_cache",
+          "offset_rel": 40530804,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "amfi.load-module",
+          "offset_rel": 21395644,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531096,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531344,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531628,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "outer.return",
+          "offset_rel": 34787356,
+          "owner": "com.apple.kernel"
         }
       ]
     },
     "B0": {
-      "member_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
-      "collection_sha256": "d1e599775c817d4b2805c2c910f573b89fc20e5caba48e25460b32efbd66336a",
-      "manifest_sha256": "9486b3404ca5037367def423aced4dc6f1d151ba67f34763878e2f1354262970",
+      "member_sha256": "ed2cc5b215807622dc1314a60177335aeded8584e76be2c6f585de7ddd9ef7bf",
+      "collection_sha256": "58622a71d4710232d1e9058ed062bb185d158824ad4961b0dfdfc47543c27bf4",
+      "manifest_sha256": "7bf1e77f9e4a67634d6dd8fbea728b195fe673d89ab9d5c08b79e64b10e58a0e",
       "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
-      "outer_entry_rel": 40530804,
       "module_entry_rel": 21395644,
+      "outer_entry_rel": 40530804,
       "field_offset": 288,
       "outer_returns_rel": [
         34787356
@@ -80,16 +761,698 @@
           "return_rel": 40531628,
           "function_offset": 820,
           "return_shared": false
+        }
+      ],
+      "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
+      "observation_counts": {
+        "kernel": 81,
+        "extension-entry": 6,
+        "extension-return": 4,
+        "guard-panic": 11,
+        "p1-call": 6
+      },
+      "observation_total": 108,
+      "observation_arms": {
+        "A": {
+          "observation_sha256": "7de64782b402eebe7c76791683636cec8dbe2d6e6b0f7e2d5df060481e35ed33",
+          "added_points": []
+        },
+        "B": {
+          "observation_sha256": "6fa9ece9b52232b3c3537b11395f9e73943989d8cf84c7041747c2c5f9e80a4f",
+          "added_points": [
+            21395644
+          ]
+        },
+        "C": {
+          "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
+          "added_points": [
+            21395644,
+            34787356,
+            40530804,
+            40531096,
+            40531344,
+            40531628
+          ]
+        }
+      },
+      "observation_set": [
+        {
+          "class": "extension-entry",
+          "name": "com.apple.driver.AppleMobileFileIntegrity",
+          "offset_rel": 21396088,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.iokit.CoreAnalyticsFamily",
+          "offset_rel": 25934756,
+          "owner": "com.apple.iokit.CoreAnalyticsFamily"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108,
+          "owner": "com.apple.iokit.IOCryptoAcceleratorFamily"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928,
+          "owner": "com.apple.kec.corecrypto"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776,
+          "owner": "com.apple.kext.CoreTrust"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "extension-return",
+          "name": "amfi.return",
+          "offset_rel": 21298908,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-return",
+          "name": "amfi_policy",
+          "offset_rel": 21328348,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-return",
+          "name": "image4.return",
+          "offset_rel": 19698712,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "extension-return",
+          "name": "oskext.start.return",
+          "offset_rel": 42079696,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "guard-panic",
+          "name": "_panic",
+          "offset_rel": 43796676,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19833996,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834176,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834268,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834376,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834592,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834708,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19835528,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836220,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836596,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836824,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "kernel",
+          "name": "ConfigureIOKit",
+          "offset_rel": 42448504,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "OSKext::load",
+          "offset_rel": 42061736,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "OSKext::start",
+          "offset_rel": 42078572,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_InitIOKit",
+          "offset_rel": 42448136,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_OSRuntimeSignStructors",
+          "offset_rel": 42182912,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_OSRuntimeSignStructorsInFileset",
+          "offset_rel": 42182984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_consistent_debug_inherit",
+          "offset_rel": 43633724,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_get_random_seed",
+          "offset_rel": 43631940,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_init_iokit",
+          "offset_rel": 43635900,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_init_platform",
+          "offset_rel": 43637076,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_set_kc_header",
+          "offset_rel": 43632176,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_StartIOKitMatching",
+          "offset_rel": 42448544,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "__start",
+          "offset_rel": 36734088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_amfi_interface_register",
+          "offset_rel": 42351060,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_arm_init",
+          "offset_rel": 43851600,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_arm_vm_init",
+          "offset_rel": 36692088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_bsd_init",
+          "offset_rel": 39948332,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_bootstrap",
+          "offset_rel": 36671888,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_data_init",
+          "offset_rel": 36673740,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_init",
+          "offset_rel": 36673260,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_crypto_random_kmem_ctx_size",
+          "offset_rel": 42349492,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_img4_interface_register",
+          "offset_rel": 42350908,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_bootstrap",
+          "offset_rel": 34784044,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_bootstrap_thread",
+          "offset_rel": 34786392,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_startup_bootstrap",
+          "offset_rel": 43817460,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_machine_startup",
+          "offset_rel": 36752120,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_ml_get_boot_cpu_number",
+          "offset_rel": 36757820,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_ml_parse_cpu_topology",
+          "offset_rel": 36753848,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_pmap_bootstrap",
+          "offset_rel": 36560732,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_pmap_data_bootstrap",
+          "offset_rel": 36642780,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_bootstrap",
+          "offset_rel": 34663212,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_init",
+          "offset_rel": 34663888,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_update_offline_state_locked",
+          "offset_rel": 34662756,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_register_and_init_prng",
+          "offset_rel": 36542772,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_register_crypto_functions",
+          "offset_rel": 42342564,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_rtclock_early_init",
+          "offset_rel": 36785744,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_running_timer_clear",
+          "offset_rel": 34970020,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sched_init",
+          "offset_rel": 43816316,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sched_processor_change_mode_locked",
+          "offset_rel": 34751460,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_serial_init",
+          "offset_rel": 43640792,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_set_mmu_ttb",
+          "offset_rel": 36764684,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_start_first_cpu",
+          "offset_rel": 36741212,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_static_if_init",
+          "offset_rel": 34788820,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_thread_bootstrap",
+          "offset_rel": 43818952,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_timer_call_init",
+          "offset_rel": 34956156,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_trust_cache_runtime_init",
+          "offset_rel": 40528412,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_vm_mem_bootstrap",
+          "offset_rel": 43833476,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_zalloc_iokit_lockdown",
+          "offset_rel": 35059448,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "addCollection",
+          "offset_rel": 42120712,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "addCollection.return",
+          "offset_rel": 55887316,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "amfi_core_entitlements_register",
+          "offset_rel": 42351124,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "common_start",
+          "offset_rel": 36741752,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "initWithInfo",
+          "offset_rel": 42015876,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "initWithInfo.return",
+          "offset_rel": 42119180,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadKernelComponentKexts",
+          "offset_rel": 55888984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadKernelExternalComponents",
+          "offset_rel": 55889292,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadSecurityExtensions",
+          "offset_rel": 55891964,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "mac_policy_register",
+          "offset_rel": 43649452,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readBooterExtensions",
+          "offset_rel": 55887588,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readBuiltinPersonalities",
+          "offset_rel": 55890220,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readPrelinkedExtensions",
+          "offset_rel": 55886680,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readStartupExtensions",
+          "offset_rel": 55886472,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-0",
+          "offset_rel": 36712448,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-1",
+          "offset_rel": 36712576,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-10",
+          "offset_rel": 36713728,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-11",
+          "offset_rel": 36713856,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-12",
+          "offset_rel": 36713984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-13",
+          "offset_rel": 36714112,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-14",
+          "offset_rel": 36714240,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-15",
+          "offset_rel": 36714368,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-2",
+          "offset_rel": 36712704,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-3",
+          "offset_rel": 36712832,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-4",
+          "offset_rel": 36712960,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-5",
+          "offset_rel": 36713088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-6",
+          "offset_rel": 36713216,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-7",
+          "offset_rel": 36713344,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-8",
+          "offset_rel": 36713472,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-9",
+          "offset_rel": 36713600,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vnguard_policy_init",
+          "offset_rel": 40101464,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "withInfo",
+          "offset_rel": 42014648,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "_load_static_trust_cache",
+          "offset_rel": 40530804,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "amfi.load-module",
+          "offset_rel": 21395644,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531096,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531344,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531628,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "outer.return",
+          "offset_rel": 34787356,
+          "owner": "com.apple.kernel"
         }
       ]
     },
     "reserve": {
-      "member_sha256": "a0707a4e67bfe8dd0173958255b8e82a1f2930344b506f44511617bb1843a82f",
-      "collection_sha256": "b57a93b6a9bf0bbb7d412d52b6b060f54476e4cc68ac07ee8b172eee78035d90",
-      "manifest_sha256": "6298987747b8ed9fb0cb5523a6fc0cb40ed8600d634c40474d1b7afef7634013",
+      "member_sha256": "ab0509ee1c2527f7cc97406cc7d5f8135ab898cbb414e1572a6a9c0615549147",
+      "collection_sha256": "aff8d6b39152c6a9ef3e2e4db95f9dc03e6ecf177274731b5a9d0fd3b99b6f78",
+      "manifest_sha256": "8dfcd455f4f3d0a8f51edbaaf835178b64e2b9bebafe58e974105739942411c5",
       "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
-      "outer_entry_rel": 40530804,
       "module_entry_rel": 21395644,
+      "outer_entry_rel": 40530804,
       "field_offset": 288,
       "outer_returns_rel": [
         34787356
@@ -116,25 +1479,718 @@
           "function_offset": 820,
           "return_shared": false
         }
+      ],
+      "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
+      "observation_counts": {
+        "kernel": 81,
+        "extension-entry": 6,
+        "extension-return": 4,
+        "guard-panic": 11,
+        "p1-call": 6
+      },
+      "observation_total": 108,
+      "observation_arms": {
+        "A": {
+          "observation_sha256": "7de64782b402eebe7c76791683636cec8dbe2d6e6b0f7e2d5df060481e35ed33",
+          "added_points": []
+        },
+        "B": {
+          "observation_sha256": "6fa9ece9b52232b3c3537b11395f9e73943989d8cf84c7041747c2c5f9e80a4f",
+          "added_points": [
+            21395644
+          ]
+        },
+        "C": {
+          "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
+          "added_points": [
+            21395644,
+            34787356,
+            40530804,
+            40531096,
+            40531344,
+            40531628
+          ]
+        }
+      },
+      "observation_set": [
+        {
+          "class": "extension-entry",
+          "name": "com.apple.driver.AppleMobileFileIntegrity",
+          "offset_rel": 21396088,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.iokit.CoreAnalyticsFamily",
+          "offset_rel": 25934756,
+          "owner": "com.apple.iokit.CoreAnalyticsFamily"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108,
+          "owner": "com.apple.iokit.IOCryptoAcceleratorFamily"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928,
+          "owner": "com.apple.kec.corecrypto"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776,
+          "owner": "com.apple.kext.CoreTrust"
+        },
+        {
+          "class": "extension-entry",
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "extension-return",
+          "name": "amfi.return",
+          "offset_rel": 21298908,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-return",
+          "name": "amfi_policy",
+          "offset_rel": 21328348,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "extension-return",
+          "name": "image4.return",
+          "offset_rel": 19698712,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "extension-return",
+          "name": "oskext.start.return",
+          "offset_rel": 42079696,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "guard-panic",
+          "name": "_panic",
+          "offset_rel": 43796676,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19833996,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834176,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834268,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834376,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834592,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19834708,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19835528,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836220,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836596,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "guard-panic",
+          "name": "panic_npx",
+          "offset_rel": 19836824,
+          "owner": "com.apple.security.AppleImage4"
+        },
+        {
+          "class": "kernel",
+          "name": "ConfigureIOKit",
+          "offset_rel": 42448504,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "OSKext::load",
+          "offset_rel": 42061736,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "OSKext::start",
+          "offset_rel": 42078572,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_InitIOKit",
+          "offset_rel": 42448136,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_OSRuntimeSignStructors",
+          "offset_rel": 42182912,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_OSRuntimeSignStructorsInFileset",
+          "offset_rel": 42182984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_consistent_debug_inherit",
+          "offset_rel": 43633724,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_get_random_seed",
+          "offset_rel": 43631940,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_init_iokit",
+          "offset_rel": 43635900,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_init_platform",
+          "offset_rel": 43637076,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_PE_set_kc_header",
+          "offset_rel": 43632176,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_StartIOKitMatching",
+          "offset_rel": 42448544,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "__start",
+          "offset_rel": 36734088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_amfi_interface_register",
+          "offset_rel": 42351060,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_arm_init",
+          "offset_rel": 43851600,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_arm_vm_init",
+          "offset_rel": 36692088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_bsd_init",
+          "offset_rel": 39948332,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_bootstrap",
+          "offset_rel": 36671888,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_data_init",
+          "offset_rel": 36673740,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_cpu_init",
+          "offset_rel": 36673260,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_crypto_random_kmem_ctx_size",
+          "offset_rel": 42349492,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_img4_interface_register",
+          "offset_rel": 42350908,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_bootstrap",
+          "offset_rel": 34784044,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_bootstrap_thread",
+          "offset_rel": 34786392,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_kernel_startup_bootstrap",
+          "offset_rel": 43817460,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_machine_startup",
+          "offset_rel": 36752120,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_ml_get_boot_cpu_number",
+          "offset_rel": 36757820,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_ml_parse_cpu_topology",
+          "offset_rel": 36753848,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_pmap_bootstrap",
+          "offset_rel": 36560732,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_pmap_data_bootstrap",
+          "offset_rel": 36642780,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_bootstrap",
+          "offset_rel": 34663212,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_init",
+          "offset_rel": 34663888,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_processor_update_offline_state_locked",
+          "offset_rel": 34662756,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_register_and_init_prng",
+          "offset_rel": 36542772,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_register_crypto_functions",
+          "offset_rel": 42342564,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_rtclock_early_init",
+          "offset_rel": 36785744,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_running_timer_clear",
+          "offset_rel": 34970020,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sched_init",
+          "offset_rel": 43816316,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sched_processor_change_mode_locked",
+          "offset_rel": 34751460,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_serial_init",
+          "offset_rel": 43640792,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_set_mmu_ttb",
+          "offset_rel": 36764684,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_start_first_cpu",
+          "offset_rel": 36741212,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_static_if_init",
+          "offset_rel": 34788820,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_thread_bootstrap",
+          "offset_rel": 43818952,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_timer_call_init",
+          "offset_rel": 34956156,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_trust_cache_runtime_init",
+          "offset_rel": 40528412,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_vm_mem_bootstrap",
+          "offset_rel": 43833476,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "_zalloc_iokit_lockdown",
+          "offset_rel": 35059448,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "addCollection",
+          "offset_rel": 42120712,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "addCollection.return",
+          "offset_rel": 55887316,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "amfi_core_entitlements_register",
+          "offset_rel": 42351124,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "common_start",
+          "offset_rel": 36741752,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "initWithInfo",
+          "offset_rel": 42015876,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "initWithInfo.return",
+          "offset_rel": 42119180,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadKernelComponentKexts",
+          "offset_rel": 55888984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadKernelExternalComponents",
+          "offset_rel": 55889292,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "loadSecurityExtensions",
+          "offset_rel": 55891964,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "mac_policy_register",
+          "offset_rel": 43649452,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readBooterExtensions",
+          "offset_rel": 55887588,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readBuiltinPersonalities",
+          "offset_rel": 55890220,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readPrelinkedExtensions",
+          "offset_rel": 55886680,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "readStartupExtensions",
+          "offset_rel": 55886472,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-0",
+          "offset_rel": 36712448,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-1",
+          "offset_rel": 36712576,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-10",
+          "offset_rel": 36713728,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-11",
+          "offset_rel": 36713856,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-12",
+          "offset_rel": 36713984,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-13",
+          "offset_rel": 36714112,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-14",
+          "offset_rel": 36714240,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-15",
+          "offset_rel": 36714368,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-2",
+          "offset_rel": 36712704,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-3",
+          "offset_rel": 36712832,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-4",
+          "offset_rel": 36712960,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-5",
+          "offset_rel": 36713088,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-6",
+          "offset_rel": 36713216,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-7",
+          "offset_rel": 36713344,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-8",
+          "offset_rel": 36713472,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vector-9",
+          "offset_rel": 36713600,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "vnguard_policy_init",
+          "offset_rel": 40101464,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "kernel",
+          "name": "withInfo",
+          "offset_rel": 42014648,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "_load_static_trust_cache",
+          "offset_rel": 40530804,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "amfi.load-module",
+          "offset_rel": 21395644,
+          "owner": "com.apple.driver.AppleMobileFileIntegrity"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531096,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531344,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "module.return",
+          "offset_rel": 40531628,
+          "owner": "com.apple.kernel"
+        },
+        {
+          "class": "p1-call",
+          "name": "outer.return",
+          "offset_rel": 34787356,
+          "owner": "com.apple.kernel"
+        }
       ]
     }
   },
+  "observation_notes": {
+    "classes": [
+      "kernel",
+      "extension-entry",
+      "extension-return",
+      "guard-panic",
+      "p1-call"
+    ],
+    "arms": {
+      "A": "kernel + extension-entry + extension-return + guard-panic",
+      "B": "A plus the amfi.load-module probe point only",
+      "C": "A plus every p1-call point (probe, all candidate returns, outer entry and outer returns)"
+    },
+    "digest": "sha256 of the canonically sorted (class, name, offset_rel, owner) list",
+    "cold_points": "the four cold-boot checkpoints keep their kernel relative offset although they are watched at the physical address"
+  },
+  "notes": "candidate sets and observation sets are evaluated read-only from the fixed cache, the collection image and the member symbols; zero launches",
   "callsite_notes": {
-    "callsite_id": "cs-1..cs-3 ordered by offset inside the outer function; labels only",
-    "field_offset": "loadModule field offset inside the AMFI interface table (relocation site minus interface start)",
-    "outer_returns_rel": "instruction after the unique direct call to the outer function",
-    "candidate_count": 3,
-    "all_three_builds_identical": true,
-    "anchor": "BR-5 proof: adrp/add address the _amfi interface pointer global, ldr dereferences it, ldr [x8,#field_offset] loads the loadModule field, blraa x8,x17"
-  },
-  "error_codes": {
-    "table_entries": 23,
-    "layout": {
-      "size": 4,
-      "component": 0,
-      "error": 8,
-      "uniqueError": 16
-    }
-  },
-  "notes": "read-only candidate freeze; zero launches"
+    "public_fields": [
+      "callsite_id",
+      "callsite_status",
+      "activation",
+      "raw_return",
+      "decoded",
+      "closure"
+    ],
+    "unexecuted_candidates": "each candidate is listed as not executed by the frozen callsite_id assignment; they are not counted as failures",
+    "proof": "the outer call site is proven from the AMFI interface pointer global and the loadModule field relocation"
+  }
 }

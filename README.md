@@ -4,9 +4,9 @@
 
 [AI Agent 交接手册 · 2027-01-01](docs/T970_Virtual_Lab_Agent_Handoff_2027-01-01.md) 包含版本索引、构建步骤、当前故障证据和下一轮验收清单。
 
-## v0.29 · 启动观察与可信输入管理（P1 · 真实启动链 + 私有重跑 r4）
+## v0.29 · 启动观察与可信输入管理（P1 · r5/r6 观察中性对照 + 私有重跑）
 
-r4 把 P1 的真实启动链接上（矩阵行与 aux 经 `linked_boot.launch` 启动，帧、异常、终态与私有标识交给 `classify_run`），补齐候选集合冻结与三构建绑定的矩阵冻结，并在 LABVM 重跑私有步骤：step-0 复核与 `preflight` 通过，三组构建各 3 个候选（同一摘要），短时限标定为 1000 ms，矩阵冻结，两个独立会话各 10 次冷启动并凑齐四类覆盖，各完成 7/10 行。`ctl-base`、`ctl-product`、`ctl-nvram` 三行在规格要求的观察清单下停止在未登记 panic（旧入口清单下才有 guard panic，且清单增删任一地址即改变该行为），`repeat` 为 `insufficient`，旧入口冒烟因 r2 遗留的规则解析缺陷失败，P1 未完成。
+r5 在规格 r5 / Plan r6 下补齐三臂观察中性对照（A/B/C，固定 6 次启动，B 与 C 的新增观察点零命中，命中即 `probe-point-hit` 退出 4 且禁止冻结与会话）、三份摘要逐臂绑定与 `--observation-check`（`observation-unverified` 退出 3）、`private-id-missing` 与 B-3b 并发、旧入口与新入口共用的固定缓存锚点。LABVM 私有重跑结果：step-0 复核通过，`preflight` 准入，三组构建各 3 个候选（同一摘要）与五类观察集合（每组 108 点），**观察中性对照 `neutral`**（退出 0），旧入口冒烟 2 + 1 次真实启动，标定 3/3 after-entry timeout（1000 ms），矩阵冻结，两个独立会话各 10 次冷启动并完成全部十行、四类覆盖齐全，`repeat` 为 `repeatable`（退出 0）；实现 r4 的两会话列为作废（观察清单不完整）。P1 尚待独立测试与评审，**P1 未完成**。
 
 [研究与复核](docs/startup-0.29.md) · [状态](reports/startup-0.29/status.json) · [测试记录](reports/tests-0.29.txt)
 

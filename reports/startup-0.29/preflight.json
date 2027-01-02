@@ -3,7 +3,7 @@
   "kind": "admission",
   "stage": "step-6-preflight",
   "project_base_sha": "dc87b310889c89fedc4c38f05d5f412d75d208c7",
-  "experiment_commit": "beb2dd5364ce14426850aa8f164b9e8f30606cad",
+  "experiment_commit": "87993fe4bc05cd3d63cab02abf38060ffb6673d3",
   "status": "admitted",
   "decision": "admitted",
   "reason": null,
@@ -87,5 +87,5 @@
       "reason": null
     }
   ],
-  "notes": "private admission re-run at the r4 experiment commit; read-only, zero launches"
+  "notes": "read-only admission on the frozen experiment commit; zero launches, no started records"
 }

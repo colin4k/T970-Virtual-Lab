@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "kind": "session",
-  "session_id": "c78fbaad-3f9a-4633-a149-194f19b522c2",
+  "session_id": "8bea42ef-c206-47ad-ae23-e56a45959ba4",
   "matrix_id": "p1",
-  "matrix_sha256": "cc11a8bd702f9e0af42e5c1e82705571ea8d53101f8596d9061cded7ba1d6c23",
-  "completed": 7,
+  "matrix_sha256": "745a14dca29b0764fb30035d87d4c628c1662c2c14a5751f8e8cf99f4a0b829c",
+  "completed": 10,
   "coverage": [
     "returned",
     "rejected",
@@ -16,13 +16,13 @@
     "guard-panic"
   ],
   "tc_return": "not-observed",
-  "exit_code": 4,
+  "exit_code": 0,
   "rows": {
     "b0-model": {
-      "run_id": "514e048e-b5f8-4673-a31e-1f0143e0ca33",
+      "run_id": "83292936-1442-4dcc-bbcc-eec7c45e1ec5",
       "row_id": "b0-model",
       "ordinal": 1,
-      "row_spec_sha256": "d85112d7704c07ff56bd5c02d1ad2fe3e33b945b4ef79e9d22f1418ad58cb979",
+      "row_spec_sha256": "c995e277c44a88be0ca32f25265b01c58ee6e35d2322c1940c47f5a0a54e95ef",
       "actual_spec": {
         "row_id": "b0-model",
         "bundle_role": "B0",
@@ -34,15 +34,16 @@
         },
         "module_return": "must-not-return",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
         "required": true,
         "expected_stop": "exception",
         "location": "required"
       },
       "bundle": {
         "role": "B0",
-        "member_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
-        "collection_sha256": "d1e599775c817d4b2805c2c910f573b89fc20e5caba48e25460b32efbd66336a",
-        "manifest_sha256": "9486b3404ca5037367def423aced4dc6f1d151ba67f34763878e2f1354262970"
+        "member_sha256": "ed2cc5b215807622dc1314a60177335aeded8584e76be2c6f585de7ddd9ef7bf",
+        "collection_sha256": "58622a71d4710232d1e9058ed062bb185d158824ad4961b0dfdfc47543c27bf4",
+        "manifest_sha256": "7bf1e77f9e4a67634d6dd8fbea728b195fe673d89ab9d5c08b79e64b10e58a0e"
       },
       "stage": "model",
       "observer": "trace",
@@ -75,7 +76,10 @@
           "decoded": null,
           "outcome": "exception",
           "reject_kind": null,
-          "closure": "not-returned-proven"
+          "closure": "not-returned-proven",
+          "callsite_id": "cs-1",
+          "callsite_status": "matched",
+          "activation": 1
         }
       ],
       "checkpoints": [
@@ -1545,20 +1549,392 @@
       "row_complete": true,
       "incomplete_reason": null,
       "unknown_reason": null,
-      "handled_faults": [],
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
       "coverage": [
         "exception"
       ],
       "coverage_sources": [],
       "trust_verified": false,
+      "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
       "stable_sha256": "7d712812340d085cfed4b843a3b8ba5008a9d58147f31ae49854be931cd131e7",
-      "input_fingerprint": "59f1fc8ba8b07dd12fbc173451edec9820b63a053b25cbc34f42f5320f3038c6"
+      "input_fingerprint": "b459342991fe2350f3beaa9e9f6b48e7d9fc609e323600fe2c4f779393fc195f"
     },
     "b0-model-short": {
-      "run_id": "2657a302-2b1f-49fb-98ea-a99b1d5c4c72",
+      "run_id": "5fc10895-a2e1-403f-a39b-4cf809b014eb",
       "row_id": "b0-model-short",
       "ordinal": 2,
-      "row_spec_sha256": "f81272469c1a56497c755bd841c22be520456ba08f73350ba759e2d56e123931",
+      "row_spec_sha256": "3b3c8a71458137e9ffec54161dc435cc1d82304d3e5e16748e153af6055b8447",
       "actual_spec": {
         "row_id": "b0-model-short",
         "bundle_role": "B0",
@@ -1570,15 +1946,16 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
         "required": true,
         "expected_stop": "timeout",
         "location": "n/a"
       },
       "bundle": {
         "role": "B0",
-        "member_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
-        "collection_sha256": "d1e599775c817d4b2805c2c910f573b89fc20e5caba48e25460b32efbd66336a",
-        "manifest_sha256": "9486b3404ca5037367def423aced4dc6f1d151ba67f34763878e2f1354262970"
+        "member_sha256": "ed2cc5b215807622dc1314a60177335aeded8584e76be2c6f585de7ddd9ef7bf",
+        "collection_sha256": "58622a71d4710232d1e9058ed062bb185d158824ad4961b0dfdfc47543c27bf4",
+        "manifest_sha256": "7bf1e77f9e4a67634d6dd8fbea728b195fe673d89ab9d5c08b79e64b10e58a0e"
       },
       "stage": "model",
       "observer": "trace",
@@ -1809,14 +2186,15 @@
       ],
       "coverage_sources": [],
       "trust_verified": false,
+      "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
       "stable_sha256": "180c6a0d25df0069cce3e56fae1e66546f06db7fd2031b4e31c31fefd8cda5e3",
-      "input_fingerprint": "b9f180c92da162342b25a7656a00f85a2f1ba8cdf5c3de03a4e4a9c4fca633a9"
+      "input_fingerprint": "a6a0098750e16a9fa4d6df1daf2d1a05d31b194d21676e229dace05233128f93"
     },
     "b0-sha384": {
-      "run_id": "4fcfb394-ce30-45a9-9548-70e4a982993e",
+      "run_id": "be0a08b5-64a4-4e07-87ee-22cbffd62d63",
       "row_id": "b0-sha384",
       "ordinal": 3,
-      "row_spec_sha256": "66908e2aa23cf95ce23edfe6dd127f7eb9310f7ad995090214b0eaf0dc56db43",
+      "row_spec_sha256": "310fd88a14c5ef1a1cf181e49aca21664404814956bee40e416c0b73c14133ab",
       "actual_spec": {
         "row_id": "b0-sha384",
         "bundle_role": "B0",
@@ -1828,15 +2206,16 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
         "required": true,
         "expected_stop": "missing-model",
         "location": "n/a"
       },
       "bundle": {
         "role": "B0",
-        "member_sha256": "b20c4b53cb4f1e8e001a2ce3f40a81400c131089b4c15d320c39092aa9fe0f90",
-        "collection_sha256": "d1e599775c817d4b2805c2c910f573b89fc20e5caba48e25460b32efbd66336a",
-        "manifest_sha256": "9486b3404ca5037367def423aced4dc6f1d151ba67f34763878e2f1354262970"
+        "member_sha256": "ed2cc5b215807622dc1314a60177335aeded8584e76be2c6f585de7ddd9ef7bf",
+        "collection_sha256": "58622a71d4710232d1e9058ed062bb185d158824ad4961b0dfdfc47543c27bf4",
+        "manifest_sha256": "7bf1e77f9e4a67634d6dd8fbea728b195fe673d89ab9d5c08b79e64b10e58a0e"
       },
       "stage": "sha384",
       "observer": "trace",
@@ -3286,7 +3665,378 @@
       "row_complete": true,
       "incomplete_reason": null,
       "unknown_reason": null,
-      "handled_faults": [],
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
       "coverage": [
         "rejected"
       ],
@@ -3294,14 +4044,15 @@
         "guard-panic"
       ],
       "trust_verified": false,
+      "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
       "stable_sha256": "32817fe6af55afe8dbaa0db2c07741bb115f216fe1d42f06541d6a8e697fc94a",
-      "input_fingerprint": "5c808be7879114805fa01be9e9535e90c8c18456b1846a8811dce92ad9d4b363"
+      "input_fingerprint": "31c20f7b332d056043bc0f6e8414a207d7e6d763146544c179e6ff10f51cddc0"
     },
     "ctl-base": {
-      "run_id": "d7d485d4-3e6e-47d4-9407-0b9cdbc635b1",
+      "run_id": "0b07de69-3e16-4e20-b016-9488855d573d",
       "row_id": "ctl-base",
       "ordinal": 4,
-      "row_spec_sha256": "213b4567292dffc714c8c506589533b65aa35c3bfcc1960f2c136675a8ca1188",
+      "row_spec_sha256": "e0724f4cb78ba527783703cb96d6a717ac4a6063a87555fbe39c9d3205383095",
       "actual_spec": {
         "row_id": "ctl-base",
         "bundle_role": "controls",
@@ -3313,6 +4064,7 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "required": true,
         "expected_stop": "missing-product",
         "location": "n/a"
@@ -3333,14 +4085,14 @@
       "load_state": "not-entered",
       "outer_status": "not-entered",
       "stop": {
-        "outcome": "exception",
-        "function": null,
-        "offset_rel": 43883368,
+        "outcome": "rejected",
+        "function": "_panic",
+        "offset_rel": null,
         "function_offset": null,
         "bound_source": null,
-        "fault_class": "data-abort-sync",
-        "access": "write",
-        "category": "other-fault",
+        "fault_class": null,
+        "access": null,
+        "category": "missing-product",
         "known_site": false
       },
       "calls": [],
@@ -4162,43 +4914,43 @@
         },
         {
           "seq": 163,
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928
+        },
+        {
+          "seq": 164,
           "name": "_register_crypto_functions",
           "offset_rel": 42341812
         },
         {
-          "seq": 164,
+          "seq": 165,
           "name": "_register_and_init_prng",
           "offset_rel": 36542772
         },
         {
-          "seq": 165,
+          "seq": 166,
           "name": "oskext.start.return",
           "offset_rel": 42079712
         },
         {
-          "seq": 166,
+          "seq": 167,
           "name": "readBuiltinPersonalities",
           "offset_rel": 55890220
         },
         {
-          "seq": 167,
+          "seq": 168,
           "name": "ConfigureIOKit",
           "offset_rel": 42447752
         },
         {
-          "seq": 168,
+          "seq": 169,
           "name": "_crypto_random_kmem_ctx_size",
           "offset_rel": 42348740
         },
         {
-          "seq": 169,
+          "seq": 170,
           "name": "loadSecurityExtensions",
           "offset_rel": 55891964
-        },
-        {
-          "seq": 170,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
         },
         {
           "seq": 171,
@@ -4217,73 +4969,73 @@
         },
         {
           "seq": 174,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 175,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 176,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 177,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 178,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 179,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 180,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 181,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 182,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 183,
+          "seq": 182,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 183,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 184,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 185,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 185,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
           "seq": 186,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776
         },
         {
           "seq": 187,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 188,
@@ -4312,13 +5064,13 @@
         },
         {
           "seq": 193,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 194,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 195,
@@ -4362,28 +5114,28 @@
         },
         {
           "seq": 203,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 204,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 205,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 204,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
-          "seq": 205,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
           "seq": 206,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108
         },
         {
           "seq": 207,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 208,
@@ -4417,73 +5169,98 @@
         },
         {
           "seq": 214,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 215,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 216,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 217,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 218,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 219,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 220,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 221,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 222,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 223,
+          "seq": 222,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 223,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 224,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 225,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 226,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 227,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 225,
+          "seq": 228,
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764
+        },
+        {
+          "seq": 229,
           "name": "_img4_interface_register",
           "offset_rel": 42350156
         },
         {
-          "seq": 226,
+          "seq": 230,
+          "name": "image4.return",
+          "offset_rel": 19698712
+        },
+        {
+          "seq": 231,
           "name": "mac_policy_register",
           "offset_rel": 43648700
         },
         {
-          "seq": 227,
-          "name": "_panic",
-          "offset_rel": 43795924
+          "seq": 232,
+          "name": "panic_npx",
+          "offset_rel": 19833996
         }
       ],
       "cache_container": {
@@ -4496,23 +5273,299 @@
         "reason": "table-truncated",
         "content_origin": "unknown"
       },
-      "location_status": "unresolved",
+      "location_status": "not-applicable",
       "evidence_status": "complete",
-      "row_complete": false,
-      "incomplete_reason": "expectation-mismatch",
-      "unknown_reason": "fault-unverified",
-      "handled_faults": [],
-      "coverage": [],
-      "coverage_sources": [],
+      "row_complete": true,
+      "incomplete_reason": null,
+      "unknown_reason": null,
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
+      "coverage": [
+        "rejected"
+      ],
+      "coverage_sources": [
+        "guard-panic"
+      ],
       "trust_verified": false,
-      "stable_sha256": "a45e94d85d572ea56a8c4bc17bf0ecf09d7dc791e12bb8afaf4695a38208a56c",
-      "input_fingerprint": "90a2e11a3fe9e6b9061edcf9578b1b07e4f18f7b52e6b03abb94dd25d5f0000f"
+      "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "stable_sha256": "df3d19d7f76bab085b96a06061c2ee15e99637ca7aac10d014350b35d1fabeda",
+      "input_fingerprint": "9928ada2e57c3e787c47c0b76cebcbc0d029094ba8b80ffd99b12061548760d3"
     },
     "ctl-manifest": {
-      "run_id": "083cad2c-a131-4e5f-9073-7b043b694596",
+      "run_id": "34093cbe-f681-421c-996c-cfd5bc7310e9",
       "row_id": "ctl-manifest",
       "ordinal": 5,
-      "row_spec_sha256": "212177e50ad676be0ebdda886e366d19d389978da7f2cd6062341592672c8a83",
+      "row_spec_sha256": "37bc6718758297025c607eb5e2eaa14dcbafcc1ebca1ba43614e71ffa6dacff3",
       "actual_spec": {
         "row_id": "ctl-manifest",
         "bundle_role": "controls",
@@ -4524,6 +5577,7 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "required": true,
         "expected_stop": "null-iokit-node",
         "location": "required"
@@ -5373,43 +6427,43 @@
         },
         {
           "seq": 163,
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928
+        },
+        {
+          "seq": 164,
           "name": "_register_crypto_functions",
           "offset_rel": 42341812
         },
         {
-          "seq": 164,
+          "seq": 165,
           "name": "_register_and_init_prng",
           "offset_rel": 36542772
         },
         {
-          "seq": 165,
+          "seq": 166,
           "name": "oskext.start.return",
           "offset_rel": 42079712
         },
         {
-          "seq": 166,
+          "seq": 167,
           "name": "readBuiltinPersonalities",
           "offset_rel": 55890220
         },
         {
-          "seq": 167,
+          "seq": 168,
           "name": "ConfigureIOKit",
           "offset_rel": 42447752
         },
         {
-          "seq": 168,
+          "seq": 169,
           "name": "_crypto_random_kmem_ctx_size",
           "offset_rel": 42348740
         },
         {
-          "seq": 169,
+          "seq": 170,
           "name": "loadSecurityExtensions",
           "offset_rel": 55891964
-        },
-        {
-          "seq": 170,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
         },
         {
           "seq": 171,
@@ -5428,73 +6482,73 @@
         },
         {
           "seq": 174,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 175,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 176,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 177,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 178,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 179,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 180,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 181,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 182,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 183,
+          "seq": 182,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 183,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 184,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 185,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 185,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
           "seq": 186,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776
         },
         {
           "seq": 187,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 188,
@@ -5523,13 +6577,13 @@
         },
         {
           "seq": 193,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 194,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 195,
@@ -5573,28 +6627,28 @@
         },
         {
           "seq": 203,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 204,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 205,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 204,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
-          "seq": 205,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
           "seq": 206,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108
         },
         {
           "seq": 207,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 208,
@@ -5628,81 +6682,106 @@
         },
         {
           "seq": 214,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 215,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 216,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 217,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 218,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 219,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 220,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 221,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 222,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 223,
+          "seq": 222,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 223,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 224,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 225,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 226,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 227,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 225,
+          "seq": 228,
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764
+        },
+        {
+          "seq": 229,
           "name": "_img4_interface_register",
           "offset_rel": 42350156
         },
         {
-          "seq": 226,
+          "seq": 230,
+          "name": "image4.return",
+          "offset_rel": 19698712
+        },
+        {
+          "seq": 231,
           "name": "mac_policy_register",
           "offset_rel": 43648700
         },
         {
-          "seq": 227,
+          "seq": 232,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 228,
+          "seq": 233,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
-          "seq": 229,
+          "seq": 234,
           "name": "_panic",
           "offset_rel": 43795924
         }
@@ -5722,20 +6801,292 @@
       "row_complete": true,
       "incomplete_reason": null,
       "unknown_reason": null,
-      "handled_faults": [],
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
       "coverage": [
         "exception"
       ],
       "coverage_sources": [],
       "trust_verified": false,
-      "stable_sha256": "149d6dd62dda58e84e14fad15cd6b41fd586161537f875e01f0b5015ddb0af74",
-      "input_fingerprint": "dfc36a3b571e7fb45f108d23eb301d3a89d8b14b58c2e4246c1dcb93fe547a2b"
+      "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "stable_sha256": "f94277a86f7a10483d2671b3d84574d6601c5ac1635c89554876b05bdaa06f27",
+      "input_fingerprint": "63859597117af009b7831674f5ed7e760e4b1b322159c1508bafff2dcc07e150"
     },
     "ctl-nvram": {
-      "run_id": "00b9f37e-1f0e-4ef0-825b-b62f65028911",
+      "run_id": "2de5ec9b-34c5-4252-aa31-f3c8278e5397",
       "row_id": "ctl-nvram",
       "ordinal": 6,
-      "row_spec_sha256": "03b2ea0f7ab8d881407da628e0b0c3d22671881ce96ec585c779509c593301bb",
+      "row_spec_sha256": "c544e9c8b936ac6a777f0a5ce52d9493263515cdaed35d42d68da3ed701c0931",
       "actual_spec": {
         "row_id": "ctl-nvram",
         "bundle_role": "controls",
@@ -5747,6 +7098,7 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "required": true,
         "expected_stop": "missing-hash-method",
         "location": "n/a"
@@ -5767,14 +7119,14 @@
       "load_state": "not-entered",
       "outer_status": "not-entered",
       "stop": {
-        "outcome": "exception",
-        "function": null,
-        "offset_rel": 43883368,
+        "outcome": "rejected",
+        "function": "_panic",
+        "offset_rel": null,
         "function_offset": null,
         "bound_source": null,
-        "fault_class": "data-abort-sync",
-        "access": "write",
-        "category": "other-fault",
+        "fault_class": null,
+        "access": null,
+        "category": "missing-hash-method",
         "known_site": false
       },
       "calls": [],
@@ -6596,43 +7948,43 @@
         },
         {
           "seq": 163,
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928
+        },
+        {
+          "seq": 164,
           "name": "_register_crypto_functions",
           "offset_rel": 42341812
         },
         {
-          "seq": 164,
+          "seq": 165,
           "name": "_register_and_init_prng",
           "offset_rel": 36542772
         },
         {
-          "seq": 165,
+          "seq": 166,
           "name": "oskext.start.return",
           "offset_rel": 42079712
         },
         {
-          "seq": 166,
+          "seq": 167,
           "name": "readBuiltinPersonalities",
           "offset_rel": 55890220
         },
         {
-          "seq": 167,
+          "seq": 168,
           "name": "ConfigureIOKit",
           "offset_rel": 42447752
         },
         {
-          "seq": 168,
+          "seq": 169,
           "name": "_crypto_random_kmem_ctx_size",
           "offset_rel": 42348740
         },
         {
-          "seq": 169,
+          "seq": 170,
           "name": "loadSecurityExtensions",
           "offset_rel": 55891964
-        },
-        {
-          "seq": 170,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
         },
         {
           "seq": 171,
@@ -6651,73 +8003,73 @@
         },
         {
           "seq": 174,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 175,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 176,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 177,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 178,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 179,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 180,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 181,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 182,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 183,
+          "seq": 182,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 183,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 184,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 185,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 185,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
           "seq": 186,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776
         },
         {
           "seq": 187,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 188,
@@ -6746,13 +8098,13 @@
         },
         {
           "seq": 193,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 194,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 195,
@@ -6796,28 +8148,28 @@
         },
         {
           "seq": 203,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 204,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 205,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 204,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
-          "seq": 205,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
           "seq": 206,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108
         },
         {
           "seq": 207,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 208,
@@ -6851,73 +8203,98 @@
         },
         {
           "seq": 214,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 215,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 216,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 217,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 218,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 219,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 220,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 221,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 222,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 223,
+          "seq": 222,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 223,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 224,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 225,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 226,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 227,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 225,
+          "seq": 228,
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764
+        },
+        {
+          "seq": 229,
           "name": "_img4_interface_register",
           "offset_rel": 42350156
         },
         {
-          "seq": 226,
+          "seq": 230,
+          "name": "image4.return",
+          "offset_rel": 19698712
+        },
+        {
+          "seq": 231,
           "name": "mac_policy_register",
           "offset_rel": 43648700
         },
         {
-          "seq": 227,
-          "name": "_panic",
-          "offset_rel": 43795924
+          "seq": 232,
+          "name": "panic_npx",
+          "offset_rel": 19833996
         }
       ],
       "cache_container": {
@@ -6930,23 +8307,299 @@
         "reason": "table-truncated",
         "content_origin": "unknown"
       },
-      "location_status": "unresolved",
+      "location_status": "not-applicable",
       "evidence_status": "complete",
-      "row_complete": false,
-      "incomplete_reason": "expectation-mismatch",
-      "unknown_reason": "fault-unverified",
-      "handled_faults": [],
-      "coverage": [],
-      "coverage_sources": [],
+      "row_complete": true,
+      "incomplete_reason": null,
+      "unknown_reason": null,
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
+      "coverage": [
+        "rejected"
+      ],
+      "coverage_sources": [
+        "guard-panic"
+      ],
       "trust_verified": false,
-      "stable_sha256": "a45e94d85d572ea56a8c4bc17bf0ecf09d7dc791e12bb8afaf4695a38208a56c",
-      "input_fingerprint": "800c1cc92275d315eadba67384aba657efc45c69f80e8e1dcd462215ec16720d"
+      "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "stable_sha256": "2e98372b7f6a7c25d6935ad878bd2a0b6af0b138957b2bc80a94215767d845d8",
+      "input_fingerprint": "4141b9b86738d1b670d674a388fcce90bfa13c386f93b24ff1326e41b592a115"
     },
     "ctl-options": {
-      "run_id": "c3393d11-d3a0-4310-ba46-93657668c59f",
+      "run_id": "22953547-0c33-4550-8ad0-c7652cd44ea8",
       "row_id": "ctl-options",
       "ordinal": 7,
-      "row_spec_sha256": "d405ef395e3b61036e998da757702553a6d77878e67d4f17da48f41cd54aa5a2",
+      "row_spec_sha256": "0ab84e30724c5cf3534e7ab4da9c1bf09e499b2c08079a2c9e36a8df12d1d545",
       "actual_spec": {
         "row_id": "ctl-options",
         "bundle_role": "controls",
@@ -6958,6 +8611,7 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "required": true,
         "expected_stop": "missing-chrp",
         "location": "n/a"
@@ -7807,31 +9461,36 @@
         },
         {
           "seq": 163,
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928
+        },
+        {
+          "seq": 164,
           "name": "_register_crypto_functions",
           "offset_rel": 42341812
         },
         {
-          "seq": 164,
+          "seq": 165,
           "name": "_register_and_init_prng",
           "offset_rel": 36542772
         },
         {
-          "seq": 165,
+          "seq": 166,
           "name": "oskext.start.return",
           "offset_rel": 42079712
         },
         {
-          "seq": 166,
+          "seq": 167,
           "name": "readBuiltinPersonalities",
           "offset_rel": 55890220
         },
         {
-          "seq": 167,
+          "seq": 168,
           "name": "ConfigureIOKit",
           "offset_rel": 42447752
         },
         {
-          "seq": 168,
+          "seq": 169,
           "name": "_panic",
           "offset_rel": 43795924
         }
@@ -7851,7 +9510,128 @@
       "row_complete": true,
       "incomplete_reason": null,
       "unknown_reason": null,
-      "handled_faults": [],
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
       "coverage": [
         "rejected"
       ],
@@ -7859,14 +9639,15 @@
         "guard-panic"
       ],
       "trust_verified": false,
-      "stable_sha256": "b3894fa427699df59c910556b68b80e022c84d19cf9c32f04314fca98dda6a39",
-      "input_fingerprint": "e73cd8dda99c03d7d439197da3a619662ada79a095d4b0fb04b03c62f9619ae7"
+      "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "stable_sha256": "be8bceef517eab6c41e16d6d4e27712e7e117a43ba1152cfa1555c665e0941c2",
+      "input_fingerprint": "544e16861d116628a3b224969f4f1419f7be4900c9f5bf546a8a5534e70647cc"
     },
     "ctl-product": {
-      "run_id": "b3fe6a49-05ce-4568-a2cd-1bb06e5caea8",
+      "run_id": "6e36d14b-6c25-49b6-9821-d3503243a61b",
       "row_id": "ctl-product",
       "ordinal": 8,
-      "row_spec_sha256": "958f0d33180fbbabc6bef066bfc1dcaee6a4149b2a28a255ae4e4bed6f858a61",
+      "row_spec_sha256": "182ad226af1c9f4279eb0fddb7bb548cd377e139a902c476ba9bef0c951476e1",
       "actual_spec": {
         "row_id": "ctl-product",
         "bundle_role": "controls",
@@ -7878,6 +9659,7 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "required": true,
         "expected_stop": "missing-manifest-properties",
         "location": "n/a"
@@ -7898,14 +9680,14 @@
       "load_state": "not-entered",
       "outer_status": "not-entered",
       "stop": {
-        "outcome": "exception",
-        "function": null,
-        "offset_rel": 43883368,
+        "outcome": "rejected",
+        "function": "_panic",
+        "offset_rel": null,
         "function_offset": null,
         "bound_source": null,
-        "fault_class": "data-abort-sync",
-        "access": "write",
-        "category": "other-fault",
+        "fault_class": null,
+        "access": null,
+        "category": "missing-manifest-properties",
         "known_site": false
       },
       "calls": [],
@@ -8727,43 +10509,43 @@
         },
         {
           "seq": 163,
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928
+        },
+        {
+          "seq": 164,
           "name": "_register_crypto_functions",
           "offset_rel": 42341812
         },
         {
-          "seq": 164,
+          "seq": 165,
           "name": "_register_and_init_prng",
           "offset_rel": 36542772
         },
         {
-          "seq": 165,
+          "seq": 166,
           "name": "oskext.start.return",
           "offset_rel": 42079712
         },
         {
-          "seq": 166,
+          "seq": 167,
           "name": "readBuiltinPersonalities",
           "offset_rel": 55890220
         },
         {
-          "seq": 167,
+          "seq": 168,
           "name": "ConfigureIOKit",
           "offset_rel": 42447752
         },
         {
-          "seq": 168,
+          "seq": 169,
           "name": "_crypto_random_kmem_ctx_size",
           "offset_rel": 42348740
         },
         {
-          "seq": 169,
+          "seq": 170,
           "name": "loadSecurityExtensions",
           "offset_rel": 55891964
-        },
-        {
-          "seq": 170,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
         },
         {
           "seq": 171,
@@ -8782,73 +10564,73 @@
         },
         {
           "seq": 174,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 175,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 176,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 177,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 178,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 179,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 180,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 181,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 182,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 183,
+          "seq": 182,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 183,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 184,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 185,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 185,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
           "seq": 186,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776
         },
         {
           "seq": 187,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 188,
@@ -8877,13 +10659,13 @@
         },
         {
           "seq": 193,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 194,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 195,
@@ -8927,28 +10709,28 @@
         },
         {
           "seq": 203,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 204,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 205,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 204,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
-          "seq": 205,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
           "seq": 206,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108
         },
         {
           "seq": 207,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 208,
@@ -8982,73 +10764,98 @@
         },
         {
           "seq": 214,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 215,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 216,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 217,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 218,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 219,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 220,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 221,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 222,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 223,
+          "seq": 222,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 223,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 224,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 225,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 226,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 227,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 225,
+          "seq": 228,
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764
+        },
+        {
+          "seq": 229,
           "name": "_img4_interface_register",
           "offset_rel": 42350156
         },
         {
-          "seq": 226,
+          "seq": 230,
+          "name": "image4.return",
+          "offset_rel": 19698712
+        },
+        {
+          "seq": 231,
           "name": "mac_policy_register",
           "offset_rel": 43648700
         },
         {
-          "seq": 227,
-          "name": "_panic",
-          "offset_rel": 43795924
+          "seq": 232,
+          "name": "panic_npx",
+          "offset_rel": 19833996
         }
       ],
       "cache_container": {
@@ -9061,23 +10868,299 @@
         "reason": "table-truncated",
         "content_origin": "unknown"
       },
-      "location_status": "unresolved",
+      "location_status": "not-applicable",
       "evidence_status": "complete",
-      "row_complete": false,
-      "incomplete_reason": "expectation-mismatch",
-      "unknown_reason": "fault-unverified",
-      "handled_faults": [],
-      "coverage": [],
-      "coverage_sources": [],
+      "row_complete": true,
+      "incomplete_reason": null,
+      "unknown_reason": null,
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
+      "coverage": [
+        "rejected"
+      ],
+      "coverage_sources": [
+        "guard-panic"
+      ],
       "trust_verified": false,
-      "stable_sha256": "a45e94d85d572ea56a8c4bc17bf0ecf09d7dc791e12bb8afaf4695a38208a56c",
-      "input_fingerprint": "7d2137fddf034e7a2e88b6b667fff4743958112873214e6e2e6797732e95f8b0"
+      "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "stable_sha256": "b4b173edc1426a71fe42ffab308b7ea6a5dd20f82207223820be4402fa938e6f",
+      "input_fingerprint": "5e12c0546ba8469d93ad89b2e18ec88cce0374d0e13cc5bb3f27345b3709339c"
     },
     "ctl-sha384": {
-      "run_id": "bc8b3fea-eb3a-46e8-8915-73d95f41f599",
+      "run_id": "5ecd729f-201a-4735-9be2-bd2d3080c18e",
       "row_id": "ctl-sha384",
       "ordinal": 9,
-      "row_spec_sha256": "51e6a21188673c9ae6c19b7d6aaa580a05f7d871b4e2320b582ca992403b6f1b",
+      "row_spec_sha256": "9a50fe7fa695d3e38eee5ef237b4a60a9352324e29a9486ee1f3427fdc7d0473",
       "actual_spec": {
         "row_id": "ctl-sha384",
         "bundle_role": "controls",
@@ -9089,6 +11172,7 @@
         },
         "module_return": "none",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
         "required": true,
         "expected_stop": "missing-amfi",
         "location": "n/a"
@@ -9938,43 +12022,43 @@
         },
         {
           "seq": 163,
+          "name": "com.apple.kec.corecrypto",
+          "offset_rel": 44383928
+        },
+        {
+          "seq": 164,
           "name": "_register_crypto_functions",
           "offset_rel": 42341812
         },
         {
-          "seq": 164,
+          "seq": 165,
           "name": "_register_and_init_prng",
           "offset_rel": 36542772
         },
         {
-          "seq": 165,
+          "seq": 166,
           "name": "oskext.start.return",
           "offset_rel": 42079712
         },
         {
-          "seq": 166,
+          "seq": 167,
           "name": "readBuiltinPersonalities",
           "offset_rel": 55890220
         },
         {
-          "seq": 167,
+          "seq": 168,
           "name": "ConfigureIOKit",
           "offset_rel": 42447752
         },
         {
-          "seq": 168,
+          "seq": 169,
           "name": "_crypto_random_kmem_ctx_size",
           "offset_rel": 42348740
         },
         {
-          "seq": 169,
+          "seq": 170,
           "name": "loadSecurityExtensions",
           "offset_rel": 55891964
-        },
-        {
-          "seq": 170,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
         },
         {
           "seq": 171,
@@ -9993,73 +12077,73 @@
         },
         {
           "seq": 174,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 175,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 176,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 177,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 178,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 179,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 180,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 181,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 182,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 183,
+          "seq": 182,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 183,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 184,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 185,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 185,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
           "seq": 186,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.kext.CoreTrust",
+          "offset_rel": 26681776
         },
         {
           "seq": 187,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 188,
@@ -10088,13 +12172,13 @@
         },
         {
           "seq": 193,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 194,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 195,
@@ -10138,28 +12222,28 @@
         },
         {
           "seq": 203,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 204,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 205,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 204,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
-          "seq": 205,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
           "seq": 206,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "offset_rel": 34091108
         },
         {
           "seq": 207,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 208,
@@ -10193,98 +12277,98 @@
         },
         {
           "seq": 214,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 215,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 216,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 217,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 218,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 219,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 220,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 221,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 222,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 223,
+          "seq": 222,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 223,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 224,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 225,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 226,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 227,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 225,
+          "seq": 228,
+          "name": "com.apple.security.AppleImage4",
+          "offset_rel": 19833764
+        },
+        {
+          "seq": 229,
           "name": "_img4_interface_register",
           "offset_rel": 42350156
         },
         {
-          "seq": 226,
+          "seq": 230,
+          "name": "image4.return",
+          "offset_rel": 19698712
+        },
+        {
+          "seq": 231,
           "name": "mac_policy_register",
           "offset_rel": 43648700
         },
         {
-          "seq": 227,
+          "seq": 232,
           "name": "oskext.start.return",
           "offset_rel": 42079712
-        },
-        {
-          "seq": 228,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
-          "seq": 229,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
-          "seq": 230,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
-          "seq": 231,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
-          "seq": 232,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
         },
         {
           "seq": 233,
@@ -10303,93 +12387,93 @@
         },
         {
           "seq": 236,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 237,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 238,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 239,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 240,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 241,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "vector-0",
+          "offset_rel": 36712448
         },
         {
           "seq": 242,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
         },
         {
           "seq": 243,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
-        },
-        {
-          "seq": 244,
           "name": "vector-0",
           "offset_rel": 36712448
         },
         {
-          "seq": 245,
+          "seq": 244,
           "name": "_sleh_synchronous",
           "offset_rel": 36720424
         },
         {
+          "seq": 245,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
           "seq": 246,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 247,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 248,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 249,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 250,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 251,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 247,
-          "name": "oskext.start.return",
-          "offset_rel": 42079712
-        },
-        {
-          "seq": 248,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
-          "seq": 249,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
-          "seq": 250,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
-          "seq": 251,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
-        },
-        {
           "seq": 252,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "com.apple.iokit.CoreAnalyticsFamily",
+          "offset_rel": 25934756
         },
         {
           "seq": 253,
-          "name": "OSKext::load",
-          "offset_rel": 42061736
+          "name": "oskext.start.return",
+          "offset_rel": 42079712
         },
         {
           "seq": 254,
@@ -10413,33 +12497,33 @@
         },
         {
           "seq": 258,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 259,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 260,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 261,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 262,
-          "name": "vector-0",
-          "offset_rel": 36712448
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 263,
-          "name": "_sleh_synchronous",
-          "offset_rel": 36720424
+          "name": "OSKext::load",
+          "offset_rel": 42061736
         },
         {
           "seq": 264,
@@ -10463,31 +12547,66 @@
         },
         {
           "seq": 268,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 269,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 270,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 271,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 272,
+          "name": "vector-0",
+          "offset_rel": 36712448
+        },
+        {
+          "seq": 273,
+          "name": "_sleh_synchronous",
+          "offset_rel": 36720424
+        },
+        {
+          "seq": 274,
           "name": "OSKext::start",
           "offset_rel": 42078572
         },
         {
-          "seq": 269,
+          "seq": 275,
+          "name": "com.apple.driver.AppleMobileFileIntegrity",
+          "offset_rel": 21396088
+        },
+        {
+          "seq": 276,
           "name": "oskext.start.return",
           "offset_rel": 42079712
         },
         {
-          "seq": 270,
+          "seq": 277,
           "name": "vnguard_policy_init",
           "offset_rel": 40101464
         },
         {
-          "seq": 271,
+          "seq": 278,
           "name": "mac_policy_register",
           "offset_rel": 43648700
         },
         {
-          "seq": 272,
+          "seq": 279,
           "name": "_trust_cache_runtime_init",
           "offset_rel": 40528412
         },
         {
-          "seq": 273,
+          "seq": 280,
           "name": "_panic",
           "offset_rel": 43795924
         }
@@ -10507,7 +12626,378 @@
       "row_complete": true,
       "incomplete_reason": null,
       "unknown_reason": null,
-      "handled_faults": [],
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
       "coverage": [
         "rejected"
       ],
@@ -10515,14 +13005,15 @@
         "guard-panic"
       ],
       "trust_verified": false,
-      "stable_sha256": "eabbe86070d394acfda7ae07a0adccceed5dc11abf8fcd31fdad6f652c7f100c",
-      "input_fingerprint": "cacfa49df93d05d55bc2606aa736147ec9357c4f8eb145556785249ab16afd03"
+      "observation_sha256": "0cf7f1de6381ce98bd8d69dca3ae8e32e2efa57ed077c5547075975abfbb3b3d",
+      "stable_sha256": "7e637416295ae4c3c5d9f114ff12fd5c89e76543dd1e47ea677489b8de7ceb35",
+      "input_fingerprint": "3898b97447c5413087819c232ea44fe9d7610c803a77a5e6ab2f0d3886653c42"
     },
     "rsv-model": {
-      "run_id": "605c2944-ab06-4622-992b-8947c8258a1e",
+      "run_id": "7823ab48-48f8-4d78-ac0e-c11e117effcf",
       "row_id": "rsv-model",
       "ordinal": 10,
-      "row_spec_sha256": "2e79022f1337da7c7caf15a8647e32584de2478752152f57b49e8c56662015f4",
+      "row_spec_sha256": "0371f435e67572d62666f1dcb79d61d11fe2e20f14b7ff12a7d70af99ac08995",
       "actual_spec": {
         "row_id": "rsv-model",
         "bundle_role": "reserve",
@@ -10534,15 +13025,16 @@
         },
         "module_return": "must-return",
         "callsites_sha256": "d59ee81b91a1ec51cd870fe69757c0c01549b247cb7e9705d3176c18c02d0de3",
+        "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
         "required": true,
         "expected_stop": "loadModule 返回后 exception",
         "location": "optional"
       },
       "bundle": {
         "role": "reserve",
-        "member_sha256": "a0707a4e67bfe8dd0173958255b8e82a1f2930344b506f44511617bb1843a82f",
-        "collection_sha256": "b57a93b6a9bf0bbb7d412d52b6b060f54476e4cc68ac07ee8b172eee78035d90",
-        "manifest_sha256": "6298987747b8ed9fb0cb5523a6fc0cb40ed8600d634c40474d1b7afef7634013"
+        "member_sha256": "ab0509ee1c2527f7cc97406cc7d5f8135ab898cbb414e1572a6a9c0615549147",
+        "collection_sha256": "aff8d6b39152c6a9ef3e2e4db95f9dc03e6ecf177274731b5a9d0fd3b99b6f78",
+        "manifest_sha256": "8dfcd455f4f3d0a8f51edbaaf835178b64e2b9bebafe58e974105739942411c5"
       },
       "stage": "model",
       "observer": "trace",
@@ -10580,7 +13072,10 @@
           },
           "outcome": "returned",
           "reject_kind": null,
-          "closure": "returned"
+          "closure": "returned",
+          "callsite_id": "cs-1",
+          "callsite_status": "matched",
+          "activation": 1
         }
       ],
       "checkpoints": [
@@ -12060,15 +14555,387 @@
       "row_complete": true,
       "incomplete_reason": null,
       "unknown_reason": "fault-unverified",
-      "handled_faults": [],
+      "handled_faults": [
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        },
+        {
+          "vector": "vector-0",
+          "offset_rel": 36712448,
+          "fault_class": null,
+          "access": null,
+          "function": null,
+          "function_offset": null,
+          "category": null,
+          "known_site": null
+        }
+      ],
       "coverage": [
         "returned",
         "exception"
       ],
       "coverage_sources": [],
       "trust_verified": false,
+      "observation_sha256": "50c578852c6789ba37121fb5fce05174bbb3ebbffc50000c702cff4551b6bd35",
       "stable_sha256": "eee9a077c9a5a498b03d97d7d800e1dd19c8d54d0a9528812b773cfd58159f11",
-      "input_fingerprint": "f3b5f1c85e2ed20618ab2f97b8e69ce9bcc2e54f6ac598ad02866e6ce1afaccc"
+      "input_fingerprint": "58a554a92f33ffe8cbc3ff286c6afd7643d2be51f1a822fb48b87a307e8bcf2d"
     }
   }
 }
