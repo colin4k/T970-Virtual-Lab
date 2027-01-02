@@ -2058,7 +2058,14 @@ def compile_return_probe(work, instruction_at):
     )
     if not record_path.is_file():
         raise RefusedError("input-missing", "kern_trustcache compile record missing")
-    record = read_json(record_path)
+    try:
+        text = record_path.read_text(encoding="utf-8").strip()
+        text = text.removesuffix(",")
+        record = be.load_json_strict(text)
+    except (OSError, ValueError):
+        raise RefusedError("receipt-invalid", "compile record invalid") from None
+    if not isinstance(record, dict):
+        raise RefusedError("receipt-invalid", "compile record invalid")
     args = list(record.get("arguments") or [])
     directory = record.get("directory")
     source = record.get("file")
