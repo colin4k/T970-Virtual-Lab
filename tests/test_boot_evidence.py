@@ -2040,5 +2040,66 @@ def tbe_fault_search():
     }
 
 
+class InterfacePointerAnchor(unittest.TestCase):
+    """BR-5: loadModule through the registered AMFI interface pointer global."""
+
+    def pointer_image(self):
+        sections = [("__TEXT_EXEC", "__text", TEXT_START, TEXT_SIZE)]
+        symbols = [("_load_static_trust_cache", 0x1000, 1)]
+        words = [
+            (0x1000, ADRP_INTERFACE),
+            (0x1004, ADD_INTERFACE),
+            (0x1008, 0xF9400000),  # ldr x0, [x0] : the interface pointer global
+            (0x100C, LDR_FIELD),
+            (0x1010, BLR_WORD),
+        ]
+        return build_macho(sections, symbols, None, words)
+
+    def test_anchor_is_required_for_the_pointer_indirection(self):
+        image = self.pointer_image()
+        with self.assertRaisesRegex(ValueError, "callsite-unresolved"):
+            be.static_load_sites(image, COLLECTION, default_ranges())
+        sites = be.static_load_sites(
+            image, COLLECTION, default_ranges(interface_pointer_rel=INTERFACE_REL)
+        )
+        self.assertEqual(sites["outer_entry"], 0x1000)
+        self.assertEqual(sites["module_entry"], MODULE_ENTRY)
+        self.assertEqual(sites["field_offset"], FIELD_OFFSET)
+        self.assertEqual(
+            [(item["callsite_id"], item["return_rel"]) for item in sites["callsites"]],
+            [("cs-1", 0x1014)],
+        )
+
+    def test_non_interface_global_is_still_refused(self):
+        image = self.pointer_image()
+        with self.assertRaisesRegex(ValueError, "callsite-unresolved"):
+            be.static_load_sites(
+                image,
+                COLLECTION,
+                default_ranges(interface_pointer_rel=INTERFACE_REL + 8),
+            )
+
+
+class OuterReturnedExpectation(unittest.TestCase):
+    """The paired return may be followed by the outer return before the stop."""
+
+    def test_outer_returned_still_proves_an_exception_after_the_return(self):
+        stop = {"outcome": "exception", "category": "other-fault"}
+        self.assertTrue(
+            be.stop_matches("loadModule 返回后 exception", stop, "module-returned")
+        )
+        self.assertTrue(
+            be.stop_matches("loadModule 返回后 exception", stop, "outer-returned")
+        )
+        self.assertFalse(
+            be.stop_matches("loadModule 返回后 exception", stop, "not-entered")
+        )
+        self.assertFalse(
+            be.stop_matches(
+                "loadModule 返回后 exception", {"outcome": "timeout"}, "outer-returned"
+            )
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

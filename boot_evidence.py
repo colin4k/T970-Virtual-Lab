@@ -627,6 +627,8 @@ def _prove_load_sites(data, parsed, instructions, candidate, field_offset, conte
         rel = value[1] - BASE
         if rel in context["interface_sites"]:
             return True
+        if rel == context.get("interface_pointer_rel"):
+            return True
         loaded = _read_u64_at(data, parsed, value[1])
         return loaded == interface_va
     return False
@@ -732,10 +734,18 @@ def static_load_sites(member, collection, ranges):
     interface_sites = (
         set(interface_sites) if isinstance(interface_sites, list) else set()
     )
+    interface_pointer_rel = ranges.get("interface_pointer_rel")
+    if not (
+        isinstance(interface_pointer_rel, int)
+        and not isinstance(interface_pointer_rel, bool)
+        and interface_pointer_rel >= 0
+    ):
+        interface_pointer_rel = None
     context = {
         "defs": defs,
         "interface_rel": interface_rel,
         "interface_sites": interface_sites,
+        "interface_pointer_rel": interface_pointer_rel,
     }
     raw_sites = []
     for rel, word in instructions:
@@ -1995,7 +2005,12 @@ def stop_matches(expected, stop, load_state):
     if expected == "timeout":
         return stop["outcome"] == "timeout"
     if expected == "loadModule 返回后 exception":
-        return stop["outcome"] == "exception" and load_state == "module-returned"
+        # The paired return may be followed by the outer return before the
+        # stop; both load states prove the exception came after the return.
+        return stop["outcome"] == "exception" and load_state in (
+            "module-returned",
+            "outer-returned",
+        )
     raise ValueError("row-invalid: expected_stop " + expected)
 
 

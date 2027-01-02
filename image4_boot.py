@@ -26,6 +26,20 @@ CORE = "com.apple.kec.corecrypto"
 
 GUARD_PANICS = boot_evidence.GUARD_PANICS
 
+# Literal panic formats produced by the guard checks, mapped to the stable
+# category name used by the evidence model.  The table is shared so that the
+# v0.28 summarizer and the v0.29 evidence path never disagree.
+PANIC_CATEGORIES = {
+    b'"AMFI: no /model device tree node!" @%s:%d': "missing-model",
+    b'"AMFI: no protected-data-access device tree node!" @%s:%d': "missing-protected-data-access",
+    b"panic: failed to get product node": "missing-product",
+    b"panic: failed to get manifest properties": "missing-manifest-properties",
+    b"IONVRAMCHRPHandler creation failed\n @%s:%d": "missing-chrp",
+    b"panic: non-sensical crypto hash method: %s": "missing-hash-method",
+    b"amfi interface not available @%s:%d": "missing-amfi",
+    b"image4 interface not available @%s:%d": "missing-image4",
+}
+
 
 def amfi_interface_rel(meta):
     """AMFI interface offset from the build metadata or the manifest checkpoint."""
@@ -310,16 +324,7 @@ def summarize(
             off = r["X00"] - VA
             if 0 <= off < len(binary) and not panic:
                 fmt = binary[off : off + 160].split(b"\0")[0]
-                panic = {
-                    b'"AMFI: no /model device tree node!" @%s:%d': "missing-model",
-                    b'"AMFI: no protected-data-access device tree node!" @%s:%d': "missing-protected-data-access",
-                    b"panic: failed to get product node": "missing-product",
-                    b"panic: failed to get manifest properties": "missing-manifest-properties",
-                    b"IONVRAMCHRPHandler creation failed\n @%s:%d": "missing-chrp",
-                    b"panic: non-sensical crypto hash method: %s": "missing-hash-method",
-                    b"amfi interface not available @%s:%d": "missing-amfi",
-                    b"image4 interface not available @%s:%d": "missing-image4",
-                }.get(fmt)
+                panic = PANIC_CATEGORIES.get(fmt)
         if n in meta["extensions"] or n in (
             REGISTER,
             "image4.return",

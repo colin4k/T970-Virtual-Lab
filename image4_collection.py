@@ -527,7 +527,21 @@ def assemble(reader, source, original, early=False):
     )
 
 
+def return_probe(work, member):
+    """Compile the return ABI probe against this collection's instruction site."""
+    import boot_runs
+
+    data = bytes(member)
+    return boot_runs.compile_return_probe(
+        work, lambda rel: int.from_bytes(data[rel : rel + 4], "little")
+    )
+
+
 def prepare(work, folder, prelink, cache, early=False, *, reuse=None):
     original = pinned(cache, macos265.CACHES["vma2"][-1])
     image = link(work, folder, early, reuse=reuse)
-    return image, assemble(audit.readers(prelink), image.read_bytes(), original, early)
+    member, points, interface, meta = assemble(
+        audit.readers(prelink), image.read_bytes(), original, early
+    )
+    meta = {**meta, "return_abi": return_probe(work, member)}
+    return image, (member, points, interface, meta)

@@ -14,6 +14,7 @@ import test_boot_evidence as tbe
 import boot_evidence as be
 import boot_runs as br
 from boot_evidence import BASE
+from native import PA
 
 INPUTS = (
     ("member", "work", "inputs/kernel.bin", "placeholder"),
@@ -2113,6 +2114,739 @@ class CliEntry(unittest.TestCase):
                 ]
             )
             self.assertEqual(code, 3)
+
+
+PANIC_TEXT = {
+    "missing-product": b"panic: failed to get product node",
+    "missing-manifest-properties": b"panic: failed to get manifest properties",
+    "missing-chrp": b"IONVRAMCHRPHandler creation failed\n @%s:%d",
+    "missing-hash-method": b"panic: non-sensical crypto hash method: %s",
+    "missing-amfi": b"amfi interface not available @%s:%d",
+    "missing-model": b'"AMFI: no /model device tree node!" @%s:%d',
+}
+PANIC_BASE = 0x8000
+AMFI_RETURN = 0x9000
+
+
+def fake_macho(base_va):
+    """Minimal 64-bit Mach-O carrying one __TEXT segment at ``base_va``."""
+    import struct
+
+    return struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0x80000002, 2, 1, 72, 0, 0) + (
+        struct.pack(
+            "<II16sQQQQIIII",
+            0x19,
+            72,
+            b"__TEXT".ljust(16, b"\0"),
+            base_va,
+            0x1000,
+            0,
+            0x1000,
+            5,
+            5,
+            0,
+            0,
+        )
+    )
+
+
+def frame_text(pc, regs):
+    values = {f"X{index:02d}": 0 for index in range(31)}
+    values["SP"] = regs.get("SP", 0)
+    values.update({key: value for key, value in regs.items() if key in values})
+    body = " ".join(f"{key}={value:016x}" for key, value in values.items())
+    return f" PC={pc:016x} {body}\nPSTATE=00000005\n"
+
+
+def fault_text(esr, far, elr):
+    return (
+        "Taking exception 4 [Data Abort] on EC 0x25\n"
+        f" ...with ESR 0x8/{esr:#x}\n...with FAR {far:#x}\n...with ELR {elr:#x}\n"
+    )
+
+
+def fake_serial(sy, mapping):
+    va, pa = mapping
+    entry = sy["__start"] - va + pa
+    args = pa + 0x1000
+    from native import WINDOW
+
+    return (
+        f"DARWINBOOT: ARM64 va={va:#x} pa={pa:#x} args={args:#x} "
+        f"entry={entry:#x} owned={WINDOW:#x}\n"
+        "inputs validated; exiting boot services\n"
+    )
+
+
+class LaunchChain(unittest.TestCase):
+    """AC-R4-82 and AC-R4-83: the real launch path with a process double."""
+
+    ROLES = ("controls", "B0", "reserve")
+
+    def setUp(self):
+        from unittest import mock
+
+        self.patches = []
+        self.td = tempfile.TemporaryDirectory()
+        root = Path(self.td.name)
+        self.roots = make_roots(root)
+        checklist = make_checklist(self.roots)
+        self.checklist_path = root / "checklist.json"
+        self.checklist_path.write_text(json.dumps(checklist))
+        self.receipt_path = root / "receipt.json"
+        self.receipt_path.write_text(json.dumps(make_receipt()))
+        self.mapping = (BASE + 0x4000, PA + 0x4000)
+        self.collections = {role: self.collection_image(role) for role in self.ROLES}
+        self.members = {
+            role: ("member-" + role).encode() + bytes(80) for role in self.ROLES
+        }
+        self.bundle_dir = root / "bundles"
+        self.contexts = {}
+        for role in self.ROLES:
+            folder = self.bundle_dir / role
+            folder.mkdir(parents=True)
+            (folder / "member.macho").write_bytes(self.members[role])
+            (folder / "collection.macho").write_bytes(self.collections[role])
+            self.contexts[role] = {
+                "manifest": {
+                    "manifest_sha256": "9" * 64,
+                    "checkpoints": {"amfi.return": AMFI_RETURN},
+                    "collection": {"extensions": ["com.example.ext"]},
+                },
+                "member": self.members[role],
+                "collection": self.collections[role],
+                "member_path": str(folder / "member.macho"),
+                "collection_path": str(folder / "collection.macho"),
+                "role": role,
+                "member_sha256": sha(self.members[role]),
+                "collection_sha256": sha(self.collections[role]),
+                "manifest_sha256": "9" * 64,
+            }
+        self.sy = self.make_sy()
+        self.resolved = {
+            role: {
+                "rules": tbe.RULES,
+                "abi": tbe.ABI,
+                "sites": tbe.SITES,
+                "container": be.parse_cache_container(b"", "unknown"),
+                "observed_points": None,
+            }
+            for role in self.ROLES
+        }
+        self.matrix = br.freeze_matrix(
+            1000, callsites={role: tbe.SITES["callsites_sha256"] for role in self.ROLES}
+        )
+        self.bundles = {
+            role: {
+                "member_sha256": self.contexts[role]["member_sha256"],
+                "collection_sha256": self.contexts[role]["collection_sha256"],
+                "manifest_sha256": "9" * 64,
+                "role": role,
+            }
+            for role in self.ROLES
+        }
+        self.calls = []
+        self.stage = None
+        self.session_dir = root / "session"
+        self.plan = self.default_plan
+        self.launch_error = None
+        self.skip_seed = False
+        self.by_image = {bytes(item): role for role, item in self.collections.items()}
+        self.install(mock)
+
+    def tearDown(self):
+        for item in self.patches:
+            item.stop()
+        self.td.cleanup()
+
+    def install(self, mock):
+        def keep(patcher):
+            self.patches.append(patcher)
+            return patcher.start()
+
+        def identify(path, case, extra=()):
+            del case, extra
+            role = next(
+                r for r in self.ROLES if str(path).endswith(f"{r}/member.macho")
+            )
+            return dict(self.sy), {"sha256": self.contexts[role]["member_sha256"]}
+
+        def launch(
+            work,
+            case,
+            binary,
+            watch,
+            seconds,
+            *,
+            adt_extra=None,
+            through_faults=False,
+            observe=None,
+            tolerant=False,
+            status=None,
+            after_entry_seconds=None,
+            on_launch=None,
+        ):
+            del work, case, through_faults, observe, tolerant, on_launch
+            role = self.by_image[bytes(binary)]
+            runs = self.session_dir / "runs"
+            started = len(list(runs.glob("*.started.json"))) if runs.is_dir() else 0
+            self.calls.append(
+                {
+                    "role": role,
+                    "seconds": seconds,
+                    "after": after_entry_seconds,
+                    "started_files": started,
+                    "watch": len(watch),
+                }
+            )
+            if self.launch_error is not None:
+                raise ValueError(self.launch_error)
+            if adt_extra is not None and not self.skip_seed:
+                seed = os.urandom(16)
+                block = b"random-seed".ljust(32, b"\0") + (16).to_bytes(4, "little")
+                adt_extra(block + seed)
+            specs, fault, updates = self.plan(role, self.stage, after_entry_seconds)
+            text = self.build_trace(watch, specs, fault)
+            if status is not None:
+                status.update(
+                    {
+                        "mode": "normal",
+                        "total_limit_seconds": seconds,
+                        "after_entry_limit_seconds": after_entry_seconds or 75.0,
+                        "started": False,
+                        "stop_seen": False,
+                        "timed_out": False,
+                        "entry_timed_out": False,
+                        "trace_limit": False,
+                        "early_exit": False,
+                        "elapsed_seconds": 1.0,
+                    }
+                )
+                status.update(updates)
+            serial = (
+                fake_serial(self.sy, self.mapping)
+                if status and status.get("started")
+                else ""
+            )
+            return serial, text, {"case": "scaled"}
+
+        keep(mock.patch.object(br.boot, "identify", identify))
+        keep(mock.patch.object(br.boot, "launch", launch))
+        keep(mock.patch.object(br.image4_boot, "checkpoints", lambda *a, **k: {}))
+        keep(mock.patch.object(br.image4_boot, "bank", lambda work: []))
+        keep(
+            mock.patch.object(
+                br.image4_boot,
+                "extend_tree",
+                lambda data, stage, props: self.set_stage(stage) or data,
+            )
+        )
+
+    def set_stage(self, stage):
+        self.stage = stage
+
+    def remember_stage(self, stage):
+        self.stage = stage
+
+    def collection_image(self, role):
+        import struct
+
+        image = bytearray(fake_macho(self.mapping[0]))
+        image.extend(
+            b"\0" * (PANIC_BASE + 0x100 * len(PANIC_TEXT) + 0x100 - len(image))
+        )
+        image.extend(b"collection-" + role.encode())
+        struct.pack_into("<I", image, tbe.IOKIT_SITE, tbe.IOKIT_OPCODE)
+        struct.pack_into("<I", image, tbe.SEARCH_SITE, tbe.SEARCH_OPCODE)
+        image[0x80 : 0x80 + 20] = b"unregistered panic\0\0"
+        for index, name in enumerate(sorted(PANIC_TEXT)):
+            offset = PANIC_BASE + 0x100 * index
+            text = PANIC_TEXT[name] + b"\0"
+            image[offset : offset + len(text)] = text
+        return bytes(image)
+
+    def make_sy(self):
+        sy = {}
+        for index, name in enumerate(br.boot.POINTS + br.boot.TARGETS):
+            sy[name] = BASE + 0x20000 + 4 * index
+        sy["__start"] = BASE + 0x100000
+        return sy
+
+    def panic_offset(self, name):
+        return PANIC_BASE + 0x100 * sorted(PANIC_TEXT).index(name)
+
+    def build_trace(self, watch, specs, fault):
+        parts = []
+        for name, offset_rel, regs in specs:
+            if name == "_fault_":
+                parts.append(fault_text(*regs))
+                continue
+            address = None
+            for addr, label in watch.items():
+                if label == name and (offset_rel is None or addr - BASE == offset_rel):
+                    address = addr
+                    break
+            self.assertIsNotNone(address, name)
+            parts.append(frame_text(address, regs))
+        if fault is not None:
+            parts.append(fault_text(*fault))
+        return "".join(parts)
+
+    def fault_spec(self, esr, far, elr):
+        return ("_fault_", None, (esr, far, elr))
+
+    def guard(self, name):
+        return (
+            [("_panic", None, {"X00": BASE + self.panic_offset(name)})],
+            None,
+            {"started": True, "timed_out": False},
+        )
+
+    def default_plan(self, role, stage, after_entry_seconds):
+        panic_of = {
+            "base": "missing-product",
+            "product": "missing-manifest-properties",
+            "options": "missing-chrp",
+            "nvram": "missing-hash-method",
+            "sha384": "missing-amfi",
+        }
+        if role == "controls" and stage in panic_of:
+            return self.guard(panic_of[stage])
+        if role == "controls" and stage == "manifest":
+            return (
+                [
+                    self.fault_spec(0x96000005, 0, BASE + tbe.IOKIT_SITE),
+                    ("vector-0", None, {"X00": 0}),
+                ],
+                None,
+                {"started": True, "timed_out": False},
+            )
+        if role == "B0" and stage == "sha384":
+            return self.guard("missing-model")
+        if role == "B0" and stage == "model" and after_entry_seconds == 1.0:
+            return (
+                [("_load_static_trust_cache", tbe.OUTER_START, {"X30": BASE + 0x1184})],
+                None,
+                {"started": True, "timed_out": True},
+            )
+        if role == "B0" and stage == "model":
+            specs = [
+                ("amfi.return", AMFI_RETURN, {}),
+                ("_load_static_trust_cache", tbe.OUTER_START, {"X30": BASE + 0x1184}),
+                (
+                    be.MODULE_ENTRY_NAME,
+                    tbe.MODULE_ENTRY,
+                    {"X30": BASE + tbe.MODULE_RETURN, "SP": tbe.ENTRY_SP},
+                ),
+                self.fault_spec(0x96000005, 0x33000009, BASE + tbe.SEARCH_SITE),
+                ("vector-0", None, {"X19": 0x33000000}),
+                ("_panic", None, {"X00": BASE + 0x80}),
+            ]
+            return specs, None, {"started": True, "timed_out": False}
+        if role == "reserve" and stage == "model":
+            specs = [
+                ("amfi.return", AMFI_RETURN, {}),
+                ("_load_static_trust_cache", tbe.OUTER_START, {"X30": BASE + 0x1184}),
+                (
+                    be.MODULE_ENTRY_NAME,
+                    tbe.MODULE_ENTRY,
+                    {"X30": BASE + tbe.MODULE_RETURN, "SP": tbe.ENTRY_SP},
+                ),
+                (
+                    be.MODULE_RETURN_NAME,
+                    tbe.MODULE_RETURN,
+                    {"X30": BASE + tbe.MODULE_RETURN, "SP": tbe.ENTRY_SP, "X00": 0},
+                ),
+                ("outer.return", 0x1184, {"X30": BASE + 0x1184, "SP": tbe.ENTRY_SP}),
+                self.fault_spec(0x9600004F, 0x1000, BASE + tbe.SEARCH_SITE),
+                ("vector-0", None, {"X19": 0x33000000}),
+            ]
+            return specs, None, {"started": True, "timed_out": False}
+        raise AssertionError((role, stage, after_entry_seconds))
+
+    def run_one(self, **kwargs):
+        with br._launch_environment(self.roots["work"]):
+            observation = br._prepare_roles(
+                self.contexts, self.resolved, self.roots["work"]
+            )
+        for role, prepared in observation.items():
+            self.resolved[role]["observed_points"] = list(prepared["observed_points"])
+        launcher = br._private_row_launcher(
+            self.contexts, self.resolved, observation, self.roots["work"]
+        )
+        return br.run_session(
+            self.matrix,
+            self.bundles,
+            self.roots,
+            self.session_dir,
+            make_receipt(),
+            make_checklist(self.roots),
+            {"resolved_roles": self.resolved},
+            launcher,
+            project_base_sha=PROJECT_BASE,
+            experiment_commit=EXPERIMENT,
+            **kwargs,
+        )
+
+    def test_matrix_session_with_a_process_double(self):
+        session = self.run_one()
+        self.assertEqual(session["exit_code"], 0)
+        self.assertEqual(session["completed"], 10)
+        self.assertEqual(
+            session["coverage"], ["returned", "rejected", "exception", "timeout"]
+        )
+        self.assertEqual(session["coverage_missing"], [])
+        self.assertEqual(session["coverage_sources"], ["guard-panic"])
+        self.assertEqual(session["tc_return"], "not-observed")
+        self.assertEqual(len(self.calls), 10)
+        self.assertTrue(all(call["watch"] > 40 for call in self.calls))
+        self.assertEqual(
+            [call["started_files"] for call in self.calls], list(range(1, 11))
+        )
+        runs = session["runs"]
+        self.assertEqual(len({run["run_id"] for run in runs}), 10)
+        for key in ("process_launch_id", "seed_sha256", "trace_sha256"):
+            values = [run["private"][key] for run in runs]
+            self.assertTrue(
+                all(isinstance(value, str) and len(value) == 64 for value in values)
+            )
+            self.assertEqual(len(set(values)), 10)
+        by_row = {run["row_id"]: run for run in runs}
+        for row_id in (
+            "ctl-base",
+            "ctl-product",
+            "ctl-options",
+            "ctl-nvram",
+            "ctl-sha384",
+            "b0-sha384",
+        ):
+            self.assertEqual(
+                by_row[row_id]["stop"]["category"] in PANIC_TEXT, True, row_id
+            )
+            self.assertEqual(by_row[row_id]["coverage"], ["rejected"], row_id)
+        self.assertEqual(by_row["ctl-manifest"]["coverage"], ["exception"])
+        self.assertEqual(by_row["ctl-manifest"]["stop"]["category"], "null-iokit-node")
+        self.assertEqual(by_row["b0-model"]["coverage"], ["exception"])
+        self.assertEqual(by_row["b0-model"]["load_state"], "module-called")
+        self.assertEqual(by_row["b0-model"]["outer_status"], "not-returned")
+        self.assertEqual(by_row["b0-model-short"]["coverage"], ["timeout"])
+        self.assertEqual(by_row["rsv-model"]["coverage"], ["returned", "exception"])
+        self.assertEqual(by_row["rsv-model"]["load_state"], "outer-returned")
+        self.assertEqual(by_row["rsv-model"]["calls"][0]["callsite_id"], "cs-1")
+        self.assertEqual(by_row["rsv-model"]["calls"][0]["outcome"], "returned")
+
+    def test_private_ids_not_fabricated_without_a_launch_trace(self):
+        self.skip_seed = True
+
+        def plan(role, stage, after):
+            del role, stage, after
+            return (
+                [],
+                None,
+                {"started": False, "timed_out": True, "entry_timed_out": True},
+            )
+
+        self.plan = plan
+        session = self.run_one()
+        self.assertEqual(session["exit_code"], 4)
+        self.assertEqual(len(session["runs"]), 10)
+        for run in session["runs"]:
+            self.assertEqual(run["state"], "finished")
+            self.assertEqual(run["incomplete_reason"], "before-entry-timeout")
+            self.assertIsNone(run["private"]["seed_sha256"])
+            self.assertIsNone(run["private"]["trace_sha256"])
+            self.assertIsInstance(run["private"]["process_launch_id"], str)
+
+    def test_launch_failure_keeps_evidence(self):
+        self.launch_error = "boom"
+        session = self.run_one()
+        self.assertEqual(session["exit_code"], 4)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(session["runs"]), 1)
+        run = session["runs"][0]
+        self.assertEqual(run["state"], "interrupted")
+        self.assertEqual(run["launch_error"], "ValueError")
+        self.assertIsNone(run["private"]["trace_sha256"])
+        started = list((self.session_dir / "runs").glob("*.started.json"))
+        self.assertEqual(len(started), 1)
+
+    def test_observation_list_needs_every_point(self):
+        code = {"sites": dict(tbe.SITES)}
+        code["sites"].pop("module_entry")
+        with self.assertRaises(br.RefusedError) as caught:
+            br._row_watch(self.sy, self.contexts["controls"], code["sites"])
+        self.assertEqual(caught.exception.reason, "callsite-unobserved")
+        with self.assertRaises(br.RefusedError):
+            br._row_watch(self.sy, self.contexts["controls"], {"outer_entry": 0x1000})
+
+    def test_watch_includes_legacy_checkpoints_and_new_points(self):
+        watch, observed = br._row_watch(self.sy, self.contexts["controls"], tbe.SITES)
+        self.assertIn(AMFI_RETURN, observed)
+        self.assertIn(tbe.OUTER_START, observed)
+        self.assertIn(tbe.MODULE_ENTRY, observed)
+        self.assertIn(tbe.MODULE_RETURN, observed)
+        self.assertEqual(watch[BASE + tbe.MODULE_ENTRY], be.MODULE_ENTRY_NAME)
+        self.assertEqual(watch[BASE + AMFI_RETURN], "amfi.return")
+
+    def test_member_mapping_and_frames(self):
+        self.assertEqual(
+            br._member_mapping(self.collections["B0"]), (BASE + 0x4000, PA + 0x4000)
+        )
+        with self.assertRaises(br.RefusedError):
+            br._member_mapping(b"not a mach-o image at all, really not")
+        serial = fake_serial(self.sy, self.mapping)
+        trace = frame_text(BASE + 0x20000, {"SP": 0x10})
+        rows = br._read_point_frames(
+            serial, trace, {BASE + 0x20000: "first.point"}, self.sy, self.mapping
+        )
+        self.assertEqual([row[0] for row in rows], ["first.point"])
+        from native import PA as _PA
+        from native import VA as _VA
+
+        with self.assertRaises(ValueError):
+            br._read_point_frames(
+                serial, trace, {BASE + 0x20000: "first.point"}, self.sy, (_VA, _PA)
+            )
+        with self.assertRaises(ValueError):
+            br._read_point_frames(serial, trace, {}, self.sy, self.mapping)
+
+    def test_gdbstub_observer_records_point_fields(self):
+        observer = br._PointObserver({}, watch={})
+        observer.breakpoint_names = {BASE + 0x1000: be.MODULE_ENTRY_NAME}
+        observer._last_regs = {
+            "X00": 7,
+            "X30": BASE + tbe.MODULE_RETURN,
+            "SP": 0x8000,
+            "X01": 1,
+        }
+        observer._record_sample({"kind": "breakpoint", "pc": BASE + 0x1000})
+        self.assertEqual(
+            observer.frames,
+            [
+                {
+                    "name": be.MODULE_ENTRY_NAME,
+                    "offset_rel": 0x1000,
+                    "regs": {
+                        "X00": 7,
+                        "X01": 1,
+                        "X19": None,
+                        "X30": BASE + tbe.MODULE_RETURN,
+                        "SP": 0x8000,
+                    },
+                }
+            ],
+        )
+        observer._last_regs = {"X00": None, "X30": None, "SP": None}
+        observer._record_sample(
+            {"kind": "panic", "pc": BASE + 0x2000, "symbol": "_panic"}
+        )
+        self.assertEqual(observer.frames[-1]["name"], "_panic")
+        self.assertIsNone(observer.frames[-1]["regs"]["X30"])
+        observer._record_sample({"kind": "breakpoint", "pc": "bad"})
+        self.assertEqual(len(observer.frames), 2)
+
+
+class FreezeCli(unittest.TestCase):
+    """AC-R4-81: callsites freeze and the three-build matrix binding."""
+
+    def setUp(self):
+        from unittest import mock
+
+        self.patches = []
+        self.td = tempfile.TemporaryDirectory()
+        self.root = Path(self.td.name)
+        self.out = self.root / "callsites.json"
+        self.contexts = {
+            role: {
+                "member_sha256": br.PUBLISHED["controls_member"]
+                if role == "controls"
+                else "1" * 64,
+                "collection_sha256": br.PUBLISHED["controls_collection"]
+                if role == "controls"
+                else "2" * 64,
+                "manifest_sha256": "3" * 64,
+            }
+            for role in ("controls", "B0", "reserve")
+        }
+        self.resolved = {
+            role: {"sites": tbe.SITES} for role in ("controls", "B0", "reserve")
+        }
+        for name, value in (
+            ("private_bundles", lambda *a, **k: self.contexts),
+            ("_private_resolve", lambda *a, **k: self.resolved),
+        ):
+            patcher = mock.patch.object(br, name, value)
+            self.patches.append(patcher)
+            patcher.start()
+
+    def tearDown(self):
+        for item in self.patches:
+            item.stop()
+        self.td.cleanup()
+
+    def base_args(self):
+        return [
+            "--controls",
+            str(self.root / "c"),
+            "--b0",
+            str(self.root / "b"),
+            "--reserve",
+            str(self.root / "r"),
+            "--work",
+            str(self.root / "w"),
+            "--prelink",
+            str(self.root / "p"),
+            "--cache",
+            str(self.root / "ca"),
+        ]
+
+    def test_callsites_freeze_writes_every_role(self):
+        code = br.main(
+            [
+                "freeze",
+                "--group",
+                "callsites",
+                "--out",
+                str(self.out),
+                *self.base_args(),
+            ]
+        )
+        self.assertEqual(code, 0)
+        record = json.loads(self.out.read_text())
+        self.assertEqual(record["kind"], "callsites")
+        self.assertEqual(record["launches"], 0)
+        self.assertEqual(sorted(record["roles"]), ["B0", "controls", "reserve"])
+        for item in record["roles"].values():
+            self.assertEqual(item["callsites_sha256"], tbe.SITES["callsites_sha256"])
+            self.assertEqual(len(item["callsites"]), 1)
+            self.assertEqual(item["outer_returns"], list(tbe.SITES["outer_returns"]))
+        self.assertTrue(record["controls_matches_published"]["member_sha256"])
+        again = br.main(
+            [
+                "freeze",
+                "--group",
+                "callsites",
+                "--out",
+                str(self.out),
+                *self.base_args(),
+            ]
+        )
+        self.assertEqual(again, 2)
+
+    def test_callsites_freeze_requires_every_argument(self):
+        code = br.main(["freeze", "--group", "callsites", "--out", str(self.out)])
+        self.assertEqual(code, 2)
+
+    def test_matrix_freeze_binds_every_build(self):
+        out = self.root / "matrix.json"
+        code = br.main(
+            [
+                "freeze",
+                "--group",
+                "matrix",
+                "--after-entry-short",
+                "1.0",
+                "--out",
+                str(out),
+                *self.base_args(),
+            ]
+        )
+        self.assertEqual(code, 0)
+        matrix = json.loads(out.read_text())
+        self.assertEqual(br.validate_matrix(matrix), [])
+        digests = {row["callsites_sha256"] for row in matrix["rows"]}
+        self.assertEqual(digests, {tbe.SITES["callsites_sha256"]})
+        short = next(row for row in matrix["rows"] if row["row_id"] == "b0-model-short")
+        self.assertEqual(short["limits"]["after_entry_ms"], 1000)
+
+    def test_matrix_freeze_refuses_other_controls(self):
+        self.contexts["controls"]["member_sha256"] = "9" * 64
+        out = self.root / "matrix.json"
+        code = br.main(
+            [
+                "freeze",
+                "--group",
+                "matrix",
+                "--after-entry-short",
+                "0.5",
+                "--out",
+                str(out),
+                *self.base_args(),
+            ]
+        )
+        self.assertEqual(code, 3)
+        self.assertFalse(out.exists())
+
+    def test_matrix_freeze_refuses_incomplete_binding(self):
+        out = self.root / "matrix.json"
+        code = br.main(
+            [
+                "freeze",
+                "--group",
+                "matrix",
+                "--after-entry-short",
+                "0.5",
+                "--out",
+                str(out),
+                "--controls",
+                str(self.root / "c"),
+            ]
+        )
+        self.assertEqual(code, 2)
+        self.assertFalse(out.exists())
+
+
+class AuxChain(unittest.TestCase):
+    """AC-R4-82: the aux entries dispatch through the same launch chain."""
+
+    def test_legacy_planned_counts_stages(self):
+        self.assertEqual(
+            br._aux_entry_planned(
+                ["image4_boot.py", "--stage", "manifest", "--stage", "sha384"]
+            ),
+            2,
+        )
+        self.assertEqual(
+            br._aux_entry_planned(
+                ["image4_boot.py", "--early-amfi", "--stage", "model"]
+            ),
+            1,
+        )
+        self.assertEqual(br._aux_entry_planned(["image4_boot.py"]), 6)
+
+    def test_after_entry_limit_is_milliseconds(self):
+        self.assertEqual(br._aux_short_ms(["x", "--after-entry", "1"]), 1000)
+        self.assertEqual(br._aux_short_ms(["x"]), br.SHORT_MS_MIN)
+        with self.assertRaises(br.UsageError):
+            br._aux_short_ms(["x", "--after-entry", "soon"])
+
+    def test_legacy_entry_runs_in_process(self):
+        from unittest import mock
+
+        seen = {}
+
+        def main(argv):
+            seen["argv"] = list(argv)
+            return 0
+
+        with mock.patch("image4_boot.main", main):
+            code = br._aux_entry_main("image4_boot.py", ["--work", "out/xnu"])
+        self.assertEqual(code, 0)
+        self.assertEqual(seen["argv"], ["--work", "out/xnu"])
+        launcher = br._aux_launcher(
+            "legacy-smoke",
+            ["image4_boot.py", "--stage", "base"],
+            None,
+            None,
+            None,
+            None,
+        )
+        with mock.patch("image4_boot.main", main):
+            self.assertEqual(launcher({"ordinal": 1})["exit_code"], 0)
+
+    def test_calibration_requires_the_frozen_bundles(self):
+        with self.assertRaises(br.RefusedError):
+            br._aux_launcher("calibration", ["image4_boot.py"], ".", None, None, None)
 
 
 if __name__ == "__main__":

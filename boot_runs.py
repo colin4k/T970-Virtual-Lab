@@ -7,10 +7,13 @@ Rejected inputs never create a run and never reach ``started``.
 """
 
 import argparse
+import contextlib
+import glob
 import hashlib
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,6 +22,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import boot_evidence as be
+import image4_boot
+import linked_boot as boot
+import trustcache_boot as tc
+from native import FRAME
 
 SCHEMA_VERSION = be.SCHEMA_VERSION
 
@@ -2411,6 +2418,28 @@ def extension_anchor_ranges(view):
     return result
 
 
+def _interface_pointer_rel(member_bytes):
+    """Relative address of the AMFI interface pointer global, when unique.
+
+    The kernel keeps the registered interface in a read-only-late pointer that
+    starts as NULL, so the loadModule field is reached through that global.
+    Only a single defined symbol supplies the anchor; anything else adds none.
+    """
+    parsed = be._image_layout(member_bytes)
+    if parsed is None:
+        return None
+    values = sorted(
+        {
+            item["value"] - be.BASE
+            for item in be._defined_symbols(parsed)
+            if item["name"] in ("_amfi", "amfi")
+        }
+    )
+    if len(values) != 1 or values[0] < 0:
+        return None
+    return values[0]
+
+
 def static_load_ranges(member_bytes, collection_bytes, view, amfi_interface_rel):
     """Resolve the outer range and the AMFI loadModule relocation."""
     outer = be.function_range(member_bytes, "_load_static_trust_cache")
@@ -2443,6 +2472,7 @@ def static_load_ranges(member_bytes, collection_bytes, view, amfi_interface_rel)
     )
     ranges = {
         "outer": outer,
+        "interface_pointer_rel": _interface_pointer_rel(member_bytes),
         "relocations": [
             {"symbol": target_symbol, "site_rel": site_rel, "target_rel": target_rel}
         ],
@@ -2808,6 +2838,8 @@ def load_bundle_context(bundle_dir):
         "manifest": manifest,
         "member": member,
         "collection": collection,
+        "member_path": str(member_path),
+        "collection_path": str(collection_path),
         "role": manifest.get("role"),
         "member_sha256": member_expected,
         "collection_sha256": collection_expected,
@@ -2907,18 +2939,537 @@ def _private_resolve(work, prelink, cache, contexts):
             raise RefusedError(_refusal_reason(exc), str(exc)) from None
         resolved[role] = {
             "rules": rules,
+            "abi": rules["abi"],
             "sites": sites,
+            "container": _attachment_container(context),
             "probe": probe,
             "anchors": anchors,
             "ranges": ranges,
+            "observed_points": None,
         }
     return resolved
 
 
-def _private_row_launcher(contexts):
+# ------------------------------------------------------- private launches
+
+LLVM_BIN_GLOBS = ("/usr/lib/llvm-*/bin",)
+FRAME_KEYS = ("X00", "X01", "X19", "X30", "SP")
+
+
+def _attachment_container(context):
+    """Describe the attached cache container without trusting its contents."""
+    return be.parse_cache_container(b"", "unknown")
+
+
+def _launch_path(work):
+    """PATH for launch subprocesses: the build tree first, then the host."""
+    derived = tool_environment(work)
+    parts = [item for item in derived.get("PATH", "").split(os.pathsep) if item]
+    for pattern in LLVM_BIN_GLOBS:
+        for directory in sorted(glob.glob(pattern)):
+            if Path(directory).is_dir() and directory not in parts:
+                parts.append(directory)
+    for item in os.environ.get("PATH", "").split(os.pathsep):
+        if item and item not in parts:
+            parts.append(item)
+    return os.pathsep.join(parts)
+
+
+@contextlib.contextmanager
+def _launch_environment(work):
+    """Derive PATH and LD_LIBRARY_PATH for the launch subprocesses.
+
+    The build tree always comes first so the linker and LLVM tools of this
+    round are the ones actually executed; the host directories stay available
+    for QEMU itself.
+    """
+    derived = tool_environment(work)
+    previous = {
+        key: os.environ.get(key) for key in ("PATH", "LD_LIBRARY_PATH", "T970_EFI")
+    }
+    os.environ["PATH"] = _launch_path(work)
+    firmware = Path(work).resolve().parent / "firmware/QEMU_EFI.fd"
+    if (
+        previous["T970_EFI"] is None
+        and firmware.is_file()
+        and file_sha256(firmware) == PUBLISHED["efi_sha256"]
+    ):
+        os.environ["T970_EFI"] = str(firmware)
+    libraries = derived.get("LD_LIBRARY_PATH") or ""
+    current = previous.get("LD_LIBRARY_PATH") or ""
+    combined = os.pathsep.join(item for item in (libraries, current) if item)
+    if combined:
+        os.environ["LD_LIBRARY_PATH"] = combined
+    try:
+        yield
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+OSKEXT_START_RETURN = "oskext.start.return"
+
+
+def _row_watch(sy, context, sites):
+    """Build the production observation list for one frozen bundle.
+
+    The list is the v0.28 checkpoint set plus the new P1 points: every
+    candidate return, the loadModule entry, the outer entry and every outer
+    return point.  A missing or clashing point refuses the whole group before
+    any launch (``callsite-unobserved``).
+    """
+    manifest = context["manifest"]
+    watch = boot.watchpoints(sy)
+    points = {}
+
+    def add(address, name):
+        if not (
+            isinstance(address, int)
+            and not isinstance(address, bool)
+            and address >= 0
+            and name
+        ):
+            raise RefusedError("callsite-unobserved", "bad observation point")
+        existing = watch.get(address)
+        if existing is not None:
+            if existing != name:
+                raise RefusedError("callsite-unobserved", "observation point clash")
+            points[address] = name
+            return
+        watch[address] = name
+        points[address] = name
+
+    try:
+        legacy = image4_boot.checkpoints(sy, context["collection"], {})
+    except ValueError as exc:
+        raise RefusedError("callsite-unobserved", str(exc)) from None
+    for address, name in legacy.items():
+        if name == "module.return":
+            name = OSKEXT_START_RETURN
+        add(address, name)
+    checkpoints = manifest.get("checkpoints") or {}
+    if isinstance(checkpoints, dict):
+        for name, offset in checkpoints.items():
+            if name.startswith("__"):
+                continue
+            if isinstance(offset, int) and not isinstance(offset, bool):
+                add(be.BASE + offset, name)
+
+    def add_rel(rel, name):
+        if not (
+            isinstance(rel, int) and not isinstance(rel, bool) and rel >= 0 and name
+        ):
+            raise RefusedError("callsite-unobserved", "bad observation point")
+        add(be.BASE + rel, name)
+
+    add_rel(sites.get("outer_entry"), be.OUTER_SYMBOL)
+    add_rel(sites.get("module_entry"), be.MODULE_ENTRY_NAME)
+    for item in sites.get("callsites") or []:
+        if not isinstance(item, dict):
+            raise RefusedError("callsite-unobserved", "invalid candidate")
+        add_rel(item.get("return_rel"), be.MODULE_RETURN_NAME)
+    for rel in sites.get("outer_returns") or []:
+        add_rel(rel, be.OUTER_RETURN_NAME)
+    observed = sorted(address - be.BASE for address in points)
+    required = _required_observation_points(sites)
+    if not required.issubset(set(observed)):
+        raise RefusedError("callsite-unobserved", "observation list incomplete")
+    return watch, observed
+
+
+def _prepare_roles(contexts, resolved, work):
+    """Resolve symbols and the observation list for every bundle role."""
+    del work
+    prepared = {}
+    for role, context in contexts.items():
+        member_path = context.get("member_path")
+        if not isinstance(member_path, str) or not Path(member_path).is_file():
+            raise RefusedError("input-missing", "bundle member missing")
+        try:
+            sy, info = boot.identify(Path(member_path), "chained")
+        except ValueError as exc:
+            raise RefusedError("bundle-invalid", str(exc)) from None
+        if info.get("sha256") != context["member_sha256"]:
+            raise RefusedError("digest-mismatch", "bundle member digest mismatch")
+        watch, observed = _row_watch(sy, context, resolved[role]["sites"])
+        prepared[role] = {
+            "sy": sy,
+            "watch": watch,
+            "observed_points": observed,
+            "mapping": _member_mapping(context["collection"]),
+        }
+    return prepared
+
+
+class _PointObserver(tc.GdbStubObserver):
+    """Read-only gdbstub observer recording position, X30, X0 and SP.
+
+    Used only as the documented B-4 fallback; it never writes a register or a
+    memory byte.  Each observation point yields one frame with the program
+    counter position and the recorded registers; a register the stub did not
+    return stays ``None`` and is never fabricated.
+    """
+
+    def __init__(self, manifest, *, binary=None, sy=None, watch=None, meta=None):
+        super().__init__(manifest, binary=binary, sy=sy, watch=watch, meta=meta)
+        self.frames = []
+
+    def read_registers(self):
+        regs = super().read_registers()
+        self._last_regs = regs
+        return regs
+
+    def _record_sample(self, sample):
+        pc = sample.get("pc")
+        if not isinstance(pc, int) or isinstance(pc, bool):
+            return
+        name = self.breakpoint_names.get(pc) or sample.get("symbol")
+        if not isinstance(name, str) or not name:
+            return
+        regs = getattr(self, "_last_regs", None)
+        regs = regs if isinstance(regs, dict) else {}
+        self.frames.append(
+            {
+                "name": name,
+                "offset_rel": pc - be.BASE,
+                "regs": {key: regs.get(key) for key in FRAME_KEYS},
+            }
+        )
+
+    def _handle_stop(self, packet, deadline):
+        before = len(self.samples)
+        outcome = super()._handle_stop(packet, deadline)
+        for sample in self.samples[before:]:
+            if sample.get("kind") in ("breakpoint", "load-static", "panic"):
+                self._record_sample(sample)
+        return outcome
+
+    def _step_over(self, pc, watch_address=None):
+        before = len(self.frames)
+        finished = super()._step_over(pc, watch_address)
+        if finished and len(self.frames) == before:
+            sample = self.samples[-1] if self.samples else None
+            if isinstance(sample, dict) and sample.get("kind") == "panic":
+                self._record_sample(sample)
+        return finished
+
+
+def _seed_digest(tree_bytes):
+    """Digest the launch-specific random seed carried by the ADT tree."""
+    name = b"random-seed".ljust(32, b"\0")
+    index = tree_bytes.find(name)
+    if index >= 0 and index + 36 <= len(tree_bytes):
+        length = int.from_bytes(tree_bytes[index + 32 : index + 36], "little")
+        value = tree_bytes[index + 36 : index + 36 + length]
+        if 0 < length and len(value) == length:
+            return sha256_hex(value)
+    return sha256_hex(tree_bytes)
+
+
+def _fault_regs(rows):
+    return next(
+        (regs for name, regs, _pos in reversed(rows) if name.startswith("vector-")), {}
+    )
+
+
+def _member_mapping(image):
+    """(va, pa) the loader reports for this member: its own __TEXT base."""
+    data = bytes(image)
+    if len(data) < 32 or struct.unpack_from("<I", data, 0)[0] != 0xFEEDFACF:
+        raise RefusedError("bundle-invalid", "member is not a 64-bit Mach-O image")
+    ncmds, sizeofcmds = struct.unpack_from("<II", data, 16)
+    cursor = 32
+    limit = 32 + sizeofcmds
+    if limit > len(data):
+        raise RefusedError("bundle-invalid", "truncated load commands")
+    for _ in range(ncmds):
+        if cursor + 8 > limit:
+            raise RefusedError("bundle-invalid", "truncated load command")
+        cmd, size = struct.unpack_from("<II", data, cursor)
+        if size < 8 or cursor + size > limit:
+            raise RefusedError("bundle-invalid", "invalid load command size")
+        if cmd == 0x19 and size >= 72:
+            name = data[cursor + 8 : cursor + 24].split(b"\0", 1)[0]
+            if name == b"__TEXT":
+                vmaddr = struct.unpack_from("<Q", data, cursor + 24)[0]
+                return vmaddr, vmaddr - (boot.VA - boot.PA)
+        cursor += size
+    raise RefusedError("bundle-invalid", "member has no __TEXT segment")
+
+
+def _image_slice(binary, parsed, relative, length):
+    """Bytes of the member at a BASE-relative address, or None when outside."""
+    if not isinstance(relative, int) or isinstance(relative, bool) or relative < 0:
+        return None
+    offset = be._rel_to_offset(parsed, relative) if parsed is not None else relative
+    if offset < 0 or offset + length > len(binary):
+        return None
+    return binary[offset : offset + length]
+
+
+def _opcode_at(binary, parsed, address):
+    if not isinstance(address, int) or isinstance(address, bool):
+        return None
+    chunk = _image_slice(binary, parsed, address - be.BASE, 4)
+    if chunk is None or len(chunk) != 4:
+        return None
+    return int.from_bytes(chunk, "little")
+
+
+def _panic_record(binary, parsed, frames):
+    """Classify the textual panic that stopped the guest, if any."""
+    for frame in reversed(frames):
+        if frame.get("name") not in ("_panic", "panic_npx"):
+            continue
+        pointer = (frame.get("regs") or {}).get("X00")
+        relative = pointer - be.BASE if isinstance(pointer, int) else None
+        chunk = _image_slice(binary, parsed, relative, 160)
+        inside = chunk is not None
+        text = chunk.split(b"\0")[0] if inside else None
+        category = image4_boot.PANIC_CATEGORIES.get(text) if text else None
+        return {
+            "category": category,
+            "format_ok": category is not None,
+            "entry_ok": inside,
+        }
+    return None
+
+
+def _point_frames(rows, addresses):
+    frames = []
+    for (name, regs, _pos), address in zip(rows, addresses):
+        frames.append(
+            {
+                "name": name,
+                "offset_rel": address - be.BASE,
+                "regs": dict(regs),
+            }
+        )
+    return frames
+
+
+def _read_point_frames(serial, trace, watch, sy, mapping):
+    """Read observation frames using the member's own kernel mapping.
+
+    Same checks as ``linked_boot.read_frames`` except that the expected
+    mapping comes from the member's ``__TEXT`` segment, so a relocated bundle
+    member is accepted while a mismatched one is still refused.
+    """
+    matches = boot.LOADER.findall(serial)
+    if not (len(matches) == 1 and "inputs validated; exiting boot services" in serial):
+        raise ValueError("unconfirmed handoff")
+    va, pa = mapping
+    bva, bpa, args, entry, window = (int(item, 16) for item in matches[0])
+    if (bva, bpa) != (va, pa) or window != boot.WINDOW:
+        raise ValueError("wrong kernel mapping")
+    if entry != sy["__start"] - va + pa or not (pa <= args <= pa + boot.WINDOW - 0x480):
+        raise ValueError("wrong kernel mapping")
+    rows = []
+    for match in FRAME.finditer(trace):
+        pc = int(match[1], 16)
+        if pc not in watch:
+            raise ValueError("unexpected trace point")
+        regs = {
+            key: int(value, 16)
+            for key, value in re.findall(r"(X\d\d|SP)=([0-9a-f]{16})", match[0])
+        }
+        if len(regs) != 32:
+            raise ValueError("incomplete CPU frame")
+        rows.append((watch[pc], regs, match.start()))
+    return rows
+
+
+def _launch_evidence(
+    run_id,
+    binary,
+    sy,
+    watch,
+    observed,
+    serial,
+    trace,
+    launch_status,
+    seed_sha256,
+    mapping,
+    observer=None,
+):
+    """Turn one real launch into the evidence record the model consumes."""
+    parsed = be._image_layout(binary)
+    started = bool(launch_status.get("started"))
+    trace_limit = bool(launch_status.get("trace_limit"))
+    timed_out = bool(
+        launch_status.get("timed_out") or launch_status.get("entry_timed_out")
+    )
+    early_exit = bool(launch_status.get("early_exit"))
+    frames = []
+    rows = []
+    addresses = []
+    parsed_ok = True
+    if observer is not None:
+        frames = list(getattr(observer, "frames", []) or [])
+        parsed_ok = bool(observer.stopped_cleanly) or bool(frames)
+    elif serial and trace:
+        try:
+            rows = _read_point_frames(serial, trace, watch, sy, mapping)
+        except ValueError:
+            rows, parsed_ok = [], False
+        addresses = [int(match[1], 16) for match in FRAME.finditer(trace)]
+        if len(addresses) != len(rows):
+            rows, addresses, parsed_ok = [], [], False
+    elif started:
+        parsed_ok = False
+    panic_index = next(
+        (index for index, row in enumerate(rows) if row[0] in ("_panic", "panic_npx")),
+        None,
+    )
+    cut = panic_index + 1 if panic_index is not None else len(rows)
+    rows = rows[:cut]
+    addresses = addresses[:cut]
+    if rows:
+        frames = _point_frames(rows, addresses)
+    panic = _panic_record(binary, parsed, frames) if frames else None
+    registered_panic = bool(
+        isinstance(panic, dict)
+        and panic.get("format_ok") is True
+        and panic.get("entry_ok") is True
+        and panic.get("category") in be.GUARD_PANICS
+    )
+    fault = None
+    if rows and trace and not registered_panic:
+        if panic_index is None:
+            window = rows
+        elif panic_index == 0:
+            window = []
+        else:
+            window = [
+                *rows[:panic_index],
+                ("_panic", {}, rows[panic_index][2]),
+            ]
+        details = image4_boot.fault_details(trace, window) if window else None
+        if isinstance(details, dict):
+            fault = {
+                **details,
+                "opcode": _opcode_at(binary, parsed, details.get("elr")),
+                "regs": _fault_regs(window or rows),
+            }
+    if observer is not None and panic is None:
+        for sample in getattr(observer, "samples", []) or []:
+            if sample.get("kind") == "panic":
+                panic = _panic_record(
+                    binary,
+                    parsed,
+                    [
+                        {
+                            "name": sample.get("symbol") or "_panic",
+                            "regs": (frames[-1].get("regs") if frames else {}),
+                        }
+                    ],
+                )
+    terminal = fault is not None or panic is not None or timed_out or early_exit
+    status = {
+        "run_id": run_id,
+        "entered_kernel": started,
+        "finished": bool(terminal and not trace_limit),
+        "trace_complete": bool(parsed_ok and not trace_limit),
+        "terminal_record": bool(terminal),
+        "timed_out": timed_out,
+        "before_entry_timeout": bool(timed_out and not started),
+        "early_exit": early_exit,
+        "trace_limit": trace_limit,
+        "interrupted": False,
+        "observed_points": list(observed),
+    }
+    trace_sha = sha256_hex(trace.encode("ascii", "replace")) if trace else None
+    private = {
+        "process_launch_id": sha256_hex(os.urandom(16)),
+        "seed_sha256": (
+            seed_sha256 if isinstance(seed_sha256, str) and seed_sha256 else None
+        ),
+        "trace_sha256": trace_sha,
+        "trace_ref": f"trace-{run_id}" + (f"-{trace_sha[:12]}" if trace_sha else ""),
+    }
+    return {
+        "frames": frames,
+        "fault": fault,
+        "panic": panic,
+        "status": status,
+        "private": private,
+    }
+
+
+def _private_row_launcher(contexts, resolved, observation, work):
+    """Launch one frozen matrix row through ``linked_boot.launch``."""
+
     def launch(row, bundle):
-        raise RuntimeError(
-            "matrix launcher unavailable: admission was the last executed stage"
+        role = bundle["role"]
+        context = contexts.get(role)
+        resolution = resolved.get(role)
+        seen = observation.get(role)
+        if (
+            not isinstance(context, dict)
+            or not isinstance(resolution, dict)
+            or not isinstance(seen, dict)
+        ):
+            raise RefusedError("bundle-invalid", "bundle role missing: " + str(role))
+        binary = context["collection"]
+        limits = row["limits"]
+        seconds = limits["total_ms"] / 1000.0
+        after_seconds = limits["after_entry_ms"] / 1000.0
+        stage = row["stage"]
+        props = image4_boot.bank(work)
+        captured = {}
+
+        def adt_extra(data):
+            captured["seed"] = _seed_digest(data)
+            return image4_boot.extend_tree(data, stage, props)
+
+        observer = None
+        if row.get("observer") == "gdbstub":
+            observer = _PointObserver(
+                context["manifest"],
+                binary=binary,
+                sy=seen["sy"],
+                watch=seen["watch"],
+                meta={
+                    "extensions": (
+                        (context["manifest"].get("collection") or {}).get("extensions")
+                        or []
+                    )
+                },
+            )
+        run_id = str(uuid.uuid4())
+        launch_status = {
+            "total_limit_seconds": seconds,
+            "after_entry_limit_seconds": after_seconds,
+            "mode": "observe" if observer is not None else "normal",
+        }
+        serial, trace, _env = boot.launch(
+            work,
+            "scaled",
+            binary,
+            seen["watch"],
+            seconds,
+            adt_extra=adt_extra,
+            through_faults=True,
+            observe=observer,
+            tolerant=True,
+            status=launch_status,
+            after_entry_seconds=after_seconds,
+        )
+        return _launch_evidence(
+            run_id,
+            binary,
+            seen["sy"],
+            seen["watch"],
+            seen["observed_points"],
+            serial,
+            trace,
+            launch_status,
+            captured.get("seed"),
+            seen["mapping"],
+            observer=observer,
         )
 
     return launch
@@ -2926,6 +3477,7 @@ def _private_row_launcher(contexts):
 
 def _private_decode_evidence(evidence, row, resolved, context):
     """Classify one launched row through the shared evidence model."""
+    del context
     classification = be.classify_run(
         evidence.get("frames") or [],
         evidence.get("fault"),
@@ -2936,6 +3488,52 @@ def _private_decode_evidence(evidence, row, resolved, context):
         row=row,
     )
     return classification
+
+
+def _callsites_record(contexts, resolved):
+    """Read-only candidate set per build, for the callsites freeze."""
+    roles = {}
+    for role in ("controls", "B0", "reserve"):
+        context = contexts.get(role)
+        item = resolved.get(role)
+        if not isinstance(context, dict) or not isinstance(item, dict):
+            raise RefusedError("bundle-invalid", "bundle role missing: " + role)
+        sites = item["sites"]
+        roles[role] = {
+            "member_sha256": context["member_sha256"],
+            "collection_sha256": context["collection_sha256"],
+            "manifest_sha256": context["manifest_sha256"],
+            "callsites_sha256": sites["callsites_sha256"],
+            "outer_entry": sites["outer_entry"],
+            "module_entry": sites["module_entry"],
+            "field_offset": sites["field_offset"],
+            "outer_returns": list(sites["outer_returns"]),
+            "callsites": [dict(candidate) for candidate in sites["callsites"]],
+        }
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "callsites",
+        "matrix_id": MATRIX_ID,
+        "launches": 0,
+        "controls_matches_published": {
+            "member_sha256": roles["controls"]["member_sha256"]
+            == PUBLISHED["controls_member"],
+            "collection_sha256": roles["controls"]["collection_sha256"]
+            == PUBLISHED["controls_collection"],
+        },
+        "roles": roles,
+    }
+
+
+def _require_published_controls(context):
+    """The controls bundle must still be the one published for v0.28."""
+    if (
+        context["member_sha256"] != PUBLISHED["controls_member"]
+        or context["collection_sha256"] != PUBLISHED["controls_collection"]
+    ):
+        raise RefusedError(
+            "digest-mismatch", "controls bundle differs from the published digest"
+        )
 
 
 # ------------------------------------------------------------------ cli
@@ -2961,13 +3559,18 @@ def _build_parser():
     pre.add_argument("--receipt", type=Path)
 
     freeze = sub.add_parser("freeze")
-    freeze.add_argument("--group", choices=("controls", "matrix"), required=True)
+    freeze.add_argument(
+        "--group", choices=("controls", "callsites", "matrix"), required=True
+    )
     freeze.add_argument("--after-entry-short", type=float)
     freeze.add_argument("--out", type=Path)
     freeze.add_argument("--work", type=Path)
     freeze.add_argument("--prelink", type=Path)
     freeze.add_argument("--cache", type=Path)
     freeze.add_argument("--bundle", type=Path)
+    freeze.add_argument("--controls", type=Path)
+    freeze.add_argument("--b0", type=Path)
+    freeze.add_argument("--reserve", type=Path)
 
     run = sub.add_parser("run")
     for name in ("matrix", "work", "prelink", "cache", "session"):
@@ -3050,13 +3653,47 @@ def _dispatch(args):
         atomic_write_json(args.json, record)
         return record["exit_code"]
     if args.command == "freeze":
+        if args.group == "callsites":
+            require(args.out is not None, "--out required for callsites freeze")
+            require(args.out.parent.is_dir(), "output directory missing")
+            for name in ("work", "prelink", "cache", "controls", "b0", "reserve"):
+                require(
+                    getattr(args, name) is not None,
+                    f"callsites evaluation requires --{name}",
+                )
+            contexts = private_bundles(args.controls, args.b0, args.reserve)
+            resolved = _private_resolve(args.work, args.prelink, args.cache, contexts)
+            record = _callsites_record(contexts, resolved)
+            atomic_write_json(args.out, record)
+            return EXIT_OK
         if args.group == "matrix":
             require(args.out is not None, "--out required for matrix freeze")
             require(args.out.parent.is_dir(), "output directory missing")
-            ms = None
-            if args.after_entry_short is not None:
-                ms = round(args.after_entry_short * 1000)
-            matrix = freeze_matrix(ms)
+            require(
+                args.after_entry_short is not None,
+                "--after-entry-short required for the matrix",
+            )
+            ms = round(args.after_entry_short * 1000)
+            callsites = None
+            if any(
+                item is not None
+                for item in (args.controls, args.b0, args.reserve, args.work)
+            ):
+                for name in ("work", "prelink", "cache", "controls", "b0", "reserve"):
+                    require(
+                        getattr(args, name) is not None,
+                        f"matrix binding requires --{name}",
+                    )
+                contexts = private_bundles(args.controls, args.b0, args.reserve)
+                _require_published_controls(contexts["controls"])
+                resolved = _private_resolve(
+                    args.work, args.prelink, args.cache, contexts
+                )
+                callsites = {
+                    role: item["sites"]["callsites_sha256"]
+                    for role, item in resolved.items()
+                }
+            matrix = freeze_matrix(ms, callsites=callsites)
             atomic_write_json(args.out, matrix)
             return EXIT_OK
         if args.work is None or args.prelink is None or args.cache is None:
@@ -3140,9 +3777,14 @@ def _private_run(args):
     if admission["decision"] != "admitted":
         _private_session_refusal(args.session, admission, admission["reason"])
         return EXIT_NOT_RUN
+    contexts = resolved = observation = None
     try:
         contexts = private_bundles(args.controls, args.b0, args.reserve)
         resolved = _private_resolve(args.work, args.prelink, args.cache, contexts)
+        with _launch_environment(args.work):
+            observation = _prepare_roles(contexts, resolved, args.work)
+        for role, prepared in observation.items():
+            resolved[role]["observed_points"] = list(prepared["observed_points"])
     except RefusedError as exc:
         refusal = {
             "schema_version": SCHEMA_VERSION,
@@ -3169,20 +3811,164 @@ def _private_run(args):
         }
         for role, context in contexts.items()
     }
-    record = run_session(
-        matrix,
-        bundles,
-        _private_roots(args.work, args.prelink, args.cache),
-        args.session,
-        receipt,
-        checklist,
-        None,
-        _private_row_launcher(contexts),
-        project_base_sha=args.project_base_sha or _git_head() or "0" * 40,
-        experiment_commit=args.experiment_commit or _git_head() or "0" * 40,
-    )
-    del resolved
+    with _launch_environment(args.work):
+        record = run_session(
+            matrix,
+            bundles,
+            _private_roots(args.work, args.prelink, args.cache),
+            args.session,
+            receipt,
+            checklist,
+            {"resolved_roles": resolved},
+            _private_row_launcher(contexts, resolved, observation, args.work),
+            project_base_sha=args.project_base_sha or _git_head() or "0" * 40,
+            experiment_commit=args.experiment_commit or _git_head() or "0" * 40,
+        )
     return record["exit_code"]
+
+
+def _aux_entry_main(entry, arguments):
+    """Call one allowlisted legacy entry in-process with its own arguments."""
+    if entry == "image4_boot.py":
+        import image4_boot as module
+    elif entry == "trustcache_boot.py":
+        import trustcache_boot as module
+    else:
+        raise UsageError("entry not allowed for aux")
+    code = module.main(list(arguments))
+    return EXIT_OK if code is None else int(code)
+
+
+def _aux_entry_planned(arguments):
+    """Planned launches for a legacy entry: one per profile stage it boots."""
+    stages = [
+        arguments[index + 1]
+        for index, item in enumerate(arguments[:-1])
+        if item == "--stage"
+    ]
+    if stages:
+        return len(stages)
+    return 2 if "--early-amfi" in arguments else 6
+
+
+def _aux_short_ms(arguments):
+    value = _argument_value(arguments, "--after-entry")
+    if value is None:
+        return SHORT_MS_MIN
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise UsageError("invalid after-entry limit") from None
+    return round(seconds * 1000)
+
+
+def _aux_row(row_id, role, stage, after_ms, observer):
+    template = next(item for item in P1_MATRIX_ROWS if item["row_id"] == row_id)
+    return {
+        **template,
+        "bundle_role": role,
+        "stage": stage,
+        "observer": observer,
+        "limits": {"total_ms": DEFAULT_TOTAL_MS, "after_entry_ms": after_ms},
+    }
+
+
+def _aux_launcher(purpose, target, work, contexts, resolved, observation):
+    """Build the aux launcher for the private host.
+
+    ``legacy-smoke`` and ``rebuild`` call the allowlisted legacy entry in
+    process; ``calibration`` and ``diagnostic`` launch the frozen bundle rows
+    through the same ``linked_boot.launch`` path as the matrix.
+    """
+    if purpose in ("legacy-smoke", "rebuild"):
+        arguments = list(target[1:])
+
+        def entry_launcher(request):
+            del request
+            return {"exit_code": _aux_entry_main(target[0], arguments)}
+
+        return entry_launcher
+    if purpose == "calibration":
+        stage = _argument_value(target, "--stage") or "model"
+        after_ms = _aux_short_ms(target)
+        row = _aux_row("b0-model-short", "B0", stage, after_ms, "trace")
+    elif purpose == "diagnostic":
+        name = _argument_value(target, "--row") or "b0-model"
+        after_ms = _aux_short_ms(target) if "--after-entry" in target else 0
+        if after_ms <= 0:
+            after_ms = DEFAULT_AFTER_ENTRY_MS
+        if name == "rsv-model":
+            row = _aux_row("rsv-model", "reserve", "model", after_ms, "gdbstub")
+        else:
+            row = _aux_row("b0-model", "B0", "model", after_ms, "gdbstub")
+    else:
+        raise UsageError("unsupported aux purpose")
+    role = row["bundle_role"]
+    if not isinstance(contexts, dict) or not isinstance(resolved, dict):
+        raise RefusedError("bundle-invalid", "aux launch requires the frozen bundles")
+    launch_row = _private_row_launcher(contexts, resolved, observation, work)
+
+    def row_launcher(request):
+        evidence = launch_row(row, {"role": role})
+        classification = be.classify_run(
+            evidence["frames"],
+            evidence["fault"],
+            evidence["panic"],
+            resolved[role]["sites"],
+            evidence["status"],
+            rules=resolved[role]["rules"],
+            abi=resolved[role]["abi"],
+            row=row,
+        )
+        observation_record = {
+            "schema_version": SCHEMA_VERSION,
+            "kind": "aux_observation",
+            "purpose": purpose,
+            "ordinal": request["ordinal"],
+            "run_id": request["run_id"],
+            "row_id": row["row_id"],
+            "bundle_role": role,
+            "stage": row["stage"],
+            "observer": row["observer"],
+            "limits": row["limits"],
+            "phase": classification["phase"],
+            "load_state": classification["load_state"],
+            "stop": classification["stop"],
+            "calls": classification["calls"],
+            "row_complete": classification["row_complete"],
+            "incomplete_reason": classification["incomplete_reason"],
+            "coverage": be.run_coverage(
+                {
+                    "matrix": True,
+                    "evidence_status": classification["evidence_status"],
+                    "row_complete": classification["row_complete"],
+                    "conflict_reasons": classification.get("conflict_reasons") or [],
+                    "calls": classification["calls"],
+                    "stop": classification["stop"],
+                    "phase": classification["phase"],
+                }
+            ),
+            "private": evidence["private"],
+        }
+        folder = Path(request["out_dir"]) / "observations"
+        folder.mkdir(exist_ok=True)
+        atomic_write_json(folder / f"{request['run_id']}.json", observation_record)
+        entered = bool(evidence["status"].get("entered_kernel"))
+        after_entry = classification["phase"] == "after-entry"
+        if purpose == "calibration":
+            good = (
+                entered
+                and after_entry
+                and (
+                    classification["stop"]["outcome"] == "timeout"
+                    or classification["row_complete"] is True
+                )
+            )
+        else:
+            good = entered and after_entry
+        return {"exit_code": EXIT_OK if good else EXIT_INCOMPLETE}
+
+    return row_launcher
 
 
 def _private_aux(args, target):
@@ -3192,9 +3978,13 @@ def _private_aux(args, target):
     entry = target[0]
     if entry not in AUX_ENTRIES:
         raise UsageError("entry not allowed for aux")
-    planned = (
-        AUX_PLANNED[purpose] if args.planned_launches is None else args.planned_launches
-    )
+    arguments = list(target[1:])
+    if args.planned_launches is not None:
+        planned = args.planned_launches
+    elif purpose == "legacy-smoke":
+        planned = _aux_entry_planned(arguments)
+    else:
+        planned = AUX_PLANNED[purpose]
     require(isinstance(planned, int) and planned >= 0, "invalid planned launches")
     if purpose in AUX_MAX_PER_PURPOSE and planned > AUX_MAX_PER_PURPOSE[purpose]:
         raise UsageError("planned launches exceed the purpose limit")
@@ -3211,15 +4001,20 @@ def _private_aux(args, target):
     checklist, receipt = _private_default_inputs(work, prelink, cache)
     admission = private_preflight(work, prelink, cache, checklist, receipt, None)
     reason = None
+    contexts = resolved = observation = None
     if admission["decision"] != "admitted":
         reason = admission["reason"]
-    else:
+    elif purpose in ("calibration", "diagnostic"):
         controls = _argument_value(target, "--controls") or DEFAULT_CONTROLS
         b0 = _argument_value(target, "--bundle") or "results/p1/B0"
         reserve = _argument_value(target, "--reserve") or "results/p1/reserve"
         try:
             contexts = private_bundles(controls, b0, reserve)
-            _private_resolve(work, prelink, cache, contexts)
+            resolved = _private_resolve(work, prelink, cache, contexts)
+            with _launch_environment(work):
+                observation = _prepare_roles(contexts, resolved, work)
+            for role, prepared in observation.items():
+                resolved[role]["observed_points"] = list(prepared["observed_points"])
         except RefusedError as exc:
             reason = exc.reason
             admission = {
@@ -3239,7 +4034,7 @@ def _private_aux(args, target):
             "kind": "aux",
             "purpose": purpose,
             "entry": entry,
-            "args": list(target[1:]),
+            "args": arguments,
             "status": "not-run",
             "reason": reason,
             "exit_code": EXIT_NOT_RUN,
@@ -3251,9 +4046,20 @@ def _private_aux(args, target):
         atomic_write_json(out_dir / "admission.json", admission)
         atomic_write_json(out_dir / "aux.json", record)
         return EXIT_NOT_RUN
-    raise RuntimeError(
-        "aux launcher unavailable: admission was the last executed stage"
-    )
+    launcher = _aux_launcher(purpose, target, work, contexts, resolved, observation)
+    with _launch_environment(work):
+        record = aux(
+            purpose,
+            entry,
+            arguments,
+            out_dir,
+            _private_roots(work, prelink, cache),
+            receipt,
+            checklist,
+            launcher,
+            planned_launches=planned,
+        )
+    return record["exit_code"]
 
 
 def _missing_launcher(request):
