@@ -2315,6 +2315,12 @@ def fixture_point_list():
         },
         {
             "class": "kernel",
+            "name": "_arm_init",
+            "offset_rel": 0x20040,
+            "owner": "com.apple.kernel",
+        },
+        {
+            "class": "kernel",
             "name": "oskext.start.return",
             "offset_rel": OSKEXT_START_RETURN,
             "owner": "com.apple.kernel",
@@ -3829,8 +3835,12 @@ class ObservationArms(unittest.TestCase):
         more_sequence = br.projection_sequence(frames, extra)
         self.assertEqual(base_sequence, more_sequence)
         self.assertEqual(
-            base_sequence[:2],
-            [["vector-0", 0x20000], ["amfi.return", AMFI_RETURN]],
+            base_sequence,
+            [
+                ["vector-0", 0x20000],
+                ["amfi.return", AMFI_RETURN],
+                ["amfi.load-module", tbe.MODULE_ENTRY],
+            ],
         )
         self.assertNotEqual(
             be.observation_digest(extra), be.observation_digest(fixture_point_list())
@@ -4174,6 +4184,270 @@ class ObservationBinding(unittest.TestCase):
             self.assertEqual(record_saved["status"], "not-run")
             self.assertEqual(record_saved["launches"], 0)
             self.assertFalse((session / "runs").exists())
+
+
+class ObservationCheckDriver(unittest.TestCase):
+    """BR-13: the fixed six-launch control driver with a launch double."""
+
+    def run_check(self, td, *, probe=(0, 0, 0, 0, 0, 0), reference_ok=True):
+        from unittest import mock
+
+        root = Path(td)
+        root.mkdir(parents=True, exist_ok=True)
+        arms = fixture_arms()
+        contexts = {
+            "controls": {
+                "member_sha256": br.PUBLISHED["controls_member"],
+                "collection_sha256": br.PUBLISHED["controls_collection"],
+                "manifest_sha256": "3" * 64,
+                "role": "controls",
+                "member_path": __file__,
+                "collection": b"x",
+                "member": b"y",
+                "manifest": {},
+            }
+        }
+        resolved = {
+            "controls": {
+                "sites": tbe.SITES,
+                "rules": tbe.RULES,
+                "abi": tbe.ABI,
+                "extension_points": fixture_extension_points(),
+            }
+        }
+        points = fixture_point_list()
+        prepared = {
+            "controls": {
+                "observation_sha256": arms["C"]["observation_sha256"],
+                "observation_set": points,
+                "observed_points": [item["offset_rel"] for item in points],
+                "arms": arms,
+                "sy": {},
+                "mapping": (BASE, 0),
+                "watch": {},
+                "addresses": {
+                    item["offset_rel"]: BASE + item["offset_rel"] for item in points
+                },
+            }
+        }
+        launches = []
+
+        def fake_launcher(row, bundle):
+            del row, bundle
+            ordinal = len(launches) + 1
+            arm = br.OBSERVATION_CHECK_ORDER[ordinal - 1]
+            hit = probe[ordinal - 1] if arm != "A" else 0
+            frames = [
+                {"name": "vector-0", "regs": {}, "offset_rel": 0x20000},
+                {"name": EXTENSION_OWNER, "regs": {}, "offset_rel": EXT_ENTRY},
+                {"name": "_arm_init", "regs": {}, "offset_rel": 0x20040},
+                {"name": "amfi.return", "regs": {}, "offset_rel": AMFI_RETURN},
+            ]
+            full = list(frames)
+            if hit:
+                full.append(
+                    {"name": be.MODULE_ENTRY_NAME, "offset_rel": tbe.MODULE_ENTRY}
+                )
+                frames.append(
+                    {"name": be.MODULE_ENTRY_NAME, "offset_rel": tbe.MODULE_ENTRY}
+                )
+            frames.append({"name": "_panic", "regs": {}, "offset_rel": 0x20010})
+            full.append({"name": "_panic", "offset_rel": 0x20010})
+            launches.append(arm)
+            return {
+                "frames": frames,
+                "full_frames": full,
+                "hits": [
+                    {
+                        "name": be.MODULE_ENTRY_NAME,
+                        "offset_rel": tbe.MODULE_ENTRY,
+                        "count": hit,
+                    }
+                ],
+                "fault": None,
+                "panic": {
+                    "category": "missing-product",
+                    "format_ok": True,
+                    "entry_ok": True,
+                    "frame": "panic_npx",
+                },
+                "status": {
+                    "run_id": f"run-{ordinal}",
+                    "entered_kernel": True,
+                    "finished": True,
+                    "trace_complete": True,
+                    "trace_limit": False,
+                    "timed_out": False,
+                    "early_exit": False,
+                },
+                "private": {
+                    "process_launch_id": "a" * 64,
+                    "seed_sha256": "b" * 64,
+                    "trace_sha256": "c" * 64,
+                },
+                "trace_parsed": True,
+            }
+
+        reference = []
+        for index in (1, 2):
+            session_dir = root / f"ref-{index}"
+            (session_dir / "runs").mkdir(parents=True)
+            run_id = f"r4-run-{index}"
+            projected = br.projection_sequence(
+                [
+                    {"name": "vector-0", "offset_rel": 0x20000},
+                    {"name": "_arm_init", "offset_rel": 0x20040},
+                    {"name": "_panic", "offset_rel": 0x20010},
+                ],
+                br._r4_projection_points(fixture_point_list()),
+            )
+            sequence = [
+                {"seq": i, "name": name, "offset_rel": offset}
+                for i, (name, offset) in enumerate(projected)
+            ]
+            if not reference_ok:
+                sequence = sequence[:-1]
+            run = {
+                "run_id": run_id,
+                "session_id": f"r4-session-{index}",
+                "row_id": "ctl-base",
+                "matrix": True,
+                "matrix_sha256": "1" * 64,
+                "row_spec_sha256": "2" * 64,
+                "checkpoints": sequence,
+            }
+            (session_dir / "runs" / f"{run_id}.json").write_text(json.dumps(run))
+            (session_dir / "session.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": "1.0",
+                        "kind": "session",
+                        "session_id": f"r4-session-{index}",
+                        "matrix_sha256": "1" * 64,
+                        "rows": {
+                            "ctl-base": {
+                                "run_id": run_id,
+                                "row_spec_sha256": "2" * 64,
+                                "actual_spec": {},
+                            }
+                        },
+                    }
+                )
+            )
+            reference.append(session_dir)
+        out = root / "check"
+        args = [
+            "aux",
+            "--purpose",
+            "observation-check",
+            "--out",
+            str(out),
+            "--reference-session",
+            str(reference[0]),
+            "--reference-session",
+            str(reference[1]),
+            "--controls",
+            str(root / "c"),
+            "--work",
+            str(root / "w"),
+            "--prelink",
+            str(root / "p"),
+            "--cache",
+            str(root / "ca"),
+        ]
+        with (
+            mock.patch.object(br, "_private_default_inputs", lambda *a, **k: ({}, {})),
+            mock.patch.object(
+                br,
+                "private_preflight",
+                lambda *a, **k: {"decision": "admitted", "items": [], "checks": {}},
+            ),
+            mock.patch.object(
+                br, "load_bundle_context", lambda *a, **k: contexts["controls"]
+            ),
+            mock.patch.object(br, "_private_resolve", lambda *a, **k: resolved),
+            mock.patch.object(br, "_prepare_roles", lambda *a, **k: prepared),
+            mock.patch.object(
+                br, "_private_row_launcher", lambda *a, **k: fake_launcher
+            ),
+            mock.patch.object(br, "_git_head", lambda: OBSERVATION_COMMIT),
+        ):
+            code = br.main(args)
+        return code, out, arms, launches
+
+    def test_neutral_control(self):
+        with tempfile.TemporaryDirectory() as td:
+            code, out, arms, launches = self.run_check(td)
+            self.assertEqual(code, 0)
+            self.assertEqual(launches, list(br.OBSERVATION_CHECK_ORDER))
+            record = json.loads((out / "observation_check.json").read_text())
+            self.assertEqual(record["verdict"], "neutral")
+            self.assertEqual(record["concurrent_reasons"], [])
+            self.assertEqual(record["planned_launches"], 6)
+            self.assertEqual(record["actual_launches"], 6)
+            self.assertEqual(len(record["launches"]), 6)
+            self.assertEqual(
+                record["arm_digests"],
+                {arm: arms[arm]["observation_sha256"] for arm in br.OBSERVATION_ARMS},
+            )
+            for launch in record["launches"]:
+                self.assertTrue(launch["complete"], launch)
+                self.assertEqual(launch["panic_frame"], "panic_npx")
+                self.assertTrue(launch["expected_stop"])
+                self.assertEqual(
+                    launch["observation_sha256"],
+                    arms[launch["arm"]]["observation_sha256"],
+                )
+            probe_hits = [item["probe_hits"] for item in record["launches"]]
+            self.assertEqual(probe_hits, ["not-observed", 0, 0, 0, 0, "not-observed"])
+            self.assertEqual(
+                record["check_record_sha256"],
+                be.canonical_digest(
+                    {k: v for k, v in record.items() if k != "check_record_sha256"}
+                ),
+            )
+            aux = json.loads((out / "aux.json").read_text())
+            self.assertEqual(aux["purpose"], "observation-check")
+            self.assertEqual(aux["planned_launches"], 6)
+            self.assertEqual(aux["actual_launches"], 6)
+            self.assertEqual(aux["verdict"], "neutral")
+            self.assertEqual(
+                json.loads((out / "admission.json").read_text())["decision"], "admitted"
+            )
+            self.assertEqual(len(list((out / "runs").glob("*.started.json"))), 6)
+
+    def test_probe_hit_is_not_neutral_and_refused_later(self):
+        with tempfile.TemporaryDirectory() as td:
+            code, out, arms, _ = self.run_check(td, probe=(0, 0, 0, 1, 0, 0))
+            self.assertEqual(code, 4)
+            record = json.loads((out / "observation_check.json").read_text())
+            self.assertEqual(record["verdict"], "probe-point-hit")
+            self.assertEqual(record["exit_code"], 4)
+            self.assertTrue(
+                br.observation_check_problems(
+                    record,
+                    None,
+                    arms,
+                    {
+                        "experiment_commit": OBSERVATION_COMMIT,
+                        "qemu_version": br.PUBLISHED["qemu"],
+                        "bundle": {
+                            "role": "controls",
+                            "member_sha256": br.PUBLISHED["controls_member"],
+                            "collection_sha256": br.PUBLISHED["controls_collection"],
+                            "manifest_sha256": "3" * 64,
+                        },
+                    },
+                )
+            )
+
+    def test_reference_mismatch_is_cause_unconfirmed(self):
+        with tempfile.TemporaryDirectory() as td:
+            code, out, _arms, _ = self.run_check(td, reference_ok=False)
+            self.assertEqual(code, 4)
+            record = json.loads((out / "observation_check.json").read_text())
+            self.assertEqual(record["verdict"], "cause-unconfirmed")
+            self.assertFalse(record["r4_matches"])
 
 
 if __name__ == "__main__":

@@ -3781,12 +3781,12 @@ def projection_sequence(frames, points):
     for frame in frames or []:
         if not isinstance(frame, dict):
             continue
+        if frame.get("name") in be.PANIC_FRAMES:
+            break
         offset = canonical_offset(frame.get("offset_rel"))
         if offset not in names:
             continue
         sequence.append([names[offset], offset])
-        if frame.get("name") in be.PANIC_FRAMES:
-            break
     return sequence
 
 
@@ -4880,9 +4880,9 @@ def _private_observation_check(args):
         atomic_write_json(out_dir / "aux.json", record)
         return EXIT_NOT_RUN
     arms = prepared["controls"]["arms"]
-    row = _aux_row("ctl-base", "controls", "base", DEFAULT_AFTER_ENTRY_MS, "trace")
+    template = next(item for item in P1_MATRIX_ROWS if item["row_id"] == "ctl-base")
     row_spec = freeze_row(
-        row,
+        template,
         None,
         resolved["controls"]["sites"].get("callsites_sha256"),
         prepared["controls"]["observation_sha256"],
