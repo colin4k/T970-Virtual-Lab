@@ -2767,6 +2767,11 @@ def _private_default_inputs(work, prelink, cache):
     return checklist, receipt
 
 
+def _refusal_reason(exc):
+    reason = str(exc).split(":", 1)[0].strip()
+    return reason if reason in ADMISSION_REASONS else "abi-invalid"
+
+
 def _private_session_refusal(session_dir, admission, reason):
     session_dir = Path(session_dir)
     session_dir.mkdir(parents=True)
@@ -2797,11 +2802,13 @@ def _private_resolve(work, prelink, cache, contexts):
         work,
         lambda rel: int.from_bytes(controls["collection"][rel : rel + 4], "little"),
     )
-    view = _load_fixed_cache(prelink, cache)
-    anchors = extension_anchor_ranges(view)
+    try:
+        view = _load_fixed_cache(prelink, cache)
+        anchors = extension_anchor_ranges(view)
+    except ValueError as exc:
+        raise RefusedError(_refusal_reason(exc), str(exc)) from None
     resolved = {}
     for role, context in contexts.items():
-        rules = be.resolve_rules_from_anchors(probe, anchors, context["member_sha256"])
         manifest = context["manifest"]
         interface_rel = manifest.get("amfi_interface_rel")
         if not isinstance(interface_rel, int):
@@ -2809,12 +2816,18 @@ def _private_resolve(work, prelink, cache, contexts):
             interface_rel = checkpoints.get("__amfi_interface__")
         if not isinstance(interface_rel, int):
             raise RefusedError("abi-invalid", "missing interface source")
-        ranges = static_load_ranges(
-            context["member"], context["collection"], view, interface_rel
-        )
-        sites = be.static_load_sites(
-            context["member"], context["collection"], ranges["ranges"]
-        )
+        try:
+            rules = be.resolve_rules_from_anchors(
+                probe, anchors, context["member_sha256"]
+            )
+            ranges = static_load_ranges(
+                context["member"], context["collection"], view, interface_rel
+            )
+            sites = be.static_load_sites(
+                context["member"], context["collection"], ranges["ranges"]
+            )
+        except ValueError as exc:
+            raise RefusedError(_refusal_reason(exc), str(exc)) from None
         resolved[role] = {
             "rules": rules,
             "sites": sites,
