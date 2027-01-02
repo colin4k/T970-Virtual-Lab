@@ -2101,5 +2101,188 @@ class OuterReturnedExpectation(unittest.TestCase):
         )
 
 
+class R5StopAttribution(unittest.TestCase):
+    """AC-R5-84 to AC-R5-88 and AC-R5-95: X25 to X29 and X36."""
+
+    def panic(self, name, frame="panic_npx"):
+        return {
+            "category": name,
+            "format_ok": True,
+            "entry_ok": True,
+            "frame": frame,
+        }
+
+    def generic(self):
+        return {
+            "category": None,
+            "format_ok": False,
+            "entry_ok": True,
+            "frame": "_panic",
+        }
+
+    def run_case(self, frames, fault, panic, row, status=None):
+        return evaluate(frames, fault, panic, status or status_default(), row)
+
+    def test_x25_first_panic_frame_decides(self):
+        frames = [
+            {"name": "panic_npx", "regs": {"X00": 1}, "offset_rel": 0x200},
+            {"name": "_panic", "regs": {"X00": 2}, "offset_rel": 0x210},
+        ]
+        for name in (
+            "missing-product",
+            "missing-manifest-properties",
+            "missing-hash-method",
+        ):
+            result = self.run_case(
+                frames,
+                None,
+                self.panic(name),
+                row_spec("none", name, "n/a"),
+            )
+            self.assertEqual(result["stop"]["outcome"], "rejected", name)
+            self.assertEqual(result["stop"]["category"], name, name)
+            self.assertTrue(result["row_complete"], name)
+            self.assertEqual(
+                be.run_coverage({"matrix": True, **result}), ["rejected"], name
+            )
+
+    def test_x26_without_panic_npx_frame_is_unregistered(self):
+        frames = [{"name": "_panic", "regs": {"X00": 2}, "offset_rel": 0x210}]
+        result = self.run_case(
+            frames,
+            None,
+            self.generic(),
+            row_spec("none", "missing-product", "n/a"),
+        )
+        self.assertEqual(result["stop"]["outcome"], "unknown")
+        self.assertEqual(result["stop"]["reason"], "panic-unregistered")
+        self.assertEqual(result["incomplete_reason"], "expectation-mismatch")
+        self.assertFalse(result["row_complete"])
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+
+    def test_x27_handled_fault_is_not_the_stop(self):
+        frames = [
+            {"name": "vector-0", "regs": {"X19": 0x4000}, "offset_rel": 0x100},
+            {"name": "_sleh_synchronous", "regs": {}, "offset_rel": 0x120},
+            {"name": "_PE_init_platform", "regs": {}, "offset_rel": 0x140},
+            {"name": "_panic", "regs": {"X00": 2}, "offset_rel": 0x210},
+        ]
+        result = self.run_case(
+            frames,
+            fault_search(),
+            self.generic(),
+            row_spec("none", "exception", "n/a"),
+        )
+        self.assertEqual(result["stop"]["outcome"], "unknown")
+        self.assertEqual(result["stop"]["reason"], "panic-unregistered")
+        self.assertEqual(len(result["handled_faults"]), 1)
+        self.assertEqual(result["handled_faults"][0]["vector"], "vector-0")
+        self.assertEqual(result["handled_faults"][0]["offset_rel"], 0x100)
+        self.assertEqual(result["incomplete_reason"], "expectation-mismatch")
+        self.assertFalse(result["row_complete"])
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+
+    def test_x28_direct_panic_after_fault_is_exception(self):
+        frames = [
+            {"name": "vector-0", "regs": {"X00": 0}, "offset_rel": 0x100},
+            {"name": "_sleh_synchronous", "regs": {}, "offset_rel": 0x120},
+            {"name": "_panic", "regs": {"X00": 2}, "offset_rel": 0x210},
+        ]
+        result = self.run_case(
+            frames,
+            fault_iokit(),
+            self.generic(),
+            row_spec("none", "null-iokit-node", "required", row_id="ctl-manifest"),
+        )
+        self.assertEqual(result["stop"]["outcome"], "exception")
+        self.assertEqual(result["stop"]["category"], "null-iokit-node")
+        self.assertTrue(result["stop"]["known_site"])
+        self.assertEqual(result["handled_faults"], [])
+        self.assertTrue(result["row_complete"])
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), ["exception"])
+
+    def test_x29_registration_without_entry_frame(self):
+        for register, entry in (
+            ("_img4_interface_register", "com.apple.security.AppleImage4"),
+            ("_amfi_interface_register", "com.apple.driver.AppleMobileFileIntegrity"),
+        ):
+            frames = [{"name": register, "regs": {}, "offset_rel": 0x300}]
+            result = self.run_case(
+                frames,
+                None,
+                None,
+                row_spec("none", "missing-product", "n/a"),
+            )
+            self.assertEqual(result["first_hit"], "B-3b", register)
+            self.assertEqual(result["incomplete_reason"], "observation-gap")
+            self.assertEqual(result["evidence_status"], "incomplete")
+            self.assertEqual(result["action"], "stop-and-report")
+            self.assertTrue(result["stop_session"])
+            self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+            frames = [
+                {"name": entry, "regs": {}, "offset_rel": 0x2F0},
+                {"name": register, "regs": {}, "offset_rel": 0x300},
+            ]
+            result = self.run_case(
+                frames,
+                None,
+                self.panic("missing-product"),
+                row_spec("none", "missing-product", "n/a"),
+            )
+            self.assertNotEqual(
+                result["incomplete_reason"], "observation-gap", register
+            )
+            self.assertTrue(result["row_complete"], register)
+
+    def test_x36_observation_gap_with_missing_private_id(self):
+        frames = [{"name": "_amfi_interface_register", "regs": {}}]
+        status = status_default(private_id_missing=["process_launch_id"])
+        result = self.run_case(
+            frames,
+            None,
+            None,
+            row_spec("none", "missing-product", "n/a"),
+            status=status,
+        )
+        self.assertEqual(result["first_hit"], "B-3b")
+        self.assertEqual(result["incomplete_reason"], "observation-gap")
+        self.assertEqual(result["private_id_missing"], ["process_launch_id"])
+        self.assertEqual(result["action"], "stop-and-report")
+        self.assertTrue(result["stop_session"])
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+
+        status = status_default(private_id_missing=["process_launch_id"])
+        result = self.run_case(
+            [],
+            None,
+            self.panic("missing-product"),
+            row_spec("none", "missing-product", "n/a"),
+            status=status,
+        )
+        self.assertEqual(result["first_hit"], "private-id-missing")
+        self.assertEqual(result["incomplete_reason"], "private-id-missing")
+        self.assertEqual(result["private_id_missing"], ["process_launch_id"])
+        self.assertEqual(result["action"], "stop-and-report")
+        self.assertFalse(result["row_complete"])
+        self.assertEqual(be.run_coverage({"matrix": True, **result}), [])
+
+        status = status_default(
+            private_id_missing=[
+                "process_launch_id",
+                "seed_sha256",
+                "trace_sha256",
+            ]
+        )
+        result = self.run_case(
+            [],
+            None,
+            self.panic("missing-product"),
+            row_spec("none", "missing-product", "n/a"),
+            status=status,
+        )
+        self.assertEqual(result["incomplete_reason"], "private-id-missing")
+        self.assertEqual(len(result["private_id_missing"]), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,6 +36,25 @@ FAULT_CLASSES = ("null-iokit-node", "static-cache-search-fault")
 
 COVERAGE_CATEGORIES = ("returned", "rejected", "exception", "timeout")
 
+# BR-12: observation set classes and the three observation-neutrality arms.
+OBSERVATION_CLASSES = (
+    "kernel",
+    "extension-entry",
+    "extension-return",
+    "guard-panic",
+    "p1-call",
+)
+ARM_NAMES = ("A", "B", "C")
+PROBE_POINT_NAME = MODULE_ENTRY_NAME
+PANIC_FRAMES = ("_panic", "panic_npx")
+# BR-4/B-3b: the synchronous exception handler is not an observation that
+# proves a fault was recovered; registration frames need their entry frame.
+EXCEPTION_HANDLERS = ("_sleh_synchronous",)
+REGISTER_REQUIRES = {
+    "_img4_interface_register": "com.apple.security.AppleImage4",
+    "_amfi_interface_register": "com.apple.driver.AppleMobileFileIntegrity",
+}
+
 # BR-6: events that can only occur after control flow returned from the call.
 RETURN_AFTER_EVENTS = (
     "caller.resume",
@@ -248,7 +267,161 @@ def matrix_digest(matrix):
         "matrix-invalid",
     )
     ordered = sorted(rows, key=lambda row: row["row_id"])
-    return canonical_digest({"matrix_id": matrix.get("matrix_id"), "rows": ordered})
+    body = {"matrix_id": matrix.get("matrix_id"), "rows": ordered}
+    if "observation_check" in matrix:
+        body["observation_check"] = matrix["observation_check"]
+    return canonical_digest(body)
+
+
+# ------------------------------------------------------- observation set
+
+
+def observation_points(points):
+    """Validate and normalise one observation set (BR-12).
+
+    Every entry names its class, display name, relative offset and owner.  The
+    address is the primary key: a second name at the same address is refused,
+    while one name at several addresses is kept entry by entry.
+    """
+    require(
+        isinstance(points, (list, tuple)) and points,
+        "observation-invalid: empty observation set",
+    )
+    seen = {}
+    unique = {}
+    for item in points:
+        require(isinstance(item, dict), "observation-invalid: point")
+        name = item.get("name")
+        point_class = item.get("class")
+        owner = item.get("owner")
+        offset = item.get("offset_rel")
+        require(isinstance(name, str) and name, "observation-invalid: name")
+        require(point_class in OBSERVATION_CLASSES, "observation-invalid: class")
+        require(isinstance(owner, str) and owner, "observation-invalid: owner")
+        require(
+            isinstance(offset, int) and not isinstance(offset, bool) and offset >= 0,
+            "observation-invalid: offset",
+        )
+        prior = seen.get(offset)
+        if prior is not None and prior != (point_class, name, owner):
+            raise ValueError("observation-conflict: address " + hex(offset))
+        seen[offset] = (point_class, name, owner)
+        unique[(point_class, name, offset, owner)] = {
+            "class": point_class,
+            "name": name,
+            "offset_rel": offset,
+            "owner": owner,
+        }
+    return sorted(
+        unique.values(),
+        key=lambda entry: (
+            entry["class"],
+            entry["name"],
+            entry["offset_rel"],
+            entry["owner"],
+        ),
+    )
+
+
+def observation_digest(points):
+    """Digest of one observation set over class, name, offset and owner."""
+    return canonical_digest(observation_points(points))
+
+
+def observation_arms(points):
+    """Split one production observation set into the three arms (BR-12).
+
+    A is the four legacy classes, B is A plus the single loadModule probe
+    point, C is A plus every p1-call point.  A missing class, a missing or
+    ambiguous probe point refuses the whole group.
+    """
+    items = observation_points(points)
+    classes = {entry["class"] for entry in items}
+    require(classes == set(OBSERVATION_CLASSES), "observation-incomplete: classes")
+    p1 = [entry for entry in items if entry["class"] == "p1-call"]
+    probes = [entry for entry in p1 if entry["name"] == PROBE_POINT_NAME]
+    require(len(probes) == 1, "observation-incomplete: probe point")
+    base = [entry for entry in items if entry["class"] != "p1-call"]
+    probe = probes[0]
+    added = {
+        "A": [],
+        "B": [probe["offset_rel"]],
+        "C": sorted(entry["offset_rel"] for entry in p1),
+    }
+    result = {}
+    for arm in ARM_NAMES:
+        arm_points = list(base)
+        if arm != "A":
+            arm_points.extend(
+                entry for entry in p1 if entry["offset_rel"] in set(added[arm])
+            )
+        result[arm] = {
+            "arm": arm,
+            "points": observation_points(arm_points),
+            "observation_sha256": observation_digest(arm_points),
+            "added_points": list(added[arm]),
+        }
+    return result
+
+
+def observation_gap(frames):
+    """B-3b: a registration frame needs its extension entry frame before it."""
+    names = [frame.get("name") if isinstance(frame, dict) else None for frame in frames]
+    for index, name in enumerate(names):
+        owner = REGISTER_REQUIRES.get(name)
+        if owner is not None and owner not in names[:index]:
+            return "observation-gap"
+    return None
+
+
+def handled_fault_indices(frames):
+    """Exception vectors whose fault was recovered before the terminal stop."""
+    names = [frame.get("name") if isinstance(frame, dict) else None for frame in frames]
+    panic_index = next(
+        (index for index, name in enumerate(names) if name in PANIC_FRAMES),
+        len(names),
+    )
+    handled = []
+    for index in range(panic_index):
+        name = names[index]
+        if not (isinstance(name, str) and name.startswith("vector-")):
+            continue
+        progress = False
+        for later in names[index + 1 : panic_index]:
+            if not isinstance(later, str):
+                continue
+            if later.startswith("vector-") or later in PANIC_FRAMES:
+                continue
+            if later in EXCEPTION_HANDLERS:
+                continue
+            progress = True
+            break
+        if progress:
+            handled.append(index)
+    return handled
+
+
+def handled_faults(frames):
+    """Descriptor of every recovered exception vector (BR-4)."""
+    entries = []
+    names = [frame.get("name") if isinstance(frame, dict) else None for frame in frames]
+    for index in handled_fault_indices(frames):
+        frame = frames[index] if isinstance(frames[index], dict) else {}
+        detail = frame.get("fault") if isinstance(frame.get("fault"), dict) else {}
+        entry = {
+            "outcome": "exception",
+            "vector": names[index],
+            "offset_rel": frame.get("offset_rel"),
+            "function": detail.get("function"),
+            "function_offset": detail.get("function_offset"),
+            "fault_class": detail.get("fault_class"),
+            "access": detail.get("access"),
+            "category": detail.get("category"),
+            "known_site": detail.get("known_site"),
+            "source": "handled-fault",
+        }
+        entries.append(entry)
+    return entries
 
 
 # ------------------------------------------------------------------ mach-o
@@ -1661,7 +1834,17 @@ def classify_run(
         "reason": None,
     }
     attributed = None
+    vector_indices = [
+        index
+        for index, name in enumerate(events)
+        if isinstance(name, str) and name.startswith("vector-")
+    ]
+    handled_indices = handled_fault_indices(frames)
     usable_fault = isinstance(fault, dict) and isinstance(fault.get("elr"), int)
+    if usable_fault and vector_indices and len(handled_indices) == len(vector_indices):
+        # Every exception before the stop was followed by further observation
+        # points: the fault was handled and never decides the stop (BR-4).
+        usable_fault = False
     if usable_fault:
         elr_rel = fault["elr"] - base
         stop["offset_rel"] = elr_rel
@@ -1885,6 +2068,8 @@ def classify_run(
     )
     if entry_timeout and "before-entry-timeout" not in incomplete_reasons:
         incomplete_reasons.append("before-entry-timeout")
+    if observation_gap(frames) == "observation-gap":
+        incomplete_reasons.append("observation-gap")
     if status.get("observer_interference") is True:
         incomplete_reasons.append("observer-interference")
     for call in calls:
@@ -1909,6 +2094,7 @@ def classify_run(
         for reason in incomplete_reasons:
             if reason in (
                 "callsite-evidence-missing",
+                "observation-gap",
                 "return-evidence-missing",
                 "return-value-missing",
                 "unknown-code",
@@ -1943,6 +2129,11 @@ def classify_run(
         "conflict_reasons": conflict_reasons,
         "incomplete_reasons": incomplete_reasons,
         "private_id_missing": private_missing,
+        "handled_faults": (
+            handled_faults(frames)
+            if handled_fault_indices(frames)
+            else list(status.get("handled_faults") or [])
+        ),
         "callsite_pass_events": paired.get("passes") or [],
         "checkpoints": [
             {
@@ -2074,6 +2265,13 @@ def evaluate_row(classified, row):
         return incomplete(
             "B-3a",
             "callsite-evidence-missing",
+            action="stop-and-report",
+            stop_session=True,
+        )
+    if "observation-gap" in reasons:
+        return incomplete(
+            "B-3b",
+            "observation-gap",
             action="stop-and-report",
             stop_session=True,
         )
@@ -2295,6 +2493,7 @@ def input_fingerprint(run):
             "row_spec_sha256": run.get("row_spec_sha256"),
             "matrix_sha256": run.get("matrix_sha256"),
             "callsites_sha256": run.get("callsites_sha256"),
+            "observation_sha256": run.get("observation_sha256"),
             "bundle": {
                 "role": bundle.get("role"),
                 "member_sha256": bundle.get("member_sha256"),
@@ -2596,6 +2795,7 @@ def _spec_matches(row, actual):
         "limits",
         "module_return",
         "callsites_sha256",
+        "observation_sha256",
         "required",
         "expected_stop",
         "location",

@@ -55,12 +55,23 @@ def amfi_interface_rel(meta):
 
 
 def fault_rules(member, sy, meta):
-    """Resolve the fault rules and the interface source before any launch."""
+    """Resolve the fault rules and the interface source before any launch.
+
+    BR-14: the rules come from the anchors that ``image4_collection.prepare``
+    resolved from the fixed cache and wrote into the metadata, plus the return
+    code probe.  A missing anchor or probe refuses the whole run; the legacy
+    member-symbol resolver is no longer used for production anchors.
+    """
+    del member, sy
     require(isinstance(meta, dict), "missing-interface-source")
     amfi_interface_rel(meta)
     probe = meta.get("return_abi")
     require(isinstance(probe, dict), "abi-invalid: return ABI probe missing")
-    return boot_evidence.resolve_fault_rules(member, sy, probe)
+    anchors = meta.get("fault_anchors")
+    require(
+        isinstance(anchors, dict) and anchors, "range-invalid: fault anchors missing"
+    )
+    return boot_evidence.resolve_rules_from_anchors(probe, anchors)
 
 
 def registration_reason(name, regs, pending, events, interface, registration):
@@ -393,6 +404,7 @@ def run(
     extra_points=(),
     extra_events=(),
     on_stage=None,
+    on_launch=None,
 ):
     with tempfile.TemporaryDirectory() as td:
         member, (binary, points, interface, meta) = image4_collection.prepare(
@@ -415,6 +427,7 @@ def run(
                 adt_extra=lambda data, stage=stage: extend_tree(data, stage, props),
                 through_faults=True,
                 observe=observer,
+                on_launch=on_launch,
             )
             rows, _ = boot.read_frames(serial, trace, watch, sy)
             result = summarize(
@@ -441,7 +454,7 @@ def run(
     return {"build": meta, "observations": observations}
 
 
-def main(argv=None):
+def main(argv=None, *, on_launch=None):
     """Command line entry: same arguments, output lines and exit codes."""
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ("work", "prelink", "cache", "json"):
@@ -459,6 +472,7 @@ def main(argv=None):
         args.cache,
         args.stage or (["sha384", "model"] if args.early_amfi else [*STAGES, "sha384"]),
         args.early_amfi,
+        on_launch=on_launch,
     )
     with args.json.open("x") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)

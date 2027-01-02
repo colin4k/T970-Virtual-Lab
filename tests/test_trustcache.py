@@ -4616,6 +4616,28 @@ LEGACY_SYMBOLS = {
 }
 
 
+def legacy_anchors(binary=None, symbols=None, probe=None):
+    """Fault anchors a fixed-cache build would record in the metadata (BR-14)."""
+    binary = legacy_image() if binary is None else binary
+    symbols = LEGACY_SYMBOLS if symbols is None else symbols
+    probe = legacy_probe() if probe is None else probe
+    rules = tc.boot_evidence.resolve_fault_rules(binary, symbols, probe)
+    anchors = {}
+    for rule in rules["rules"]:
+        anchors[rule["name"]] = {
+            "owner": "kernel",
+            "component": "com.apple.kernel",
+            "function": rule["function"],
+            "start_rel": rule["start_rel"],
+            "end_rel": rule["end_rel"],
+            "bound_source": rule["bound_source"],
+            "offset_rel": rule["offset_rel"],
+            "site_rel": rule["site_rel"],
+            "section": "__text",
+        }
+    return anchors
+
+
 def legacy_rows(tail, panic_row=True):
     names = [
         *boot.POINTS[:5],
@@ -4744,6 +4766,7 @@ class LegacyEntry(unittest.TestCase):
             "amfi_interface_rel": LEGACY_AMFI_INTERFACE - 0x2900,
             "member_sha256": tl.sha256_hex(binary),
             "return_abi": self.probe,
+            "fault_anchors": legacy_anchors(),
         }
         meta.update(overrides)
         return meta
@@ -4950,13 +4973,33 @@ class LegacyEntry(unittest.TestCase):
 
     def test_image4_cli_missing_rules_zero_launch(self):
         cases = [
-            ("symbol-missing", {"drop": ("_searchChainForUUID",)}),
-            ("symbol-ambiguous", {"duplicate": True}),
+            ("range-invalid", {"fault_anchors": None}),
+            (
+                "range-invalid",
+                {
+                    "fault_anchors": {
+                        "null-iokit-node": {
+                            "owner": "extension",
+                            "function": "_PE_init_iokit",
+                            "start_rel": LEGACY_IOKIT,
+                            "end_rel": LEGACY_IOKIT,
+                            "bound_source": "next-symbol",
+                        },
+                        "static-cache-search-fault": {
+                            "owner": "extension",
+                            "function": "_searchChainForUUID",
+                            "start_rel": LEGACY_SEARCH,
+                            "end_rel": LEGACY_SEARCH_SITE,
+                            "bound_source": "next-symbol",
+                        },
+                    }
+                },
+            ),
         ]
-        for reason, kwargs in cases:
+        for reason, overrides in cases:
             with tempfile.TemporaryDirectory() as td:
-                binary = legacy_image(**kwargs)
-                meta = self._meta(binary)
+                binary = legacy_image()
+                meta = self._meta(binary, **overrides)
                 meta["amfi_interface_rel"] = LEGACY_AMFI_INTERFACE
                 rows = legacy_rows([("_panic", {"X00": 0}, 0)])
                 with self.assertRaisesRegex(ValueError, reason):
@@ -5010,6 +5053,7 @@ class LegacyEntry(unittest.TestCase):
             manifest["collection_differences"] = []
             if return_abi is not None:
                 manifest["return_abi"] = return_abi
+                manifest["fault_anchors"] = legacy_anchors(binary)
             if manifest_update is not None:
                 manifest_update(manifest)
 
@@ -5170,14 +5214,27 @@ class LegacyEntry(unittest.TestCase):
     def test_boot_cli_missing_rules_and_symbols_zero_launch(self):
         cases = [
             ("abi-invalid", {"return_abi": None}),
-            ("symbol-missing", {"binary": legacy_image(drop=("_searchChainForUUID",))}),
-            ("symbol-ambiguous", {"binary": legacy_image(duplicate=True)}),
+            (
+                "range-invalid",
+                {
+                    "manifest_update": lambda manifest: manifest[
+                        "fault_anchors"
+                    ].update({"null-iokit-node": {"owner": "extension"}})
+                },
+            ),
+            (
+                "range-invalid",
+                {"manifest_update": lambda manifest: manifest.pop("fault_anchors")},
+            ),
         ]
         for reason, options in cases:
             with tempfile.TemporaryDirectory() as td:
                 binary = options.get("binary") or legacy_image()
                 bundle, _manifest = self._boot_bundle(
-                    td, binary=binary, return_abi=options.get("return_abi", self.probe)
+                    td,
+                    binary=binary,
+                    return_abi=options.get("return_abi", self.probe),
+                    manifest_update=options.get("manifest_update"),
                 )
                 out = Path(td) / "boot.json"
                 with (

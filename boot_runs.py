@@ -43,10 +43,39 @@ SHORT_MS_MAX = 1000
 
 MATRIX_ID = "p1"
 
-AUX_PURPOSES = ("legacy-smoke", "rebuild", "calibration", "diagnostic")
-AUX_PLANNED = {"legacy-smoke": 3, "calibration": 3, "diagnostic": 2, "rebuild": 0}
-AUX_MAX_PER_PURPOSE = {"legacy-smoke": 3, "calibration": 3, "diagnostic": 2}
+AUX_PURPOSES = (
+    "legacy-smoke",
+    "rebuild",
+    "calibration",
+    "diagnostic",
+    "observation-check",
+)
+AUX_PLANNED = {
+    "legacy-smoke": 3,
+    "calibration": 3,
+    "diagnostic": 2,
+    "rebuild": 0,
+    "observation-check": 6,
+}
+AUX_MAX_PER_PURPOSE = {
+    "legacy-smoke": 3,
+    "calibration": 3,
+    "diagnostic": 2,
+    "observation-check": 6,
+}
 AUX_ENTRIES = ("image4_boot.py", "trustcache_boot.py")
+
+OBSERVATION_ARMS = ("A", "B", "C")
+OBSERVATION_CHECK_LAUNCHES = 6
+OBSERVATION_CHECK_ORDER = ("A", "B", "C", "C", "B", "A")
+OBSERVATION_VERDICTS = (
+    "incomplete",
+    "baseline-unstable",
+    "probe-point-hit",
+    "observer-interference",
+    "cause-unconfirmed",
+    "neutral",
+)
 
 COVERAGE_FIELDS = be.COVERAGE_CATEGORIES
 
@@ -183,6 +212,12 @@ ADMISSION_REASONS = (
     "callsite-count",
     "relocation-invalid",
     "abi-invalid",
+    "callsite-unresolved",
+    "callsite-unobserved",
+    "callsite-set-mismatch",
+    "observation-incomplete",
+    "observation-unverified",
+    "observation-set-mismatch",
 )
 
 PRIVATE_PROJECTION_KEYS = (
@@ -240,6 +275,9 @@ PUBLIC_CALL_KEYS = (
     "outcome",
     "reject_kind",
     "closure",
+    "callsite_id",
+    "callsite_status",
+    "activation",
 )
 
 PUBLIC_BUNDLE_KEYS = ("role", "member_sha256", "collection_sha256", "manifest_sha256")
@@ -386,6 +424,12 @@ def require(ok, why):
         raise UsageError(why)
 
 
+def _reject(ok, why):
+    """ValueError refusal for the pre-launch observation builders."""
+    if not ok:
+        raise ValueError(why)
+
+
 def utc_now():
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -460,7 +504,9 @@ def _expand_limits(row, after_entry_short_ms):
     raise UsageError("unknown row limits template")
 
 
-def freeze_row(row, after_entry_short_ms, callsites_sha256=None):
+def freeze_row(
+    row, after_entry_short_ms, callsites_sha256=None, observation_sha256=None
+):
     require(isinstance(row, dict), "row must be an object")
     template = {
         key: row[key]
@@ -483,6 +529,7 @@ def freeze_row(row, after_entry_short_ms, callsites_sha256=None):
         "limits": _expand_limits(row, after_entry_short_ms),
         "module_return": template["module_return"],
         "callsites_sha256": callsites_sha256,
+        "observation_sha256": observation_sha256,
         "required": template["required"],
         "expected_stop": template["expected_stop"],
         "location": template["location"],
@@ -492,17 +539,24 @@ def freeze_row(row, after_entry_short_ms, callsites_sha256=None):
 
 
 def freeze_matrix(
-    after_entry_short_ms=None, rows=None, matrix_id=MATRIX_ID, callsites=None
+    after_entry_short_ms=None,
+    rows=None,
+    matrix_id=MATRIX_ID,
+    callsites=None,
+    observations=None,
+    observation_check=None,
 ):
     """Freeze the matrix templates (default or short limits) into a record."""
     source = list(P1_MATRIX_ROWS if rows is None else rows)
     callsites = callsites if isinstance(callsites, dict) else {}
+    observations = observations if isinstance(observations, dict) else {}
     frozen = sorted(
         (
             freeze_row(
                 row,
                 after_entry_short_ms,
                 callsites.get(row.get("bundle_role")),
+                observations.get(row.get("bundle_role")),
             )
             for row in source
         ),
@@ -514,8 +568,28 @@ def freeze_matrix(
         "matrix_id": matrix_id,
         "rows": frozen,
     }
+    if observation_check is not None:
+        matrix["observation_check"] = observation_check
     matrix["matrix_sha256"] = be.matrix_digest(matrix)
     return matrix
+
+
+def validate_observation_binding(binding):
+    """Problems of one matrix observation_check binding (empty if well formed)."""
+    problems = []
+    if not isinstance(binding, dict):
+        return ["observation-binding"]
+    digest = binding.get("check_record_sha256")
+    if not (isinstance(digest, str) and len(digest) == 64):
+        problems.append("observation-record")
+    arms = binding.get("arm_digests")
+    if not isinstance(arms, dict) or sorted(arms) != list(OBSERVATION_ARMS):
+        problems.append("observation-arms")
+    else:
+        for arm in OBSERVATION_ARMS:
+            if not (isinstance(arms.get(arm), str) and len(arms[arm]) == 64):
+                problems.append("observation-arm:" + arm)
+    return problems
 
 
 def validate_matrix(matrix):
@@ -543,6 +617,11 @@ def validate_matrix(matrix):
             continue
         if row.get("row_spec_sha256") != be.row_spec_digest(row):
             problems.append("matrix-row-digest")
+        observation = row.get("observation_sha256")
+        if observation is not None and not (
+            isinstance(observation, str) and len(observation) == 64
+        ):
+            problems.append("matrix-row-observation")
         limits = row.get("limits")
         if (
             not isinstance(limits, dict)
@@ -569,6 +648,8 @@ def validate_matrix(matrix):
         return [*problems, "matrix-digest"]
     if matrix.get("matrix_sha256") != expected:
         problems.append("matrix-digest")
+    if "observation_check" in matrix:
+        problems.extend(validate_observation_binding(matrix["observation_check"]))
     return problems
 
 
@@ -1195,6 +1276,7 @@ def _base_run_record(
             "limits",
             "module_return",
             "callsites_sha256",
+            "observation_sha256",
             "required",
             "expected_stop",
             "location",
@@ -1224,6 +1306,7 @@ def _base_run_record(
         "matrix": True,
         "matrix_sha256": matrix["matrix_sha256"],
         "callsites_sha256": row.get("callsites_sha256"),
+        "observation_sha256": row.get("observation_sha256"),
         "stage": row["stage"],
         "observer": row["observer"],
         "limits": row["limits"],
@@ -1288,7 +1371,11 @@ def _finalise_run(record, evidence, build, rules, row, abi, sites):
             "location_status": classification["location_status"],
             "evidence_status": classification["evidence_status"],
             "unknown_reason": classification["unknown_reason"],
-            "handled_faults": status.get("handled_faults") or [],
+            "handled_faults": (
+                classification.get("handled_faults")
+                or status.get("handled_faults")
+                or []
+            ),
             "row_complete": classification["row_complete"],
             "incomplete_reason": classification["incomplete_reason"],
             "completed_by": classification["completed_by"],
@@ -1465,6 +1552,9 @@ def run_session(
         actual_digest = (item.get("sites") or {}).get("callsites_sha256")
         if expected_digest is not None and expected_digest != actual_digest:
             return refuse_session("callsite-set-mismatch")
+        observation = row.get("observation_sha256")
+        if observation is not None and observation != item.get("observation_sha256"):
+            return refuse_session("observation-set-mismatch")
         observed = item.get("observed_points")
         required = _required_observation_points(item.get("sites") or {})
         if observed is not None and not required.issubset(set(observed)):
@@ -1674,7 +1764,15 @@ def aux(
     *,
     planned_launches=None,
 ):
-    """Run a named auxiliary entry through the same admission gate."""
+    """Run a named auxiliary entry through the same admission gate.
+
+    Calibration, diagnostic and observation-check invoke ``launcher`` once per
+    planned experiment launch.  The legacy entry purposes (``legacy-smoke`` and
+    ``rebuild``) invoke the old entry once per command: their planned launches
+    come from the profile stages and the actual count comes only from the
+    launch callback the entry reports.  A refusal before the first launch
+    records ``not-run`` with zero actual launches and exit 3.
+    """
     if purpose not in AUX_PURPOSES:
         raise UsageError("unsupported aux purpose")
     if entry not in AUX_ENTRIES:
@@ -1683,12 +1781,17 @@ def aux(
     require(isinstance(planned, int) and planned >= 0, "invalid planned launches")
     if purpose in AUX_MAX_PER_PURPOSE and planned > AUX_MAX_PER_PURPOSE[purpose]:
         raise UsageError("planned launches exceed the purpose limit")
+    single = purpose in ("legacy-smoke", "rebuild")
     admission = preflight(roots, receipt, checklist)
     out_dir = Path(out_dir)
     if out_dir.exists():
         raise UsageError("aux output already exists")
-    if admission["decision"] != "admitted":
-        out_dir.mkdir(parents=True)
+
+    def refuse(reason, record_admission):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        runs = out_dir / "runs"
+        if runs.is_dir() and not any(runs.iterdir()):
+            runs.rmdir()
         record = {
             "schema_version": SCHEMA_VERSION,
             "kind": "aux",
@@ -1696,16 +1799,19 @@ def aux(
             "entry": entry,
             "args": list(args),
             "status": "not-run",
-            "reason": admission["reason"],
+            "reason": reason,
             "exit_code": EXIT_NOT_RUN,
             "planned_launches": planned,
             "actual_launches": 0,
             "matrix": False,
             "launches": [],
         }
-        atomic_write_json(out_dir / "admission.json", admission)
+        atomic_write_json(out_dir / "admission.json", record_admission)
         atomic_write_json(out_dir / "aux.json", record)
         return record
+
+    if admission["decision"] != "admitted":
+        return refuse(admission["reason"], admission)
     before = _snapshot_inputs(checklist, roots)
     out_dir.mkdir(parents=True)
     runs_dir = out_dir / "runs"
@@ -1713,20 +1819,22 @@ def aux(
     starts = []
     exit_code = EXIT_OK
     reason = None
-    for ordinal in range(1, planned + 1):
+    attempts = 1 if single else planned
+    for ordinal in range(1, attempts + 1):
         run_id = str(uuid.uuid4())
         started_at = utc_now()
-        started = {
-            "schema_version": SCHEMA_VERSION,
-            "kind": "aux_launch_started",
-            "run_id": run_id,
-            "purpose": purpose,
-            "ordinal": ordinal,
-            "entry": entry,
-            "started_at": started_at,
-            "matrix": False,
-        }
-        atomic_write_json(runs_dir / f"{run_id}.started.json", started)
+        if not single:
+            started = {
+                "schema_version": SCHEMA_VERSION,
+                "kind": "aux_launch_started",
+                "run_id": run_id,
+                "purpose": purpose,
+                "ordinal": ordinal,
+                "entry": entry,
+                "started_at": started_at,
+                "matrix": False,
+            }
+            atomic_write_json(runs_dir / f"{run_id}.started.json", started)
         try:
             result = launcher(
                 {
@@ -1738,6 +1846,31 @@ def aux(
                     "run_id": run_id,
                 }
             )
+        except RefusedError as exc:
+            if ordinal == 1 and not starts:
+                refusal = {
+                    **admission,
+                    "decision": "refused",
+                    "reason": exc.reason,
+                    "exit_code": EXIT_NOT_RUN,
+                    "started": False,
+                    "launches": 0,
+                    "checks": {
+                        **admission.get("checks", {}),
+                        "entry": _check(False, exc.reason),
+                    },
+                }
+                return refuse(exc.reason, refusal)
+            exit_code = EXIT_INCOMPLETE
+            reason = "launch-error"
+            record = aux_launch_record(
+                purpose, planned, ordinal, entry, None, started_at, None
+            )
+            record["run_id"] = run_id
+            record["error"] = exc.reason
+            atomic_write_json(runs_dir / f"{run_id}.json", record)
+            starts.append(record)
+            break
         except Exception as exc:  # noqa: BLE001 - keep started evidence
             exit_code = EXIT_INCOMPLETE
             reason = "launch-error"
@@ -1749,21 +1882,56 @@ def aux(
             atomic_write_json(runs_dir / f"{run_id}.json", record)
             starts.append(record)
             break
-        finished_at = utc_now()
-        step_exit = int((result or {}).get("exit_code", 0))
-        record = aux_launch_record(
-            purpose, planned, ordinal, entry, step_exit, started_at, finished_at
-        )
-        record["run_id"] = run_id
-        atomic_write_json(runs_dir / f"{run_id}.json", record)
-        starts.append(record)
+        result = result if isinstance(result, dict) else {}
+        step_exit = int(result.get("exit_code", 0))
+        if single:
+            reported = result.get("launches")
+            if not isinstance(reported, list) or not reported:
+                reported = [
+                    {
+                        "run_id": run_id,
+                        "started_at": started_at,
+                        "finished_at": utc_now(),
+                    }
+                ]
+            for index, item in enumerate(reported, start=1):
+                item = item if isinstance(item, dict) else {}
+                record = aux_launch_record(
+                    purpose,
+                    planned,
+                    index,
+                    entry,
+                    step_exit if index == len(reported) else None,
+                    item.get("started_at"),
+                    item.get("finished_at"),
+                )
+                record["run_id"] = item.get("run_id") or run_id
+                if item.get("run_id"):
+                    atomic_write_json(runs_dir / f"{item['run_id']}.json", record)
+                starts.append(record)
+            actual = len(reported)
+        else:
+            finished_at = utc_now()
+            record = aux_launch_record(
+                purpose, planned, ordinal, entry, step_exit, started_at, finished_at
+            )
+            record["run_id"] = run_id
+            atomic_write_json(runs_dir / f"{run_id}.json", record)
+            starts.append(record)
+            actual = len(starts)
         if _snapshot_inputs(checklist, roots) != before:
             exit_code = EXIT_INCOMPLETE
             reason = "input-changed"
             break
-        if purpose == "legacy-smoke" and step_exit != 0:
+        if purpose in ("legacy-smoke", "rebuild") and step_exit != 0:
             exit_code = EXIT_INCOMPLETE
-            reason = "smoke-mismatch"
+            reason = (
+                "smoke-mismatch" if purpose == "legacy-smoke" else "unexpected-exit"
+            )
+            break
+        if single and actual != planned:
+            exit_code = EXIT_INCOMPLETE
+            reason = "launch-count"
             break
         if purpose in ("calibration", "diagnostic") and step_exit not in (0, 4):
             exit_code = EXIT_INCOMPLETE
@@ -1854,9 +2022,14 @@ def public_run(run):
         "unknown_reason": run.get("unknown_reason"),
         "handled_faults": [
             {
+                "vector": item.get("vector"),
+                "offset_rel": item.get("offset_rel"),
                 "fault_class": item.get("fault_class"),
                 "access": item.get("access"),
                 "function": item.get("function"),
+                "function_offset": item.get("function_offset"),
+                "category": item.get("category"),
+                "known_site": item.get("known_site"),
             }
             for item in run.get("handled_faults") or []
             if isinstance(item, dict)
@@ -1864,6 +2037,7 @@ def public_run(run):
         "coverage": run.get("coverage") or [],
         "coverage_sources": run.get("coverage_sources") or [],
         "trust_verified": False,
+        "observation_sha256": run.get("observation_sha256"),
         "stable_sha256": run.get("stable_sha256"),
         "input_fingerprint": run.get("input_fingerprint"),
     }
@@ -2011,6 +2185,7 @@ DEFAULT_CONTROLS = "results/p1/controls"
 FAULT_ANCHORS = (
     {
         "name": "null-iokit-node",
+        "owner": "extension",
         "site_rel": 0x12CFF20,
         "esr": "0x96000005",
         "access": "read",
@@ -2019,6 +2194,7 @@ FAULT_ANCHORS = (
     },
     {
         "name": "static-cache-search-fault",
+        "owner": "extension",
         "site_rel": 0x14675FC,
         "esr": "0x96000005",
         "access": "read",
@@ -2327,95 +2503,13 @@ def compile_return_probe(work, instruction_at):
 
 def _load_fixed_cache(prelink, cache):
     import extension_audit
+    import image4_collection
     from tools.xnu import macos265
     from tools.xnu.fetch_kc import pinned
 
     reader = extension_audit.readers(Path(prelink))
     original = pinned(Path(cache), macos265.CACHES["vma2"][-1])
-    cache_img = reader.Image(original)
-    _, _bundles, images, _apple = extension_audit.components(reader, cache_img)
-    return {
-        "reader": reader,
-        "base": cache_img.base,
-        "original": original,
-        "images": images,
-    }
-
-
-def _symbol_index(image, base):
-    by_rel = {}
-    for address, names in image.symbols().items():
-        rel = address - base
-        by_rel.setdefault(rel, set()).update(names)
-    return by_rel
-
-
-def extension_anchor_ranges(view):
-    """Resolve both fault anchors from the fixed cache mapped into the collection."""
-    base = view["base"]
-    result = {}
-    for anchor in FAULT_ANCHORS:
-        target = base + anchor["site_rel"]
-        found = None
-        for name, image in view["images"].items():
-            try:
-                section = image.section(target)
-            except (KeyError, ValueError):
-                section = None
-            if section:
-                found = (name, image, section)
-                break
-        if found is None:
-            raise ValueError("symbol-missing: anchor outside components")
-        name, image, section = found
-        index = _symbol_index(image, base)
-        starts = sorted(index)
-        lower = [entry for entry in starts if entry <= anchor["site_rel"]]
-        if not lower:
-            raise ValueError("symbol-missing: no function start before anchor")
-        start = max(lower)
-        names = sorted(index[start])
-        if len(names) > 1:
-            raise ValueError("symbol-ambiguous: shared address for anchor")
-        function = names[0]
-        section_rel = section["va"] - base
-        section_end = section_rel + section["size"]
-        later = [
-            entry
-            for entry in starts
-            if section_rel <= entry < section_end and entry > start
-        ]
-        function_starts = sorted(
-            entry - base
-            for entry in image.function_starts()
-            if section["va"] <= entry < section["va"] + section["size"]
-        )
-        later_starts = [entry for entry in function_starts if entry > start]
-        candidates = []
-        if later:
-            candidates.append((min(later), "next-symbol"))
-        if later_starts:
-            candidates.append((min(later_starts), "function-starts"))
-        candidates.append((section_end, "section-end"))
-        best = min(entry[0] for entry in candidates)
-        order = {"next-symbol": 0, "function-starts": 1, "section-end": 2}
-        bound = min(
-            (entry for entry in candidates if entry[0] == best),
-            key=lambda entry: order[entry[1]],
-        )[1]
-        if best <= start or not (start <= anchor["site_rel"] < best):
-            raise ValueError("range-invalid: anchor range empty")
-        result[anchor["name"]] = {
-            "function": function,
-            "start_rel": start,
-            "end_rel": best,
-            "bound_source": bound,
-            "offset_rel": anchor["site_rel"] - start,
-            "site_rel": anchor["site_rel"],
-            "component": name,
-            "section": section["name"],
-        }
-    return result
+    return image4_collection.fixed_view(reader, original)
 
 
 def _interface_pointer_rel(member_bytes):
@@ -2727,7 +2821,11 @@ def freeze_controls(work, prelink, cache, bundle_dir):
     details = {"probe": probe}
     try:
         view = _load_fixed_cache(prelink, cache)
-        anchors = extension_anchor_ranges(view)
+        anchors = meta.get("fault_anchors")
+        if not isinstance(anchors, dict) or not anchors:
+            anchors = image4_collection.anchor_ranges(
+                view, FAULT_ANCHORS, collection_bytes, member_bytes
+            )
         rules = be.resolve_rules_from_anchors(probe, anchors, member_digest)
         details["anchors"] = anchors
         details["rules_ok"] = True
@@ -2878,6 +2976,8 @@ def _private_default_inputs(work, prelink, cache):
 
 def _refusal_reason(exc):
     reason = str(exc).split(":", 1)[0].strip()
+    if reason in ("observation-conflict", "observation-invalid"):
+        return "observation-incomplete"
     return reason if reason in ADMISSION_REASONS else "abi-invalid"
 
 
@@ -2904,16 +3004,21 @@ def _private_session_refusal(session_dir, admission, reason):
     return record
 
 
-def _private_resolve(work, prelink, cache, contexts):
-    """Resolve probe, rules and load sites for every bundle role."""
-    controls = contexts["controls"]
+def _private_resolve(work, prelink, cache, contexts, *, probe_context=None):
+    """Resolve probe, rules, load sites and extension points per bundle role."""
+    import image4_collection
+
+    source = probe_context
+    if not isinstance(source, dict):
+        source = contexts.get("controls")
+    if not isinstance(source, dict):
+        raise RefusedError("bundle-invalid", "controls probe source missing")
     probe = compile_return_probe(
         work,
-        lambda rel: int.from_bytes(controls["collection"][rel : rel + 4], "little"),
+        lambda rel: int.from_bytes(source["collection"][rel : rel + 4], "little"),
     )
     try:
         view = _load_fixed_cache(prelink, cache)
-        anchors = extension_anchor_ranges(view)
     except ValueError as exc:
         raise RefusedError(_refusal_reason(exc), str(exc)) from None
     resolved = {}
@@ -2926,6 +3031,10 @@ def _private_resolve(work, prelink, cache, contexts):
         if not isinstance(interface_rel, int):
             raise RefusedError("abi-invalid", "missing interface source")
         try:
+            anchors = image4_collection.anchor_ranges(
+                view, FAULT_ANCHORS, context["collection"], context["member"]
+            )
+            points = image4_collection.extension_points(view, context["collection"])
             rules = be.resolve_rules_from_anchors(
                 probe, anchors, context["member_sha256"]
             )
@@ -2944,6 +3053,7 @@ def _private_resolve(work, prelink, cache, contexts):
             "container": _attachment_container(context),
             "probe": probe,
             "anchors": anchors,
+            "extension_points": points,
             "ranges": ranges,
             "observed_points": None,
         }
@@ -3011,77 +3121,130 @@ def _launch_environment(work):
 
 
 OSKEXT_START_RETURN = "oskext.start.return"
+KERNEL_OWNER = "com.apple.kernel"
+AMFI_OWNER = "com.apple.driver.AppleMobileFileIntegrity"
 
 
-def _row_watch(sy, context, sites):
-    """Build the production observation list for one frozen bundle.
+def observation_set(sy, collection, points, sites):
+    """Build the production observation list and its set digest (BR-12).
 
-    The list is the v0.28 checkpoint set plus the new P1 points: every
-    candidate return, the loadModule entry, the outer entry and every outer
-    return point.  A missing or clashing point refuses the whole group before
-    any launch (``callsite-unobserved``).
+    (成员符号, 集合镜像, 扩展观察点, 调用点集合) -> {watch, observation_set,
+    observation_sha256}.  The kernel class is the v0.28 checkpoint and vector
+    set plus every loader checkpoint; the extension classes come from the
+    shared fixed-cache builder ``image4_collection.extension_points``; the
+    p1-call class is the loadModule probe, every candidate return, the outer
+    entry and every outer return point.  ``_panic`` is a guard-panic point.
+    A missing class, a conflicting address or a missing manifest checkpoint
+    refuses the group with ``observation-incomplete``; a missing p1-call point
+    is ``callsite-unobserved``.
     """
-    manifest = context["manifest"]
-    watch = boot.watchpoints(sy)
-    points = {}
+    _reject(
+        isinstance(points, (list, tuple)),
+        "observation-incomplete: extension points missing",
+    )
+    watch = {}
+    entries = []
 
-    def add(address, name):
-        if not (
+    def put(address, name, point_class, owner):
+        _reject(
             isinstance(address, int)
             and not isinstance(address, bool)
-            and address >= 0
+            and address >= be.BASE
+            and isinstance(name, str)
             and name
-        ):
-            raise RefusedError("callsite-unobserved", "bad observation point")
+            and point_class in be.OBSERVATION_CLASSES
+            and isinstance(owner, str)
+            and owner,
+            "observation-incomplete: observation point",
+        )
         existing = watch.get(address)
-        if existing is not None:
-            if existing != name:
-                raise RefusedError("callsite-unobserved", "observation point clash")
-            points[address] = name
-            return
+        _reject(
+            existing is None or existing == name,
+            "observation-incomplete: address conflict",
+        )
         watch[address] = name
-        points[address] = name
+        entries.append(
+            {
+                "class": point_class,
+                "name": name,
+                "offset_rel": address - be.BASE,
+                "owner": owner,
+            }
+        )
 
     try:
-        legacy = image4_boot.checkpoints(sy, context["collection"], {})
-    except ValueError as exc:
-        raise RefusedError("callsite-unobserved", str(exc)) from None
+        legacy = image4_boot.checkpoints(sy, collection, {})
+    except (KeyError, ValueError) as exc:
+        raise ValueError("observation-incomplete: kernel checkpoints") from exc
     for address, name in legacy.items():
         if name == "module.return":
-            name = OSKEXT_START_RETURN
-        add(address, name)
-    checkpoints = manifest.get("checkpoints") or {}
-    if isinstance(checkpoints, dict):
-        for name, offset in checkpoints.items():
-            if name.startswith("__"):
-                continue
-            if isinstance(offset, int) and not isinstance(offset, bool):
-                add(be.BASE + offset, name)
-
-    def add_rel(rel, name):
-        if not (
-            isinstance(rel, int) and not isinstance(rel, bool) and rel >= 0 and name
-        ):
-            raise RefusedError("callsite-unobserved", "bad observation point")
-        add(be.BASE + rel, name)
-
-    add_rel(sites.get("outer_entry"), be.OUTER_SYMBOL)
-    add_rel(sites.get("module_entry"), be.MODULE_ENTRY_NAME)
+            put(address, OSKEXT_START_RETURN, "extension-return", KERNEL_OWNER)
+        elif name == "_panic":
+            put(address, name, "guard-panic", KERNEL_OWNER)
+        else:
+            put(address, name, "kernel", KERNEL_OWNER)
+    for point in points:
+        _reject(isinstance(point, dict), "observation-incomplete: extension point")
+        put(
+            point.get("address"),
+            point.get("name"),
+            point.get("class"),
+            point.get("owner"),
+        )
+    module_entry = sites.get("module_entry")
+    outer_entry = sites.get("outer_entry")
+    _reject(
+        isinstance(module_entry, int) and isinstance(outer_entry, int),
+        "callsite-unobserved: module or outer entry missing",
+    )
+    put(be.BASE + module_entry, be.MODULE_ENTRY_NAME, "p1-call", AMFI_OWNER)
+    put(be.BASE + outer_entry, be.OUTER_SYMBOL, "p1-call", KERNEL_OWNER)
     for item in sites.get("callsites") or []:
-        if not isinstance(item, dict):
-            raise RefusedError("callsite-unobserved", "invalid candidate")
-        add_rel(item.get("return_rel"), be.MODULE_RETURN_NAME)
+        _reject(isinstance(item, dict), "callsite-unobserved: invalid candidate")
+        put(
+            be.BASE + item["return_rel"], be.MODULE_RETURN_NAME, "p1-call", KERNEL_OWNER
+        )
     for rel in sites.get("outer_returns") or []:
-        add_rel(rel, be.OUTER_RETURN_NAME)
-    observed = sorted(address - be.BASE for address in points)
+        put(be.BASE + rel, be.OUTER_RETURN_NAME, "p1-call", KERNEL_OWNER)
     required = _required_observation_points(sites)
-    if not required.issubset(set(observed)):
-        raise RefusedError("callsite-unobserved", "observation list incomplete")
-    return watch, observed
+    observed = {address - be.BASE for address in watch}
+    if not required.issubset(observed):
+        raise ValueError("callsite-unobserved: observation list incomplete")
+    entries = be.observation_points(entries)
+    return {
+        "watch": watch,
+        "observation_set": entries,
+        "observation_sha256": be.observation_digest(entries),
+    }
+
+
+def check_manifest_points(manifest, entries):
+    """Named manifest checkpoints must fall inside the derived observation set."""
+    by_name = {}
+    for entry in entries:
+        by_name.setdefault(entry["name"], set()).add(entry["offset_rel"])
+    checkpoints = manifest.get("checkpoints")
+    if not isinstance(checkpoints, dict):
+        return
+    for name, offset in checkpoints.items():
+        if name.startswith("__"):
+            continue
+        _reject(
+            isinstance(offset, int)
+            and not isinstance(offset, bool)
+            and offset in by_name.get(name, ()),
+            "observation-incomplete: cross-check " + name,
+        )
+
+
+def watch_for_arm(arms, arm):
+    """Address -> name watch list of one observation arm."""
+    points = arms[arm]["points"]
+    return {be.BASE + entry["offset_rel"]: entry["name"] for entry in points}
 
 
 def _prepare_roles(contexts, resolved, work):
-    """Resolve symbols and the observation list for every bundle role."""
+    """Resolve symbols, the observation set and the three arms per bundle role."""
     del work
     prepared = {}
     for role, context in contexts.items():
@@ -3094,11 +3257,26 @@ def _prepare_roles(contexts, resolved, work):
             raise RefusedError("bundle-invalid", str(exc)) from None
         if info.get("sha256") != context["member_sha256"]:
             raise RefusedError("digest-mismatch", "bundle member digest mismatch")
-        watch, observed = _row_watch(sy, context, resolved[role]["sites"])
+        try:
+            built = observation_set(
+                sy,
+                context["collection"],
+                resolved[role].get("extension_points"),
+                resolved[role]["sites"],
+            )
+            check_manifest_points(context["manifest"], built["observation_set"])
+            arms = be.observation_arms(built["observation_set"])
+        except ValueError as exc:
+            raise RefusedError(_refusal_reason(exc), str(exc)) from None
         prepared[role] = {
             "sy": sy,
-            "watch": watch,
-            "observed_points": observed,
+            "watch": built["watch"],
+            "observation_set": built["observation_set"],
+            "observation_sha256": built["observation_sha256"],
+            "arms": arms,
+            "observed_points": sorted(
+                entry["offset_rel"] for entry in built["observation_set"]
+            ),
             "mapping": _member_mapping(context["collection"]),
         }
     return prepared
@@ -3221,7 +3399,7 @@ def _opcode_at(binary, parsed, address):
 
 def _panic_record(binary, parsed, frames):
     """Classify the textual panic that stopped the guest, if any."""
-    for frame in reversed(frames):
+    for frame in frames:
         if frame.get("name") not in ("_panic", "panic_npx"):
             continue
         pointer = (frame.get("regs") or {}).get("X00")
@@ -3234,6 +3412,7 @@ def _panic_record(binary, parsed, frames):
             "category": category,
             "format_ok": category is not None,
             "entry_ok": inside,
+            "frame": frame.get("name"),
         }
     return None
 
@@ -3320,6 +3499,8 @@ def _launch_evidence(
             rows, addresses, parsed_ok = [], [], False
     elif started:
         parsed_ok = False
+    full_rows = list(rows)
+    full_addresses = list(addresses)
     panic_index = next(
         (index for index, row in enumerate(rows) if row[0] in ("_panic", "panic_npx")),
         None,
@@ -3390,12 +3571,26 @@ def _launch_evidence(
         "trace_sha256": trace_sha,
         "trace_ref": f"trace-{run_id}" + (f"-{trace_sha[:12]}" if trace_sha else ""),
     }
+    hits = {}
+    for (name, _regs, _pos), address in zip(full_rows, full_addresses, strict=True):
+        key = (name, address - be.BASE)
+        hits[key] = hits.get(key, 0) + 1
+    full_frames = [
+        {"name": name, "offset_rel": address - be.BASE}
+        for (name, _regs, _pos), address in zip(full_rows, full_addresses, strict=True)
+    ]
     return {
         "frames": frames,
         "fault": fault,
         "panic": panic,
         "status": status,
         "private": private,
+        "full_frames": full_frames,
+        "hits": [
+            {"name": name, "offset_rel": offset, "count": count}
+            for (name, offset), count in sorted(hits.items())
+        ],
+        "trace_parsed": bool(parsed_ok and not trace_limit),
     }
 
 
@@ -3491,9 +3686,10 @@ def _private_decode_evidence(evidence, row, resolved, context):
     return classification
 
 
-def _callsites_record(contexts, resolved):
-    """Read-only candidate set per build, for the callsites freeze."""
+def _callsites_record(contexts, resolved, prepared=None):
+    """Read-only candidate set and observation sets per build, no launch."""
     roles = {}
+    prepared = prepared if isinstance(prepared, dict) else {}
     for role in ("controls", "B0", "reserve"):
         context = contexts.get(role)
         item = resolved.get(role)
@@ -3511,6 +3707,21 @@ def _callsites_record(contexts, resolved):
             "outer_returns": list(sites["outer_returns"]),
             "callsites": [dict(candidate) for candidate in sites["callsites"]],
         }
+        prepared_role = prepared.get(role)
+        if isinstance(prepared_role, dict):
+            roles[role]["observation_sha256"] = prepared_role.get("observation_sha256")
+            roles[role]["observation_arms"] = {
+                arm: {
+                    "observation_sha256": prepared_role["arms"][arm][
+                        "observation_sha256"
+                    ],
+                    "added_points": list(prepared_role["arms"][arm]["added_points"]),
+                }
+                for arm in OBSERVATION_ARMS
+            }
+            roles[role]["observation_set"] = [
+                dict(entry) for entry in prepared_role.get("observation_set") or []
+            ]
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": "callsites",
@@ -3524,6 +3735,308 @@ def _callsites_record(contexts, resolved):
         },
         "roles": roles,
     }
+
+
+# ------------------------------------------------- observation neutrality
+
+
+def projection_sequence(frames, points):
+    """Names and relative positions of one arm, until the first panic frame."""
+    names = {
+        entry["offset_rel"]: entry["name"] for entry in be.observation_points(points)
+    }
+    sequence = []
+    for frame in frames or []:
+        if not isinstance(frame, dict):
+            continue
+        offset = frame.get("offset_rel")
+        if offset not in names:
+            continue
+        sequence.append([names[offset], offset])
+        if frame.get("name") in be.PANIC_FRAMES:
+            break
+    return sequence
+
+
+def _r4_projection_points(points):
+    """C arm points that the implementation r4 list already contained."""
+    return [
+        entry
+        for entry in points
+        if entry.get("class") in ("kernel", "p1-call") or entry.get("name") == "_panic"
+    ]
+
+
+def r4_reference_sequences(directories):
+    """ctl-base sequences of the implementation r4 sessions, before the panic."""
+    sequences = []
+    for directory in directories:
+        session = load_session(directory)
+        run = next(
+            (item for item in session["runs"] if item.get("row_id") == "ctl-base"),
+            None,
+        )
+        if run is None:
+            raise RefusedError("receipt-invalid", "reference session has no ctl-base")
+        sequence = []
+        for checkpoint in run.get("checkpoints") or []:
+            if not isinstance(checkpoint, dict):
+                continue
+            if checkpoint.get("name") in be.PANIC_FRAMES:
+                break
+            sequence.append([checkpoint.get("name"), checkpoint.get("offset_rel")])
+        sequences.append(
+            {
+                "session_id": session["session_id"],
+                "run_id": run.get("run_id"),
+                "sequence_sha256": be.canonical_digest(sequence),
+                "sequence": sequence,
+            }
+        )
+    return sequences
+
+
+def r4_matches(reference, arm_c_sequences):
+    """Every r4 ctl-base sequence equals the C arm projection before the panic."""
+    if not reference:
+        return False
+    for item in reference:
+        expected = item.get("sequence")
+        for sequence in arm_c_sequences:
+            if sequence != expected:
+                return False
+    return True
+
+
+def observation_verdict(launches, matches):
+    """Verdict, concurrent reasons and exit code of one observation check."""
+    if not isinstance(launches, list):
+        launches = []
+    reasons = []
+
+    def add(reason):
+        if reason not in reasons:
+            reasons.append(reason)
+
+    complete = len(launches) == OBSERVATION_CHECK_LAUNCHES and all(
+        isinstance(launch, dict) and launch.get("complete") is True
+        for launch in launches
+    )
+    if not complete:
+        add("incomplete")
+    for item in launches:
+        if not isinstance(item, dict) or item.get("arm") not in ("B", "C"):
+            continue
+        value = item.get("probe_hits")
+        if not (isinstance(value, int) and not isinstance(value, bool)):
+            add("incomplete")
+    by_arm = {
+        arm: [
+            item
+            for item in launches
+            if isinstance(item, dict) and item.get("arm") == arm
+        ]
+        for arm in OBSERVATION_ARMS
+    }
+    baseline = by_arm["A"]
+    stable = (
+        len(baseline) == 2
+        and all(item.get("complete") is True for item in baseline)
+        and all(item.get("expected_stop") is True for item in baseline)
+        and baseline[0].get("stop") == baseline[1].get("stop")
+        and baseline[0].get("projection_sha256") == baseline[1].get("projection_sha256")
+    )
+    if not stable:
+        add("baseline-unstable")
+    probes = [item.get("probe_hits") for arm in ("B", "C") for item in by_arm[arm]]
+    hit = any(
+        isinstance(value, int) and not isinstance(value, bool) and value > 0
+        for value in probes
+    )
+    if hit:
+        add("probe-point-hit")
+    if baseline:
+        base_stop = baseline[0].get("stop")
+        base_projection = baseline[0].get("projection_sha256")
+    else:
+        base_stop = base_projection = None
+    interfered = any(
+        item.get("stop") != base_stop
+        or item.get("projection_sha256") != base_projection
+        for arm in ("B", "C")
+        for item in by_arm[arm]
+    )
+    if stable and interfered:
+        add("observer-interference")
+    if stable and not interfered and not hit and matches is not True:
+        add("cause-unconfirmed")
+    if not reasons:
+        return {"verdict": "neutral", "concurrent_reasons": [], "exit_code": EXIT_OK}
+    primary = next(
+        (name for name in OBSERVATION_VERDICTS if name in reasons), "incomplete"
+    )
+    return {
+        "verdict": primary,
+        "concurrent_reasons": [name for name in reasons if name != primary],
+        "exit_code": EXIT_INCOMPLETE,
+    }
+
+
+def observation_check_problems(record, binding, arms, expected):
+    """Problems of one observation-neutrality record and its bindings."""
+    problems = []
+
+    def bad(why):
+        problems.append("observation-unverified: " + why)
+
+    if not isinstance(record, dict) or record.get("kind") != "observation_check":
+        bad("record")
+        return problems
+    digest = record.get("check_record_sha256")
+    body = {key: value for key, value in record.items() if key != "check_record_sha256"}
+    try:
+        recomputed = be.canonical_digest(body)
+    except ValueError:
+        return ["observation-unverified: record-canonical"]
+    if not (isinstance(digest, str) and digest == recomputed):
+        bad("record-digest")
+    launches = record.get("launches")
+    verdict = observation_verdict(launches, record.get("r4_matches"))
+    if record.get("verdict") != "neutral" or verdict["verdict"] != "neutral":
+        bad("verdict")
+    if record.get("exit_code") != EXIT_OK:
+        bad("exit-code")
+    if (
+        record.get("planned_launches") != OBSERVATION_CHECK_LAUNCHES
+        or record.get("actual_launches") != OBSERVATION_CHECK_LAUNCHES
+        or not isinstance(launches, list)
+        or len(launches) != OBSERVATION_CHECK_LAUNCHES
+    ):
+        bad("launches")
+    for key in ("experiment_commit", "qemu_version"):
+        if not isinstance(expected.get(key), str) or record.get(key) != expected[key]:
+            bad(key)
+    record_bundle = (
+        record.get("bundle") if isinstance(record.get("bundle"), dict) else {}
+    )
+    expected_bundle = (
+        expected.get("bundle") if isinstance(expected.get("bundle"), dict) else {}
+    )
+    for key in ("role", "member_sha256", "collection_sha256", "manifest_sha256"):
+        if record_bundle.get(key) != expected_bundle.get(key):
+            bad("bundle:" + key)
+            break
+    arm_digests = (
+        record.get("arm_digests") if isinstance(record.get("arm_digests"), dict) else {}
+    )
+    arm_records = {
+        item.get("arm"): item
+        for item in record.get("arms") or []
+        if isinstance(item, dict)
+    }
+    recomputed_arms = arms if isinstance(arms, dict) else {}
+    for arm in OBSERVATION_ARMS:
+        expected_digest = (recomputed_arms.get(arm) or {}).get("observation_sha256")
+        entry = arm_records.get(arm)
+        if not (
+            isinstance(expected_digest, str)
+            and arm_digests.get(arm) == expected_digest
+            and isinstance(entry, dict)
+            and entry.get("observation_sha256") == expected_digest
+        ):
+            bad("arm:" + arm)
+            continue
+        if list(entry.get("added_points") or []) != list(
+            (recomputed_arms.get(arm) or {}).get("added_points") or []
+        ):
+            bad("arm-points:" + arm)
+        own = [
+            launch
+            for launch in launches or []
+            if isinstance(launch, dict) and launch.get("arm") == arm
+        ]
+        if len(own) != 2:
+            bad("arm-launches:" + arm)
+        for launch in own:
+            if launch.get("observation_sha256") != expected_digest:
+                bad("launch-arm:" + arm)
+                break
+    if binding is not None:
+        if (
+            not isinstance(binding, dict)
+            or binding.get("check_record_sha256") != digest
+        ):
+            bad("binding-record")
+        binds = (
+            binding.get("arm_digests")
+            if isinstance(binding.get("arm_digests"), dict)
+            else {}
+        )
+        for arm in OBSERVATION_ARMS:
+            if binds.get(arm) != (recomputed_arms.get(arm) or {}).get(
+                "observation_sha256"
+            ):
+                bad("binding-arm:" + arm)
+    return problems
+
+
+def build_observation_check(
+    arms,
+    launches,
+    reference,
+    matches,
+    *,
+    experiment_commit,
+    bundle,
+    qemu_version,
+):
+    """Assemble the observation-neutrality record with its own digest."""
+    verdict = observation_verdict(launches, matches)
+    record = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "observation_check",
+        "verdict": verdict["verdict"],
+        "concurrent_reasons": verdict["concurrent_reasons"],
+        "experiment_commit": experiment_commit,
+        "bundle": bundle,
+        "qemu_version": qemu_version,
+        "arm_digests": {
+            arm: arms[arm]["observation_sha256"] for arm in OBSERVATION_ARMS
+        },
+        "arms": [
+            {
+                "arm": arm,
+                "observation_sha256": arms[arm]["observation_sha256"],
+                "added_points": list(arms[arm]["added_points"]),
+                "observation_set": [dict(entry) for entry in arms[arm]["points"]],
+            }
+            for arm in OBSERVATION_ARMS
+        ],
+        "launches": list(launches),
+        "r4_comparison": {"references": list(reference), "matches": bool(matches)},
+        "r4_matches": bool(matches),
+        "planned_launches": OBSERVATION_CHECK_LAUNCHES,
+        "actual_launches": len(launches),
+        "exit_code": verdict["exit_code"],
+    }
+    record["check_record_sha256"] = be.canonical_digest(record)
+    return record
+
+
+def load_observation_check(path):
+    """Load the observation check record from its output directory or file."""
+    target = Path(path)
+    if target.is_dir():
+        target = target / "observation_check.json"
+    if not target.is_file():
+        raise RefusedError("observation-unverified", "observation check missing")
+    try:
+        record = be.load_json_strict(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RefusedError("observation-unverified", str(exc)) from None
+    if not isinstance(record, dict):
+        raise RefusedError("observation-unverified", "observation check invalid")
+    return record
 
 
 def _require_published_controls(context):
@@ -3572,6 +4085,7 @@ def _build_parser():
     freeze.add_argument("--controls", type=Path)
     freeze.add_argument("--b0", type=Path)
     freeze.add_argument("--reserve", type=Path)
+    freeze.add_argument("--observation-check", type=Path)
 
     run = sub.add_parser("run")
     for name in ("matrix", "work", "prelink", "cache", "session"):
@@ -3579,6 +4093,7 @@ def _build_parser():
     run.add_argument("--controls", type=Path, required=True)
     run.add_argument("--b0", type=Path, required=True)
     run.add_argument("--reserve", type=Path, required=True)
+    run.add_argument("--observation-check", type=Path)
     run.add_argument("--checklist", type=Path)
     run.add_argument("--receipt", type=Path)
     run.add_argument("--project-base-sha")
@@ -3587,6 +4102,17 @@ def _build_parser():
     aux_parser = sub.add_parser("aux")
     aux_parser.add_argument("--purpose", required=True)
     aux_parser.add_argument("--out", type=Path, required=True)
+    aux_parser.add_argument("--controls", type=Path)
+    aux_parser.add_argument("--bundle", type=Path)
+    aux_parser.add_argument("--reserve", type=Path)
+    aux_parser.add_argument("--work", type=Path)
+    aux_parser.add_argument("--prelink", type=Path)
+    aux_parser.add_argument("--cache", type=Path)
+    aux_parser.add_argument("--reference-session", action="append", type=Path)
+    aux_parser.add_argument("--stage", action="append")
+    aux_parser.add_argument("--after-entry")
+    aux_parser.add_argument("--row")
+    aux_parser.add_argument("--early-amfi", action="store_true")
     aux_parser.add_argument("--checklist", type=Path)
     aux_parser.add_argument("--receipt", type=Path)
     aux_parser.add_argument("--planned-launches", type=int)
@@ -3664,10 +4190,17 @@ def _dispatch(args):
                 )
             contexts = private_bundles(args.controls, args.b0, args.reserve)
             resolved = _private_resolve(args.work, args.prelink, args.cache, contexts)
-            record = _callsites_record(contexts, resolved)
+            with _launch_environment(args.work):
+                prepared = _prepare_roles(contexts, resolved, args.work)
+            record = _callsites_record(contexts, resolved, prepared)
             atomic_write_json(args.out, record)
             return EXIT_OK
         if args.group == "matrix":
+            if args.observation_check is None:
+                raise RefusedError(
+                    "observation-unverified",
+                    "matrix freeze requires --observation-check",
+                )
             require(args.out is not None, "--out required for matrix freeze")
             require(args.out.parent.is_dir(), "output directory missing")
             require(
@@ -3676,6 +4209,8 @@ def _dispatch(args):
             )
             ms = round(args.after_entry_short * 1000)
             callsites = None
+            observations = None
+            binding = None
             if any(
                 item is not None
                 for item in (args.controls, args.b0, args.reserve, args.work)
@@ -3690,11 +4225,49 @@ def _dispatch(args):
                 resolved = _private_resolve(
                     args.work, args.prelink, args.cache, contexts
                 )
+                with _launch_environment(args.work):
+                    prepared = _prepare_roles(contexts, resolved, args.work)
                 callsites = {
                     role: item["sites"]["callsites_sha256"]
                     for role, item in resolved.items()
                 }
-            matrix = freeze_matrix(ms, callsites=callsites)
+                observations = {
+                    role: item["observation_sha256"] for role, item in prepared.items()
+                }
+                controls = prepared.get("controls")
+                if not isinstance(controls, dict):
+                    raise RefusedError(
+                        "observation-incomplete", "controls observation set missing"
+                    )
+                record = load_observation_check(args.observation_check)
+                expected = {
+                    "experiment_commit": _git_head(),
+                    "qemu_version": PUBLISHED["qemu"],
+                    "bundle": {
+                        "role": "controls",
+                        "member_sha256": contexts["controls"]["member_sha256"],
+                        "collection_sha256": contexts["controls"]["collection_sha256"],
+                        "manifest_sha256": contexts["controls"]["manifest_sha256"],
+                    },
+                }
+                problems = observation_check_problems(
+                    record, None, controls["arms"], expected
+                )
+                if problems:
+                    raise RefusedError("observation-unverified", problems[0])
+                binding = {
+                    "check_record_sha256": record["check_record_sha256"],
+                    "arm_digests": {
+                        arm: controls["arms"][arm]["observation_sha256"]
+                        for arm in OBSERVATION_ARMS
+                    },
+                }
+            matrix = freeze_matrix(
+                ms,
+                callsites=callsites,
+                observations=observations,
+                observation_check=binding,
+            )
             atomic_write_json(args.out, matrix)
             return EXIT_OK
         if args.work is None or args.prelink is None or args.cache is None:
@@ -3719,9 +4292,9 @@ def _dispatch(args):
         target = list(args.target)
         if target and target[0] == "--":
             target = target[1:]
-        require(target, "aux requires an entry")
         if args.checklist is None:
             return _private_aux(args, target)
+        require(target, "aux requires an entry")
         checklist = _load_json_arg(args.checklist, "checklist")
         if checklist is None:
             raise RefusedError("input-missing", "checklist required")
@@ -3754,6 +4327,10 @@ def _dispatch(args):
         result = publish(args.session[0], args.session[1], args.repeat, args.out)
         return EXIT_OK if result["status"]["exit_code"] == 0 else EXIT_INCOMPLETE
     if args.command == "run":
+        if args.observation_check is None:
+            raise RefusedError(
+                "observation-unverified", "run requires --observation-check"
+            )
         if args.checklist is not None:
             raise RefusedError(
                 "tool-unavailable", "matrix launch requires the private experiment host"
@@ -3771,6 +4348,7 @@ def _argument_value(target, flag):
 
 
 def _private_run(args):
+    expected_experiment = args.experiment_commit or _git_head() or "0" * 40
     checklist, receipt = _private_default_inputs(args.work, args.prelink, args.cache)
     admission = private_preflight(
         args.work, args.prelink, args.cache, checklist, receipt, None
@@ -3778,14 +4356,49 @@ def _private_run(args):
     if admission["decision"] != "admitted":
         _private_session_refusal(args.session, admission, admission["reason"])
         return EXIT_NOT_RUN
-    contexts = resolved = observation = None
+    contexts = resolved = observation = matrix = None
     try:
         contexts = private_bundles(args.controls, args.b0, args.reserve)
+        _require_published_controls(contexts["controls"])
         resolved = _private_resolve(args.work, args.prelink, args.cache, contexts)
         with _launch_environment(args.work):
             observation = _prepare_roles(contexts, resolved, args.work)
+        record = load_observation_check(args.observation_check)
+        expected = {
+            "experiment_commit": expected_experiment,
+            "qemu_version": PUBLISHED["qemu"],
+            "bundle": {
+                "role": "controls",
+                "member_sha256": contexts["controls"]["member_sha256"],
+                "collection_sha256": contexts["controls"]["collection_sha256"],
+                "manifest_sha256": contexts["controls"]["manifest_sha256"],
+            },
+        }
+        matrix = _load_json_arg(args.matrix, "matrix")
+        binding = matrix.get("observation_check") if isinstance(matrix, dict) else None
+        if binding is None:
+            raise RefusedError(
+                "observation-unverified", "matrix has no observation binding"
+            )
+        problems = observation_check_problems(
+            record, binding, observation["controls"]["arms"], expected
+        )
+        if problems:
+            raise RefusedError("observation-unverified", problems[0])
+        for row in matrix.get("rows") or []:
+            if not isinstance(row, dict):
+                raise RefusedError("observation-set-mismatch", "invalid row")
+            role = row.get("bundle_role")
+            arms = (observation.get(role) or {}).get("arms") or {}
+            digest = (arms.get("C") or {}).get("observation_sha256")
+            if not isinstance(digest, str) or row.get("observation_sha256") != digest:
+                raise RefusedError(
+                    "observation-set-mismatch",
+                    "row observation digest: " + str(row.get("row_id")),
+                )
         for role, prepared in observation.items():
             resolved[role]["observed_points"] = list(prepared["observed_points"])
+            resolved[role]["observation_sha256"] = prepared["observation_sha256"]
     except RefusedError as exc:
         refusal = {
             "schema_version": SCHEMA_VERSION,
@@ -3803,7 +4416,6 @@ def _private_run(args):
         }
         _private_session_refusal(args.session, refusal, exc.reason)
         return EXIT_NOT_RUN
-    matrix = _load_json_arg(args.matrix, "matrix")
     bundles = {
         role: {
             "member_sha256": context["member_sha256"],
@@ -3823,20 +4435,29 @@ def _private_run(args):
             {"resolved_roles": resolved},
             _private_row_launcher(contexts, resolved, observation, args.work),
             project_base_sha=args.project_base_sha or _git_head() or "0" * 40,
-            experiment_commit=args.experiment_commit or _git_head() or "0" * 40,
+            experiment_commit=expected_experiment,
         )
     return record["exit_code"]
 
 
-def _aux_entry_main(entry, arguments):
+def _aux_entry_main(entry, arguments, on_launch=None):
     """Call one allowlisted legacy entry in-process with its own arguments."""
+    import inspect
+
     if entry == "image4_boot.py":
         import image4_boot as module
     elif entry == "trustcache_boot.py":
         import trustcache_boot as module
     else:
         raise UsageError("entry not allowed for aux")
-    code = module.main(list(arguments))
+    parameters = inspect.signature(module.main).parameters
+    accepts = "on_launch" in parameters or any(
+        item.kind is inspect.Parameter.VAR_KEYWORD for item in parameters.values()
+    )
+    if on_launch is not None and accepts:
+        code = module.main(list(arguments), on_launch=on_launch)
+    else:
+        code = module.main(list(arguments))
     return EXIT_OK if code is None else int(code)
 
 
@@ -3878,15 +4499,62 @@ def _aux_launcher(purpose, target, work, contexts, resolved, observation):
     """Build the aux launcher for the private host.
 
     ``legacy-smoke`` and ``rebuild`` call the allowlisted legacy entry in
-    process; ``calibration`` and ``diagnostic`` launch the frozen bundle rows
-    through the same ``linked_boot.launch`` path as the matrix.
+    process exactly once and count the real experiment launches through the
+    launch callback the entry installs.  ``calibration`` and ``diagnostic``
+    launch one frozen bundle row through the same ``linked_boot.launch`` path
+    as the matrix.
     """
     if purpose in ("legacy-smoke", "rebuild"):
         arguments = list(target[1:])
 
         def entry_launcher(request):
-            del request
-            return {"exit_code": _aux_entry_main(target[0], arguments)}
+            runs_dir = Path(request["out_dir"]) / "runs"
+            reported = []
+
+            def on_launch(event, info):
+                del info
+                if event == "about-to-launch":
+                    run_id = str(uuid.uuid4())
+                    stamp = utc_now()
+                    reported.append(
+                        {
+                            "run_id": run_id,
+                            "started_at": stamp,
+                            "finished_at": None,
+                        }
+                    )
+                    atomic_write_json(
+                        runs_dir / f"{run_id}.started.json",
+                        {
+                            "schema_version": SCHEMA_VERSION,
+                            "kind": "aux_launch_started",
+                            "run_id": run_id,
+                            "purpose": purpose,
+                            "ordinal": len(reported),
+                            "entry": target[0],
+                            "started_at": stamp,
+                            "matrix": False,
+                        },
+                    )
+                elif (
+                    event == "finished"
+                    and reported
+                    and reported[-1]["finished_at"] is None
+                ):
+                    reported[-1]["finished_at"] = utc_now()
+
+            try:
+                code = _aux_entry_main(target[0], arguments, on_launch=on_launch)
+            except ValueError as exc:
+                reason = str(exc).split(":", 1)[0].strip()
+                if not reported and reason in ADMISSION_REASONS:
+                    raise RefusedError(reason, str(exc)) from None
+                raise
+            return {
+                "exit_code": code,
+                "actual_launches": len(reported),
+                "launches": reported,
+            }
 
         return entry_launcher
     if purpose == "calibration":
@@ -3972,10 +4640,39 @@ def _aux_launcher(purpose, target, work, contexts, resolved, observation):
     return row_launcher
 
 
+def _aux_option(args, target, name, default=None):
+    value = getattr(args, name, None)
+    if value is not None:
+        return value
+    found = _argument_value(target, "--" + name)
+    return found if found is not None else default
+
+
+def _aux_target(args, target):
+    """The legacy entry argv, rebuilt from the parsed options when omitted."""
+    if target:
+        return list(target)
+    built = ["image4_boot.py"]
+    for stage in getattr(args, "stage", None) or []:
+        built += ["--stage", stage]
+    after = getattr(args, "after_entry", None)
+    if after is not None:
+        built += ["--after-entry", after]
+    row = getattr(args, "row", None)
+    if row is not None:
+        built += ["--row", row]
+    if getattr(args, "early_amfi", False):
+        built += ["--early-amfi"]
+    return built
+
+
 def _private_aux(args, target):
     purpose = args.purpose
     if purpose not in AUX_PURPOSES:
         raise UsageError("unsupported aux purpose")
+    if purpose == "observation-check":
+        return _private_observation_check(args)
+    target = _aux_target(args, target)
     entry = target[0]
     if entry not in AUX_ENTRIES:
         raise UsageError("entry not allowed for aux")
@@ -3986,6 +4683,10 @@ def _private_aux(args, target):
         planned = _aux_entry_planned(arguments)
     else:
         planned = AUX_PLANNED[purpose]
+    if purpose == "legacy-smoke":
+        derived = _aux_entry_planned(arguments)
+        if planned != derived:
+            raise UsageError("planned launches differ from the profile stages")
     require(isinstance(planned, int) and planned >= 0, "invalid planned launches")
     if purpose in AUX_MAX_PER_PURPOSE and planned > AUX_MAX_PER_PURPOSE[purpose]:
         raise UsageError("planned launches exceed the purpose limit")
@@ -3993,11 +4694,10 @@ def _private_aux(args, target):
     require(out_dir.parent.is_dir(), "output directory missing")
     if out_dir.exists():
         raise UsageError("aux output already exists")
-    work = _argument_value(target, "--work") or "out/xnu"
-    prelink = _argument_value(target, "--prelink") or "out/extension-review/prelink"
-    cache = (
-        _argument_value(target, "--cache")
-        or "out/pairing-0.21/verify/vma2/kernelcache.decompressed"
+    work = _aux_option(args, target, "work", "out/xnu")
+    prelink = _aux_option(args, target, "prelink", "out/extension-review/prelink")
+    cache = _aux_option(
+        args, target, "cache", "out/pairing-0.21/verify/vma2/kernelcache.decompressed"
     )
     checklist, receipt = _private_default_inputs(work, prelink, cache)
     admission = private_preflight(work, prelink, cache, checklist, receipt, None)
@@ -4006,16 +4706,34 @@ def _private_aux(args, target):
     if admission["decision"] != "admitted":
         reason = admission["reason"]
     elif purpose in ("calibration", "diagnostic"):
-        controls = _argument_value(target, "--controls") or DEFAULT_CONTROLS
-        b0 = _argument_value(target, "--bundle") or "results/p1/B0"
-        reserve = _argument_value(target, "--reserve") or "results/p1/reserve"
+        controls = _aux_option(args, target, "controls", DEFAULT_CONTROLS)
+        if purpose == "calibration":
+            role = "B0"
+        else:
+            role = (
+                "reserve" if _argument_value(target, "--row") == "rsv-model" else "B0"
+            )
+        bundle = _aux_option(
+            args,
+            target,
+            "bundle" if role == "B0" else "reserve",
+            "results/p1/" + role,
+        )
         try:
-            contexts = private_bundles(controls, b0, reserve)
-            resolved = _private_resolve(work, prelink, cache, contexts)
+            probe_source = load_bundle_context(controls)
+            contexts = {role: load_bundle_context(bundle)}
+            resolved = _private_resolve(
+                work, prelink, cache, contexts, probe_context=probe_source
+            )
             with _launch_environment(work):
                 observation = _prepare_roles(contexts, resolved, work)
-            for role, prepared in observation.items():
-                resolved[role]["observed_points"] = list(prepared["observed_points"])
+            for role_name, prepared in observation.items():
+                resolved[role_name]["observed_points"] = list(
+                    prepared["observed_points"]
+                )
+                resolved[role_name]["observation_sha256"] = prepared[
+                    "observation_sha256"
+                ]
         except RefusedError as exc:
             reason = exc.reason
             admission = {
@@ -4060,6 +4778,282 @@ def _private_aux(args, target):
             launcher,
             planned_launches=planned,
         )
+    return record["exit_code"]
+
+
+def _private_observation_check(args):
+    """Fixed six-launch observation-neutrality control (BR-13)."""
+    out_dir = Path(args.out)
+    require(out_dir.parent.is_dir(), "output directory missing")
+    if out_dir.exists():
+        raise UsageError("aux output already exists")
+    reference = list(getattr(args, "reference_session", None) or [])
+    if len(reference) != 2:
+        raise UsageError("observation-check requires two --reference-session")
+    work = _aux_option(args, [], "work", "out/xnu")
+    prelink = _aux_option(args, [], "prelink", "out/extension-review/prelink")
+    cache = _aux_option(
+        args, [], "cache", "out/pairing-0.21/verify/vma2/kernelcache.decompressed"
+    )
+    controls = _aux_option(args, [], "controls", DEFAULT_CONTROLS)
+    checklist, receipt = _private_default_inputs(work, prelink, cache)
+    admission = private_preflight(work, prelink, cache, checklist, receipt, None)
+    reason = None
+    contexts = resolved = prepared = None
+    if admission["decision"] != "admitted":
+        reason = admission["reason"]
+    else:
+        try:
+            contexts = {"controls": load_bundle_context(controls)}
+            resolved = _private_resolve(work, prelink, cache, contexts)
+            with _launch_environment(work):
+                prepared = _prepare_roles(contexts, resolved, work)
+            for role, item in prepared.items():
+                resolved[role]["observed_points"] = list(item["observed_points"])
+                resolved[role]["observation_sha256"] = item["observation_sha256"]
+        except RefusedError as exc:
+            reason = exc.reason
+            admission = {
+                **admission,
+                "decision": "refused",
+                "reason": exc.reason,
+                "exit_code": EXIT_NOT_RUN,
+                "checks": {
+                    **admission.get("checks", {}),
+                    "resolve": _check(False, exc.reason),
+                },
+            }
+    if reason is not None:
+        out_dir.mkdir(parents=True)
+        record = {
+            "schema_version": SCHEMA_VERSION,
+            "kind": "aux",
+            "purpose": "observation-check",
+            "entry": "image4_boot.py",
+            "args": [],
+            "status": "not-run",
+            "reason": reason,
+            "exit_code": EXIT_NOT_RUN,
+            "planned_launches": OBSERVATION_CHECK_LAUNCHES,
+            "actual_launches": 0,
+            "matrix": False,
+            "launches": [],
+        }
+        atomic_write_json(out_dir / "admission.json", admission)
+        atomic_write_json(out_dir / "aux.json", record)
+        return EXIT_NOT_RUN
+    arms = prepared["controls"]["arms"]
+    row = _aux_row("ctl-base", "controls", "base", DEFAULT_AFTER_ENTRY_MS, "trace")
+    row_spec = freeze_row(
+        row,
+        None,
+        resolved["controls"]["sites"].get("callsites_sha256"),
+        prepared["controls"]["observation_sha256"],
+    )
+    reference_sequences = r4_reference_sequences(reference)
+    keep = _r4_projection_points(arms["C"]["points"])
+    c_sequences = []
+    launches = []
+    starts = []
+    out_dir.mkdir(parents=True)
+    runs_dir = out_dir / "runs"
+    runs_dir.mkdir()
+    atomic_write_json(out_dir / "admission.json", admission)
+    with _launch_environment(work):
+        for ordinal, arm in enumerate(OBSERVATION_CHECK_ORDER, start=1):
+            run_id = str(uuid.uuid4())
+            started_at = utc_now()
+            started = {
+                "schema_version": SCHEMA_VERSION,
+                "kind": "aux_launch_started",
+                "run_id": run_id,
+                "purpose": "observation-check",
+                "ordinal": ordinal,
+                "entry": "ctl-base",
+                "arm": arm,
+                "started_at": started_at,
+                "matrix": False,
+            }
+            atomic_write_json(runs_dir / f"{run_id}.started.json", started)
+            watch = watch_for_arm(arms, arm)
+            observation = {
+                "controls": {
+                    "sy": prepared["controls"]["sy"],
+                    "mapping": prepared["controls"]["mapping"],
+                    "watch": watch,
+                    "observed_points": sorted(
+                        entry["offset_rel"] for entry in arms[arm]["points"]
+                    ),
+                }
+            }
+            launcher = _private_row_launcher(contexts, resolved, observation, work)
+            evidence = launcher(row_spec, {"role": "controls"})
+            classification = be.classify_run(
+                evidence["frames"],
+                evidence["fault"],
+                evidence["panic"],
+                resolved["controls"]["sites"],
+                evidence["status"],
+                rules=resolved["controls"]["rules"],
+                abi=resolved["controls"]["abi"],
+                row=row_spec,
+            )
+            sequence = projection_sequence(evidence.get("full_frames"), keep)
+            if arm == "C":
+                c_sequences.append(sequence)
+            projection = projection_sequence(
+                evidence.get("full_frames"), arms["A"]["points"]
+            )
+            hits = [
+                {
+                    "name": entry["name"],
+                    "offset_rel": entry["offset_rel"],
+                    "count": next(
+                        (
+                            item["count"]
+                            for item in evidence.get("hits") or []
+                            if item["offset_rel"] == entry["offset_rel"]
+                            and item["name"] == entry["name"]
+                        ),
+                        0,
+                    ),
+                }
+                for entry in arms[arm]["points"]
+            ]
+            probe_entries = [
+                entry
+                for entry in arms[arm]["points"]
+                if entry["name"] == be.PROBE_POINT_NAME
+            ]
+            if arm == "A" or not probe_entries:
+                probe_hits = "not-observed" if arm == "A" else None
+            elif evidence.get("trace_parsed") is True:
+                probe_hits = next(
+                    (
+                        item["count"]
+                        for item in hits
+                        if item["offset_rel"] == probe_entries[0]["offset_rel"]
+                    ),
+                    0,
+                )
+            else:
+                probe_hits = None
+            arm_digest = be.observation_digest(arms[arm]["points"])
+            actual_digest = be.observation_digest(
+                [
+                    {
+                        "class": entry["class"],
+                        "name": entry["name"],
+                        "offset_rel": entry["offset_rel"],
+                        "owner": entry["owner"],
+                    }
+                    for entry in arms[arm]["points"]
+                ]
+            )
+            panic = (
+                evidence.get("panic") if isinstance(evidence.get("panic"), dict) else {}
+            )
+            stop = classification["stop"]
+            private = evidence.get("private") or {}
+            missing = [
+                key
+                for key in ("process_launch_id", "seed_sha256", "trace_sha256")
+                if not (isinstance(private.get(key), str) and private.get(key))
+            ]
+            reasons = []
+            if evidence.get("trace_parsed") is not True:
+                reasons.append("trace-truncated")
+            if evidence["status"].get("finished") is not True:
+                reasons.append("terminal-record-missing")
+            if missing:
+                reasons.append("private-id-missing")
+            if arm != "A" and not isinstance(probe_hits, int):
+                reasons.append("probe-count-missing")
+            if actual_digest != arm_digest:
+                reasons.append("observation-digest-mismatch")
+            record = {
+                "ordinal": ordinal,
+                "arm": arm,
+                "run_id": run_id,
+                "started_at": started_at,
+                "finished_at": utc_now(),
+                "observation_sha256": actual_digest,
+                "stop": _public_stop(stop),
+                "panic_frame": panic.get("frame"),
+                "expected_stop": bool(
+                    panic.get("frame") == "panic_npx"
+                    and stop.get("outcome") == "rejected"
+                    and stop.get("category") == "missing-product"
+                ),
+                "sequence_sha256": be.canonical_digest(projection),
+                "projection_sha256": be.canonical_digest(projection),
+                "own_sequence_sha256": be.canonical_digest(
+                    projection_sequence(
+                        evidence.get("full_frames"), arms[arm]["points"]
+                    )
+                ),
+                "projection": projection,
+                "probe_hits": probe_hits,
+                "hits": hits,
+                "private_id_missing": missing,
+                "incomplete_reasons": reasons,
+                "complete": not reasons,
+                "row_complete": bool(classification["row_complete"]),
+            }
+            launches.append(record)
+            folder = out_dir / "observations"
+            folder.mkdir(exist_ok=True)
+            atomic_write_json(folder / f"{run_id}.json", record)
+            aux_record = aux_launch_record(
+                "observation-check",
+                OBSERVATION_CHECK_LAUNCHES,
+                ordinal,
+                "ctl-base",
+                0 if not reasons else EXIT_INCOMPLETE,
+                started_at,
+                record["finished_at"],
+            )
+            aux_record["run_id"] = run_id
+            aux_record["arm"] = arm
+            atomic_write_json(runs_dir / f"{run_id}.json", aux_record)
+            starts.append(aux_record)
+    matches = r4_matches(reference_sequences, c_sequences)
+    bundle = {
+        "role": "controls",
+        "member_sha256": contexts["controls"]["member_sha256"],
+        "collection_sha256": contexts["controls"]["collection_sha256"],
+        "manifest_sha256": contexts["controls"]["manifest_sha256"],
+    }
+    check = build_observation_check(
+        arms,
+        launches,
+        reference_sequences,
+        matches,
+        experiment_commit=_git_head() or "0" * 40,
+        bundle=bundle,
+        qemu_version=PUBLISHED["qemu"],
+    )
+    atomic_write_json(out_dir / "observation_check.json", check)
+    record = {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "aux",
+        "purpose": "observation-check",
+        "entry": "ctl-base",
+        "args": [],
+        "status": "ok" if check["exit_code"] == EXIT_OK else "incomplete",
+        "reason": None if check["verdict"] == "neutral" else check["verdict"],
+        "exit_code": check["exit_code"],
+        "planned_launches": OBSERVATION_CHECK_LAUNCHES,
+        "actual_launches": len(launches),
+        "started_at": starts[0]["started_at"] if starts else None,
+        "finished_at": utc_now(),
+        "matrix": False,
+        "launches": starts,
+        "verdict": check["verdict"],
+        "concurrent_reasons": check["concurrent_reasons"],
+        "check_record_sha256": check["check_record_sha256"],
+    }
+    atomic_write_json(out_dir / "aux.json", record)
     return record["exit_code"]
 
 

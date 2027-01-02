@@ -2590,8 +2590,13 @@ class GdbStubObserver:
 
 
 def fault_rules_for(manifest, member_path, binary, sy):
-    """Resolve the fault rules and the interface source before any launch."""
-    del binary
+    """Resolve the fault rules and the interface source before any launch.
+
+    BR-14: the fault anchors resolved from the fixed cache by
+    ``image4_collection.prepare`` and the return code probe supply the rules;
+    the legacy member-symbol resolver is never used for production anchors.
+    """
+    del member_path, binary, sy
     checkpoints = manifest.get("checkpoints") or {}
     amfi = checkpoints.get("__amfi_interface__")
     if not isinstance(amfi, int) or isinstance(amfi, bool):
@@ -2599,11 +2604,11 @@ def fault_rules_for(manifest, member_path, binary, sy):
     probe = manifest.get("return_abi")
     if not isinstance(probe, dict):
         raise layout.InputInvalid("abi-invalid: return ABI probe missing")
-    path = Path(member_path)
-    if not path.is_file():
-        raise layout.InputInvalid("member-missing")
+    anchors = manifest.get("fault_anchors")
+    if not isinstance(anchors, dict) or not anchors:
+        raise layout.InputInvalid("range-invalid: fault anchors missing")
     try:
-        return boot_evidence.resolve_fault_rules(path.read_bytes(), sy, probe)
+        return boot_evidence.resolve_rules_from_anchors(probe, anchors)
     except ValueError as exc:
         raise layout.InputInvalid(str(exc)) from None
 

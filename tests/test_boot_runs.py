@@ -640,6 +640,8 @@ class Admission(unittest.TestCase):
                         "0.5",
                         "--out",
                         str(out),
+                        "--observation-check",
+                        str(Path(td) / "check"),
                     ]
                 ),
                 2,
@@ -657,6 +659,8 @@ class Admission(unittest.TestCase):
                         "2.0",
                         "--out",
                         str(Path(td) / "x.json"),
+                        "--observation-check",
+                        str(Path(td) / "check"),
                     ]
                 ),
                 2,
@@ -669,9 +673,25 @@ class Admission(unittest.TestCase):
                         "matrix",
                         "--out",
                         str(Path(td) / "missing/x.json"),
+                        "--observation-check",
+                        str(Path(td) / "check"),
                     ]
                 ),
                 2,
+            )
+            self.assertEqual(
+                br.main(
+                    [
+                        "freeze",
+                        "--group",
+                        "matrix",
+                        "--after-entry-short",
+                        "0.5",
+                        "--out",
+                        str(Path(td) / "no-check.json"),
+                    ]
+                ),
+                3,
             )
 
     def test_short_limit_range(self):
@@ -1657,7 +1677,18 @@ class Aux(unittest.TestCase):
 
         def default_launcher(request):
             calls.append(request)
-            return {"exit_code": 0}
+            return {
+                "exit_code": 0,
+                "actual_launches": 3,
+                "launches": [
+                    {
+                        "run_id": f"legacy-{index}",
+                        "started_at": "2026-01-01T00:00:00Z",
+                        "finished_at": "2026-01-01T00:00:01Z",
+                    }
+                    for index in range(1, 4)
+                ],
+            }
 
         record = br.aux(
             purpose,
@@ -1678,7 +1709,8 @@ class Aux(unittest.TestCase):
             self.assertEqual(record["exit_code"], 0)
             self.assertEqual(record["planned_launches"], 3)
             self.assertEqual(record["actual_launches"], 3)
-            self.assertEqual(len(calls), 3)
+            # one legacy command invocation, three launches counted by callback
+            self.assertEqual(len(calls), 1)
             self.assertEqual(len(record["launches"]), 3)
             for index, launch in enumerate(record["launches"], start=1):
                 self.assertIs(launch["matrix"], False)
@@ -1687,8 +1719,9 @@ class Aux(unittest.TestCase):
                 self.assertEqual(launch["entry"], "image4_boot.py")
                 self.assertIsNotNone(launch["started_at"])
                 self.assertIsNotNone(launch["finished_at"])
-            started = list((out / "runs").glob("*.started.json"))
-            self.assertEqual(len(started), 3)
+                self.assertEqual(launch["run_id"], f"legacy-{index}")
+            finished = list((out / "runs").glob("*.json"))
+            self.assertEqual(len(finished), 3)
             self.assertEqual(
                 json.loads((out / "aux.json").read_text())["actual_launches"], 3
             )
@@ -1718,20 +1751,73 @@ class Aux(unittest.TestCase):
             self.assertFalse((out / "runs").exists())
             self.assertIs(record["matrix"], False)
 
+    def test_au5_entry_refusal_before_first_launch(self):
+        with tempfile.TemporaryDirectory() as td:
+            calls = []
+
+            def launcher(request):
+                calls.append(request)
+                raise br.RefusedError("range-invalid", "fault anchors missing")
+
+            record, _calls, out = self.make(td, launcher=launcher)
+            self.assertEqual(record["status"], "not-run")
+            self.assertEqual(record["reason"], "range-invalid")
+            self.assertEqual(record["exit_code"], 3)
+            self.assertEqual(record["actual_launches"], 0)
+            self.assertEqual(record["launches"], [])
+            self.assertEqual(len(calls), 1)
+            self.assertFalse((out / "runs").exists())
+            admission = json.loads((out / "admission.json").read_text())
+            self.assertEqual(admission["decision"], "refused")
+            self.assertEqual(admission["reason"], "range-invalid")
+
     def test_smoke_mismatch_stops_after_first(self):
         with tempfile.TemporaryDirectory() as td:
             calls = []
 
             def launcher(request):
                 calls.append(request)
-                return {"exit_code": 1}
+                return {
+                    "exit_code": 1,
+                    "actual_launches": 1,
+                    "launches": [
+                        {
+                            "run_id": "legacy-1",
+                            "started_at": "2026-01-01T00:00:00Z",
+                            "finished_at": "2026-01-01T00:00:01Z",
+                        }
+                    ],
+                }
 
             record, _calls, out = self.make(td, launcher=launcher)
             self.assertEqual(record["exit_code"], 4)
             self.assertEqual(record["reason"], "smoke-mismatch")
             self.assertEqual(len(calls), 1)
             self.assertEqual(record["actual_launches"], 1)
-            self.assertEqual(len(list((out / "runs").glob("*.started.json"))), 1)
+            self.assertEqual(len(list((out / "runs").glob("*.json"))), 1)
+
+    def test_legacy_launch_count_must_match_plan(self):
+        with tempfile.TemporaryDirectory() as td:
+
+            def launcher(request):
+                del request
+                return {
+                    "exit_code": 0,
+                    "actual_launches": 2,
+                    "launches": [
+                        {
+                            "run_id": f"legacy-{index}",
+                            "started_at": "2026-01-01T00:00:00Z",
+                            "finished_at": "2026-01-01T00:00:01Z",
+                        }
+                        for index in range(1, 3)
+                    ],
+                }
+
+            record, _calls, _out = self.make(td, launcher=launcher)
+            self.assertEqual(record["exit_code"], 4)
+            self.assertEqual(record["reason"], "launch-count")
+            self.assertEqual(record["actual_launches"], 2)
 
     def test_calibration_timeout_is_valid(self):
         with tempfile.TemporaryDirectory() as td:
@@ -1757,7 +1843,9 @@ class Aux(unittest.TestCase):
                     raise RuntimeError("killed")
                 return {"exit_code": 0}
 
-            record, _calls, out = self.make(td, launcher=launcher)
+            record, _calls, out = self.make(
+                td, purpose="calibration", launcher=launcher
+            )
             self.assertEqual(record["exit_code"], 4)
             self.assertEqual(record["actual_launches"], 2)
             self.assertEqual(len(list((out / "runs").glob("*.started.json"))), 2)
@@ -2074,6 +2162,8 @@ class CliEntry(unittest.TestCase):
                     "0.5",
                     "--out",
                     str(out),
+                    "--observation-check",
+                    str(Path(td) / "check"),
                 ]
             )
             self.assertEqual(code, 0)
@@ -2111,6 +2201,30 @@ class CliEntry(unittest.TestCase):
                     str(Path(td) / "ca"),
                     "--session",
                     str(Path(td) / "s"),
+                    "--observation-check",
+                    str(Path(td) / "check"),
+                ]
+            )
+            self.assertEqual(code, 3)
+            code = br.main(
+                [
+                    "run",
+                    "--matrix",
+                    str(Path(td) / "m.json"),
+                    "--controls",
+                    str(Path(td) / "c"),
+                    "--b0",
+                    str(Path(td) / "b"),
+                    "--reserve",
+                    str(Path(td) / "r"),
+                    "--work",
+                    str(Path(td) / "w"),
+                    "--prelink",
+                    str(Path(td) / "p"),
+                    "--cache",
+                    str(Path(td) / "ca"),
+                    "--session",
+                    str(Path(td) / "s2"),
                 ]
             )
             self.assertEqual(code, 3)
@@ -2126,6 +2240,230 @@ PANIC_TEXT = {
 }
 PANIC_BASE = 0x8000
 AMFI_RETURN = 0x9000
+EXT_ENTRY = 0xA000
+IMAGE4_RETURN = 0xA100
+AMFI_POLICY = 0xA200
+PANIC_NPX = 0xA300
+OSKEXT_START_RETURN = 0xA400
+KERNEL_PANIC = 0x13000
+EXTENSION_OWNER = "com.example.ext"
+
+
+def fixture_extension_points():
+    """Extension observation points the fixed cache builder would return."""
+    return [
+        {
+            "address": BASE + EXT_ENTRY,
+            "name": EXTENSION_OWNER,
+            "owner": EXTENSION_OWNER,
+            "class": "extension-entry",
+        },
+        {
+            "address": BASE + IMAGE4_RETURN,
+            "name": "image4.return",
+            "owner": "com.apple.security.AppleImage4",
+            "class": "extension-return",
+        },
+        {
+            "address": BASE + AMFI_RETURN,
+            "name": "amfi.return",
+            "owner": "com.apple.driver.AppleMobileFileIntegrity",
+            "class": "extension-return",
+        },
+        {
+            "address": BASE + AMFI_POLICY,
+            "name": "amfi_policy",
+            "owner": "com.apple.driver.AppleMobileFileIntegrity",
+            "class": "extension-return",
+        },
+        {
+            "address": BASE + PANIC_NPX,
+            "name": "panic_npx",
+            "owner": EXTENSION_OWNER,
+            "class": "guard-panic",
+        },
+    ]
+
+
+def fixture_checkpoints(sy, binary, points, extra=()):
+    """Kernel checkpoint set a real ``image4_boot.checkpoints`` would return."""
+    del binary
+    watch = {
+        sy[name]: name
+        for name in ("_arm_init", "_PE_init_platform", "_sleh_synchronous", "_panic")
+        if name in sy
+    }
+    for index in range(16):
+        watch[sy["_ExceptionVectorsBase"] + 128 * index] = f"vector-{index}"
+    watch[BASE + OSKEXT_START_RETURN] = "module.return"
+    watch.update(points)
+    for address, name in extra:
+        watch[address] = name
+    return watch
+
+
+def fixture_point_list():
+    """One complete five-class observation set matching the fixture sites."""
+    return [
+        {
+            "class": "kernel",
+            "name": "vector-0",
+            "offset_rel": 0x20000,
+            "owner": "com.apple.kernel",
+        },
+        {
+            "class": "kernel",
+            "name": "oskext.start.return",
+            "offset_rel": OSKEXT_START_RETURN,
+            "owner": "com.apple.kernel",
+        },
+        {
+            "class": "guard-panic",
+            "name": "_panic",
+            "offset_rel": 0x20010,
+            "owner": "com.apple.kernel",
+        },
+        {
+            "class": "extension-entry",
+            "name": EXTENSION_OWNER,
+            "offset_rel": EXT_ENTRY,
+            "owner": EXTENSION_OWNER,
+        },
+        {
+            "class": "extension-return",
+            "name": "image4.return",
+            "offset_rel": IMAGE4_RETURN,
+            "owner": "com.apple.security.AppleImage4",
+        },
+        {
+            "class": "extension-return",
+            "name": "amfi.return",
+            "offset_rel": AMFI_RETURN,
+            "owner": "com.apple.driver.AppleMobileFileIntegrity",
+        },
+        {
+            "class": "extension-return",
+            "name": "amfi_policy",
+            "offset_rel": AMFI_POLICY,
+            "owner": "com.apple.driver.AppleMobileFileIntegrity",
+        },
+        {
+            "class": "guard-panic",
+            "name": "panic_npx",
+            "offset_rel": PANIC_NPX,
+            "owner": EXTENSION_OWNER,
+        },
+        {
+            "class": "p1-call",
+            "name": be.MODULE_ENTRY_NAME,
+            "offset_rel": tbe.MODULE_ENTRY,
+            "owner": "com.apple.driver.AppleMobileFileIntegrity",
+        },
+        {
+            "class": "p1-call",
+            "name": be.MODULE_RETURN_NAME,
+            "offset_rel": tbe.MODULE_RETURN,
+            "owner": "com.apple.kernel",
+        },
+        {
+            "class": "p1-call",
+            "name": be.OUTER_SYMBOL,
+            "offset_rel": tbe.OUTER_START,
+            "owner": "com.apple.kernel",
+        },
+        {
+            "class": "p1-call",
+            "name": be.OUTER_RETURN_NAME,
+            "offset_rel": tbe.OUTER_RETURN,
+            "owner": "com.apple.kernel",
+        },
+    ]
+
+
+def fixture_arms():
+    return be.observation_arms(fixture_point_list())
+
+
+OBSERVATION_STOP = {
+    "outcome": "rejected",
+    "function": "_panic",
+    "offset_rel": 0x20010,
+    "function_offset": None,
+    "bound_source": None,
+    "fault_class": None,
+    "access": None,
+    "category": "missing-product",
+    "known_site": False,
+}
+OBSERVATION_PROJECTION = "2" * 64
+OBSERVATION_COMMIT = "a" * 40
+
+
+def neutral_launches(arms, probe=(0, 0, 0, 0, 0, 0)):
+    """Six complete launches in the order A B C C B A with probe counts."""
+    launches = []
+    for ordinal, arm in enumerate(br.OBSERVATION_CHECK_ORDER, start=1):
+        value = probe[ordinal - 1]
+        launches.append(
+            {
+                "ordinal": ordinal,
+                "arm": arm,
+                "run_id": f"oc-{ordinal}",
+                "observation_sha256": arms[arm]["observation_sha256"],
+                "stop": dict(OBSERVATION_STOP),
+                "panic_frame": "panic_npx",
+                "expected_stop": True,
+                "sequence_sha256": OBSERVATION_PROJECTION,
+                "projection_sha256": OBSERVATION_PROJECTION,
+                "probe_hits": "not-observed" if arm == "A" else value,
+                "hits": [],
+                "private_id_missing": [],
+                "incomplete_reasons": [],
+                "complete": True,
+            }
+        )
+    return launches
+
+
+def observation_check_record(
+    arms,
+    launches=None,
+    matches=True,
+    experiment_commit=OBSERVATION_COMMIT,
+    mutate=None,
+):
+    """A neutral observation check record for the fixture arms."""
+    record = br.build_observation_check(
+        arms,
+        neutral_launches(arms) if launches is None else launches,
+        [
+            {
+                "session_id": "r4-session",
+                "run_id": "r4-run",
+                "sequence_sha256": "4" * 64,
+                "sequence": [],
+            }
+        ],
+        matches,
+        experiment_commit=experiment_commit,
+        bundle={
+            "role": "controls",
+            "member_sha256": br.PUBLISHED["controls_member"],
+            "collection_sha256": br.PUBLISHED["controls_collection"],
+            "manifest_sha256": "3" * 64,
+        },
+        qemu_version=br.PUBLISHED["qemu"],
+    )
+    if mutate is not None:
+        mutate(record)
+        record["check_record_sha256"] = be.canonical_digest(
+            {
+                key: value
+                for key, value in record.items()
+                if key != "check_record_sha256"
+            }
+        )
+    return record
 
 
 def fake_macho(base_va):
@@ -2228,6 +2566,7 @@ class LaunchChain(unittest.TestCase):
                 "rules": tbe.RULES,
                 "abi": tbe.ABI,
                 "sites": tbe.SITES,
+                "extension_points": fixture_extension_points(),
                 "container": be.parse_cache_container(b"", "unknown"),
                 "observed_points": None,
             }
@@ -2332,7 +2671,7 @@ class LaunchChain(unittest.TestCase):
 
         keep(mock.patch.object(br.boot, "identify", identify))
         keep(mock.patch.object(br.boot, "launch", launch))
-        keep(mock.patch.object(br.image4_boot, "checkpoints", lambda *a, **k: {}))
+        keep(mock.patch.object(br.image4_boot, "checkpoints", fixture_checkpoints))
         keep(mock.patch.object(br.image4_boot, "bank", lambda work: []))
         keep(
             mock.patch.object(
@@ -2471,6 +2810,7 @@ class LaunchChain(unittest.TestCase):
             )
         for role, prepared in observation.items():
             self.resolved[role]["observed_points"] = list(prepared["observed_points"])
+            self.resolved[role]["observation_sha256"] = prepared["observation_sha256"]
         launcher = br._private_row_launcher(
             self.contexts, self.resolved, observation, self.roots["work"]
         )
@@ -2499,7 +2839,8 @@ class LaunchChain(unittest.TestCase):
         self.assertEqual(session["coverage_sources"], ["guard-panic"])
         self.assertEqual(session["tc_return"], "not-observed")
         self.assertEqual(len(self.calls), 10)
-        self.assertTrue(all(call["watch"] > 40 for call in self.calls))
+        # fixture kernel points (21) + extension points (5) + p1-call (4)
+        self.assertTrue(all(call["watch"] >= 30 for call in self.calls))
         self.assertEqual(
             [call["started_files"] for call in self.calls], list(range(1, 11))
         )
@@ -2575,6 +2916,9 @@ class LaunchChain(unittest.TestCase):
             observation = br._prepare_roles(
                 self.contexts, self.resolved, self.roots["work"]
             )
+        for role, prepared in observation.items():
+            self.resolved[role]["observed_points"] = list(prepared["observed_points"])
+            self.resolved[role]["observation_sha256"] = prepared["observation_sha256"]
         launcher = br._private_row_launcher(
             self.contexts, self.resolved, observation, str(self.roots["work"])
         )
@@ -2585,20 +2929,54 @@ class LaunchChain(unittest.TestCase):
     def test_observation_list_needs_every_point(self):
         code = {"sites": dict(tbe.SITES)}
         code["sites"].pop("module_entry")
-        with self.assertRaises(br.RefusedError) as caught:
-            br._row_watch(self.sy, self.contexts["controls"], code["sites"])
-        self.assertEqual(caught.exception.reason, "callsite-unobserved")
-        with self.assertRaises(br.RefusedError):
-            br._row_watch(self.sy, self.contexts["controls"], {"outer_entry": 0x1000})
+        collection = self.contexts["controls"]["collection"]
+        with self.assertRaises(ValueError) as caught:
+            br.observation_set(
+                self.sy, collection, fixture_extension_points(), code["sites"]
+            )
+        self.assertTrue(str(caught.exception).startswith("callsite-unobserved"))
+        with self.assertRaises(ValueError) as caught:
+            br.observation_set(
+                self.sy, collection, fixture_extension_points(), {"outer_entry": 0x1000}
+            )
+        self.assertTrue(str(caught.exception).startswith("callsite-unobserved"))
 
     def test_watch_includes_legacy_checkpoints_and_new_points(self):
-        watch, observed = br._row_watch(self.sy, self.contexts["controls"], tbe.SITES)
-        self.assertIn(AMFI_RETURN, observed)
-        self.assertIn(tbe.OUTER_START, observed)
-        self.assertIn(tbe.MODULE_ENTRY, observed)
-        self.assertIn(tbe.MODULE_RETURN, observed)
+        built = br.observation_set(
+            self.sy,
+            self.contexts["controls"]["collection"],
+            fixture_extension_points(),
+            tbe.SITES,
+        )
+        watch = built["watch"]
+        classes = {entry["class"] for entry in built["observation_set"]}
+        self.assertEqual(classes, set(be.OBSERVATION_CLASSES))
         self.assertEqual(watch[BASE + tbe.MODULE_ENTRY], be.MODULE_ENTRY_NAME)
         self.assertEqual(watch[BASE + AMFI_RETURN], "amfi.return")
+        self.assertEqual(watch[BASE + EXT_ENTRY], EXTENSION_OWNER)
+        self.assertEqual(watch[BASE + PANIC_NPX], "panic_npx")
+        self.assertEqual(watch[BASE + OSKEXT_START_RETURN], "oskext.start.return")
+        self.assertEqual(watch[self.sy["_panic"]], "_panic")
+        arms = be.observation_arms(built["observation_set"])
+        self.assertEqual(arms["A"]["added_points"], [])
+        self.assertEqual(arms["B"]["added_points"], [tbe.MODULE_ENTRY])
+        self.assertEqual(
+            sorted(arms["C"]["added_points"]),
+            sorted(
+                [
+                    tbe.MODULE_ENTRY,
+                    tbe.OUTER_START,
+                    tbe.MODULE_RETURN,
+                    tbe.OUTER_RETURN,
+                ]
+            ),
+        )
+        self.assertNotEqual(
+            arms["A"]["observation_sha256"], arms["B"]["observation_sha256"]
+        )
+        self.assertNotEqual(
+            arms["B"]["observation_sha256"], arms["C"]["observation_sha256"]
+        )
 
     def test_member_mapping_and_frames(self):
         self.assertEqual(
@@ -2659,7 +3037,7 @@ class LaunchChain(unittest.TestCase):
 
 
 class FreezeCli(unittest.TestCase):
-    """AC-R4-81: callsites freeze and the three-build matrix binding."""
+    """AC-R4-81 and AC-R5-90..93: callsites freeze and the bound matrix."""
 
     def setUp(self):
         from unittest import mock
@@ -2668,24 +3046,46 @@ class FreezeCli(unittest.TestCase):
         self.td = tempfile.TemporaryDirectory()
         self.root = Path(self.td.name)
         self.out = self.root / "callsites.json"
+        self.arms = fixture_arms()
         self.contexts = {
-            role: {
-                "member_sha256": br.PUBLISHED["controls_member"]
-                if role == "controls"
-                else "1" * 64,
-                "collection_sha256": br.PUBLISHED["controls_collection"]
-                if role == "controls"
-                else "2" * 64,
+            "controls": {
+                "member_sha256": br.PUBLISHED["controls_member"],
+                "collection_sha256": br.PUBLISHED["controls_collection"],
                 "manifest_sha256": "3" * 64,
-            }
-            for role in ("controls", "B0", "reserve")
+                "role": "controls",
+            },
+            "B0": {
+                "member_sha256": "1" * 64,
+                "collection_sha256": "2" * 64,
+                "manifest_sha256": "3" * 64,
+                "role": "B0",
+            },
+            "reserve": {
+                "member_sha256": "1" * 64,
+                "collection_sha256": "2" * 64,
+                "manifest_sha256": "3" * 64,
+                "role": "reserve",
+            },
         }
         self.resolved = {
             role: {"sites": tbe.SITES} for role in ("controls", "B0", "reserve")
         }
+        self.prepared = {
+            role: {
+                "observation_sha256": self.arms["C"]["observation_sha256"],
+                "observation_set": fixture_point_list(),
+                "arms": self.arms,
+            }
+            for role in ("controls", "B0", "reserve")
+        }
+        self.check_dir = self.root / "observation-check"
+        self.check_dir.mkdir()
+        self.write_record()
         for name, value in (
             ("private_bundles", lambda *a, **k: self.contexts),
             ("_private_resolve", lambda *a, **k: self.resolved),
+            ("_prepare_roles", lambda *a, **k: self.prepared),
+            ("_git_head", lambda: OBSERVATION_COMMIT),
         ):
             patcher = mock.patch.object(br, name, value)
             self.patches.append(patcher)
@@ -2695,6 +3095,13 @@ class FreezeCli(unittest.TestCase):
         for item in self.patches:
             item.stop()
         self.td.cleanup()
+
+    def write_record(self, record=None):
+        record = observation_check_record(self.arms) if record is None else record
+        (self.check_dir / "observation_check.json").write_text(
+            json.dumps(record, ensure_ascii=False)
+        )
+        return record
 
     def base_args(self):
         return [
@@ -2710,6 +3117,20 @@ class FreezeCli(unittest.TestCase):
             str(self.root / "p"),
             "--cache",
             str(self.root / "ca"),
+        ]
+
+    def matrix_args(self, out):
+        return [
+            "freeze",
+            "--group",
+            "matrix",
+            "--after-entry-short",
+            "1.0",
+            "--out",
+            str(out),
+            "--observation-check",
+            str(self.check_dir),
+            *self.base_args(),
         ]
 
     def test_callsites_freeze_writes_every_role(self):
@@ -2732,6 +3153,14 @@ class FreezeCli(unittest.TestCase):
             self.assertEqual(item["callsites_sha256"], tbe.SITES["callsites_sha256"])
             self.assertEqual(len(item["callsites"]), 1)
             self.assertEqual(item["outer_returns"], list(tbe.SITES["outer_returns"]))
+            self.assertEqual(
+                item["observation_sha256"], self.arms["C"]["observation_sha256"]
+            )
+            self.assertEqual(
+                item["observation_arms"]["B"]["observation_sha256"],
+                self.arms["B"]["observation_sha256"],
+            )
+            self.assertEqual(len(item["observation_set"]), len(fixture_point_list()))
         self.assertTrue(record["controls_matches_published"]["member_sha256"])
         again = br.main(
             [
@@ -2751,41 +3180,31 @@ class FreezeCli(unittest.TestCase):
 
     def test_matrix_freeze_binds_every_build(self):
         out = self.root / "matrix.json"
-        code = br.main(
-            [
-                "freeze",
-                "--group",
-                "matrix",
-                "--after-entry-short",
-                "1.0",
-                "--out",
-                str(out),
-                *self.base_args(),
-            ]
-        )
+        code = br.main(self.matrix_args(out))
         self.assertEqual(code, 0)
         matrix = json.loads(out.read_text())
         self.assertEqual(br.validate_matrix(matrix), [])
         digests = {row["callsites_sha256"] for row in matrix["rows"]}
         self.assertEqual(digests, {tbe.SITES["callsites_sha256"]})
+        observations = {row["observation_sha256"] for row in matrix["rows"]}
+        self.assertEqual(observations, {self.arms["C"]["observation_sha256"]})
+        self.assertEqual(
+            matrix["observation_check"]["arm_digests"],
+            {arm: self.arms[arm]["observation_sha256"] for arm in br.OBSERVATION_ARMS},
+        )
+        self.assertEqual(
+            matrix["observation_check"]["check_record_sha256"],
+            json.loads((self.check_dir / "observation_check.json").read_text())[
+                "check_record_sha256"
+            ],
+        )
         short = next(row for row in matrix["rows"] if row["row_id"] == "b0-model-short")
         self.assertEqual(short["limits"]["after_entry_ms"], 1000)
 
     def test_matrix_freeze_refuses_other_controls(self):
         self.contexts["controls"]["member_sha256"] = "9" * 64
         out = self.root / "matrix.json"
-        code = br.main(
-            [
-                "freeze",
-                "--group",
-                "matrix",
-                "--after-entry-short",
-                "0.5",
-                "--out",
-                str(out),
-                *self.base_args(),
-            ]
-        )
+        code = br.main(self.matrix_args(out))
         self.assertEqual(code, 3)
         self.assertFalse(out.exists())
 
@@ -2800,11 +3219,67 @@ class FreezeCli(unittest.TestCase):
                 "0.5",
                 "--out",
                 str(out),
+                "--observation-check",
+                str(self.check_dir),
                 "--controls",
                 str(self.root / "c"),
             ]
         )
         self.assertEqual(code, 2)
+        self.assertFalse(out.exists())
+
+    def test_matrix_freeze_requires_observation_check(self):
+        out = self.root / "matrix.json"
+        code = br.main(
+            [
+                "freeze",
+                "--group",
+                "matrix",
+                "--after-entry-short",
+                "1.0",
+                "--out",
+                str(out),
+                *self.base_args(),
+            ]
+        )
+        self.assertEqual(code, 3)
+        self.assertFalse(out.exists())
+
+    def test_matrix_freeze_refuses_non_neutral_record(self):
+        arms = self.arms
+        launches = neutral_launches(arms, probe=(0, 0, 1, 0, 0, 0))
+        record = observation_check_record(arms, launches=launches)
+        self.assertEqual(record["verdict"], "probe-point-hit")
+        self.write_record(record)
+        out = self.root / "matrix.json"
+        self.assertEqual(br.main(self.matrix_args(out)), 3)
+        self.assertFalse(out.exists())
+
+    def test_matrix_freeze_refuses_forged_neutral_verdict(self):
+        arms = self.arms
+        launches = neutral_launches(arms, probe=(0, 0, 1, 0, 0, 0))
+
+        def forge(record):
+            # only the verdict field is rewritten; the hit counts stay
+            record["verdict"] = "neutral"
+            record["exit_code"] = 0
+
+        record = observation_check_record(arms, launches=launches, mutate=forge)
+        self.assertEqual(record["verdict"], "neutral")
+        self.write_record(record)
+        out = self.root / "matrix.json"
+        self.assertEqual(br.main(self.matrix_args(out)), 3)
+        self.assertFalse(out.exists())
+
+    def test_matrix_freeze_refuses_tampered_arm_digest(self):
+        arms = self.arms
+
+        def tamper(record):
+            record["arm_digests"]["B"] = "f" * 64
+
+        self.write_record(observation_check_record(arms, mutate=tamper))
+        out = self.root / "matrix.json"
+        self.assertEqual(br.main(self.matrix_args(out)), 3)
         self.assertFalse(out.exists())
 
 
@@ -2837,28 +3312,858 @@ class AuxChain(unittest.TestCase):
 
         seen = {}
 
-        def main(argv):
+        def main(argv, **kwargs):
             seen["argv"] = list(argv)
+            seen["kwargs"] = kwargs
             return 0
 
-        with mock.patch("image4_boot.main", main):
-            code = br._aux_entry_main("image4_boot.py", ["--work", "out/xnu"])
-        self.assertEqual(code, 0)
-        self.assertEqual(seen["argv"], ["--work", "out/xnu"])
-        launcher = br._aux_launcher(
-            "legacy-smoke",
-            ["image4_boot.py", "--stage", "base"],
-            None,
-            None,
-            None,
-            None,
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("image4_boot.main", main):
+                code = br._aux_entry_main(
+                    "image4_boot.py", ["--work", "out/xnu"], on_launch=lambda *a: None
+                )
+            self.assertEqual(code, 0)
+            self.assertEqual(seen["argv"], ["--work", "out/xnu"])
+            self.assertIn("on_launch", seen["kwargs"])
+            launcher = br._aux_launcher(
+                "legacy-smoke",
+                ["image4_boot.py", "--stage", "base"],
+                None,
+                None,
+                None,
+                None,
+            )
+            folder = Path(td) / "aux"
+            (folder / "runs").mkdir(parents=True)
+            with mock.patch("image4_boot.main", main):
+                result = launcher({"ordinal": 1, "out_dir": folder})
+            self.assertEqual(result["exit_code"], 0)
+            self.assertEqual(result["actual_launches"], 0)
+            self.assertEqual(result["launches"], [])
+
+    def test_legacy_entry_counts_real_launches(self):
+        from unittest import mock
+
+        def main(argv, *, on_launch=None):
+            del argv
+            on_launch("about-to-launch", {})
+            on_launch("entered-kernel", {})
+            on_launch("finished", {})
+            on_launch("about-to-launch", {})
+            on_launch("finished", {})
+            return 0
+
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td) / "aux"
+            (folder / "runs").mkdir(parents=True)
+            launcher = br._aux_launcher(
+                "legacy-smoke",
+                ["image4_boot.py", "--stage", "manifest", "--stage", "sha384"],
+                None,
+                None,
+                None,
+                None,
+            )
+            with mock.patch("image4_boot.main", main):
+                result = launcher({"ordinal": 1, "out_dir": folder})
+            self.assertEqual(result["exit_code"], 0)
+            self.assertEqual(result["actual_launches"], 2)
+            self.assertEqual(len(result["launches"]), 2)
+            self.assertEqual(len(list((folder / "runs").glob("*.started.json"))), 2)
+
+    def test_legacy_refusal_before_first_launch(self):
+        from unittest import mock
+
+        def main(argv, *, on_launch=None):
+            del argv, on_launch
+            raise ValueError("range-invalid: fault anchors missing")
+
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td) / "aux"
+            (folder / "runs").mkdir(parents=True)
+            launcher = br._aux_launcher(
+                "legacy-smoke",
+                ["image4_boot.py", "--stage", "base"],
+                None,
+                None,
+                None,
+                None,
+            )
+            with (
+                mock.patch("image4_boot.main", main),
+                self.assertRaises(br.RefusedError) as caught,
+            ):
+                launcher({"ordinal": 1, "out_dir": folder})
+            self.assertEqual(caught.exception.reason, "range-invalid")
+            self.assertEqual(list((folder / "runs").glob("*.started.json")), [])
+
+    def test_observation_check_cli_requires_two_references(self):
+        with tempfile.TemporaryDirectory() as td:
+            code = br.main(
+                [
+                    "aux",
+                    "--purpose",
+                    "observation-check",
+                    "--out",
+                    str(Path(td) / "check"),
+                    "--controls",
+                    str(Path(td) / "c"),
+                    "--work",
+                    str(Path(td) / "w"),
+                    "--prelink",
+                    str(Path(td) / "p"),
+                    "--cache",
+                    str(Path(td) / "ca"),
+                ]
+            )
+            self.assertEqual(code, 2)
+            code = br.main(
+                [
+                    "aux",
+                    "--purpose",
+                    "observation-check",
+                    "--out",
+                    str(Path(td) / "check"),
+                    "--reference-session",
+                    str(Path(td) / "r1"),
+                    "--controls",
+                    str(Path(td) / "c"),
+                    "--work",
+                    str(Path(td) / "w"),
+                    "--prelink",
+                    str(Path(td) / "p"),
+                    "--cache",
+                    str(Path(td) / "ca"),
+                ]
+            )
+            self.assertEqual(code, 2)
+
+    def test_legacy_smoke_plan_from_stages(self):
+        code = br.main(
+            [
+                "aux",
+                "--purpose",
+                "legacy-smoke",
+                "--out",
+                "results/should-not-exist",
+                "--planned-launches",
+                "1",
+                "--",
+                "image4_boot.py",
+                "--stage",
+                "manifest",
+                "--stage",
+                "sha384",
+            ]
         )
-        with mock.patch("image4_boot.main", main):
-            self.assertEqual(launcher({"ordinal": 1})["exit_code"], 0)
+        self.assertEqual(code, 2)
 
     def test_calibration_requires_the_frozen_bundles(self):
         with self.assertRaises(br.RefusedError):
             br._aux_launcher("calibration", ["image4_boot.py"], ".", None, None, None)
+
+
+class FakeImage:
+    """Minimal fixed-cache image double for the shared point and anchor builders."""
+
+    def __init__(self, base, segments, symbols, function_starts=()):
+        self.base = base
+        self.segments = segments
+        self._symbols = symbols
+        self._starts = list(function_starts)
+
+    def symbols(self):
+        return {address: set(names) for address, names in self._symbols.items()}
+
+    def function_starts(self):
+        return list(self._starts)
+
+    def section(self, va):
+        for segment in self.segments:
+            for section in segment.get("sections", ()):
+                if section["va"] <= va < section["va"] + section["size"]:
+                    return section
+        raise KeyError(hex(va))
+
+
+class FakeCollection:
+    def __init__(self, data, base, fixups):
+        self.data = bytes(data)
+        self.base = base
+        self._fixups = dict(fixups)
+
+    def read(self, va, size):
+        start = va - self.base
+        if start < 0 or start + size > len(self.data):
+            raise ValueError("out of range")
+        return self.data[start : start + size]
+
+    def fixups(self):
+        return dict(self._fixups)
+
+
+class FakeReader:
+    def __init__(self, original, collection):
+        self.original = bytes(original)
+        self.collection = collection
+        self._cache = FakeCollection(
+            self.original, collection.base, collection.fixups()
+        )
+
+    def Image(self, data):
+        data = bytes(data)
+        if data == self.original:
+            return self._cache
+        return self.collection
+
+
+def fake_cache_view():
+    """Fixed cache view with three extensions, two panic_npx and two returns."""
+    base = BASE
+    original = bytearray(0x8000)
+
+    def branch(off, target_rel):
+        disp = (base + target_rel - (base + off)) // 4
+        word = 0x94000000 | (disp & 0x3FFFFFF)
+        original[off : off + 4] = word.to_bytes(4, "little")
+
+    def function(va, size, name):
+        return {
+            "name": "__TEXT_EXEC",
+            "va": va,
+            "size": size,
+            "fileoff": va - base,
+            "filesize": size,
+            "sections": [{"name": "__text", "va": va, "size": size}],
+        }
+
+    image4 = "com.apple.security.AppleImage4"
+    amfi = "com.apple.driver.AppleMobileFileIntegrity"
+    corecrypto = "com.apple.kec.corecrypto"
+    images = {
+        image4: FakeImage(
+            base,
+            [function(base + 0x1000, 0x100, image4)],
+            {
+                base + 0x1000: ["_fn_a"],
+                base + 0x1040: ["_fn_b"],
+                base + 0x1020: ["___panic_npx"],
+            },
+            function_starts=[base + 0x1000, base + 0x1040],
+        ),
+        amfi: FakeImage(
+            base,
+            [function(base + 0x2000, 0x100, amfi)],
+            {
+                base + 0x2000: ["_search"],
+                base + 0x2050: ["_amfi_register_mac_policy"],
+            },
+            function_starts=[base + 0x2000],
+        ),
+        corecrypto: FakeImage(
+            base,
+            [function(base + 0x3000, 0x80, corecrypto)],
+            {base + 0x3020: ["___panic_npx"]},
+            function_starts=[],
+        ),
+    }
+    apple = FakeImage(
+        base,
+        [],
+        {
+            base + 0x5000: ["_img4_interface_register"],
+            base + 0x5010: ["_amfi_interface_register"],
+        },
+    )
+    branch(0x1010, 0x5000)
+    branch(0x2010, 0x5010)
+    fixups = {}
+    bundles = {}
+    for index, name in enumerate(sorted(images)):
+        kmod = base + 0x6000 + 0x20 * index
+        fixups[kmod + 180] = (base + 0x7000 + 0x20 * index, 0)
+        bundles[name] = {"_PrelinkKmodInfo": kmod}
+    collection = FakeCollection(original, base, fixups)
+    reader = FakeReader(original, collection)
+    view = {
+        "reader": reader,
+        "base": base,
+        "original": bytes(original),
+        "images": images,
+        "bundles": bundles,
+        "apple": apple,
+    }
+    return view, bytes(original)
+
+
+class ExtensionPoints(unittest.TestCase):
+    """AC-R5-91 and BR-12/14: the shared extension point and anchor builder."""
+
+    def test_two_same_named_panic_points_are_both_kept(self):
+        import image4_collection
+
+        view, collection = fake_cache_view()
+        points = image4_collection.extension_points(view, collection)
+        panic = sorted(
+            item["address"] - BASE for item in points if item["name"] == "panic_npx"
+        )
+        self.assertEqual(panic, [0x1020, 0x3020])
+        classes = {item["class"] for item in points}
+        self.assertEqual(
+            classes, {"extension-entry", "extension-return", "guard-panic"}
+        )
+        entries = sorted(
+            item["name"] for item in points if item["class"] == "extension-entry"
+        )
+        self.assertEqual(len(entries), 3)
+        returns = sorted(
+            item["name"] for item in points if item["class"] == "extension-return"
+        )
+        self.assertEqual(returns, ["amfi.return", "amfi_policy", "image4.return"])
+
+    def test_missing_extension_classes_are_refused(self):
+        import image4_collection
+
+        view, collection = fake_cache_view()
+        # missing extension entry: drop one kmod fixup
+        name = "com.apple.kec.corecrypto"
+        broken = dict(view["bundles"])
+        broken[name] = {}
+        broken_view = {**view, "bundles": broken}
+        with self.assertRaisesRegex(ValueError, "observation-incomplete"):
+            image4_collection.extension_points(broken_view, collection)
+
+    def test_missing_return_point_is_refused(self):
+        import image4_collection
+
+        view, _collection = fake_cache_view()
+        # remove the image4 registration branch by pointing it elsewhere
+        original = bytearray(view["original"])
+        original[0x1010:0x1014] = (0x94000000 | 0x10).to_bytes(4, "little")
+        collection = FakeCollection(original, BASE, view["reader"].collection.fixups())
+        reader = FakeReader(bytes(original), collection)
+        broken = {**view, "original": bytes(original), "reader": reader}
+        with self.assertRaisesRegex(ValueError, "observation-incomplete"):
+            image4_collection.extension_points(broken, bytes(original))
+
+    def test_missing_panic_point_is_refused(self):
+        import image4_collection
+
+        view, collection = fake_cache_view()
+        images = {}
+        for name, image in view["images"].items():
+            symbols = {
+                address: [item for item in names if item != "___panic_npx"]
+                for address, names in image.symbols().items()
+            }
+            images[name] = FakeImage(
+                BASE, image.segments, {k: v for k, v in symbols.items() if v}
+            )
+        broken = {**view, "images": images}
+        with self.assertRaisesRegex(ValueError, "observation-incomplete"):
+            image4_collection.extension_points(broken, collection)
+
+    def test_extension_anchor_resolves_from_the_fixed_cache(self):
+        import image4_collection
+
+        view, collection = fake_cache_view()
+        anchors = [
+            {
+                "name": "null-iokit-node",
+                "owner": "extension",
+                "site_rel": 0x1010,
+            },
+            {
+                "name": "static-cache-search-fault",
+                "owner": "extension",
+                "site_rel": 0x2010,
+            },
+        ]
+        resolved = image4_collection.anchor_ranges(view, anchors, collection)
+        self.assertEqual(resolved["null-iokit-node"]["function"], "_fn_a")
+        self.assertEqual(resolved["null-iokit-node"]["start_rel"], 0x1000)
+        self.assertEqual(resolved["null-iokit-node"]["end_rel"], 0x1020)
+        self.assertEqual(
+            resolved["null-iokit-node"]["component"], "com.apple.security.AppleImage4"
+        )
+        self.assertEqual(resolved["static-cache-search-fault"]["function"], "_search")
+        self.assertEqual(
+            resolved["static-cache-search-fault"]["component"],
+            "com.apple.driver.AppleMobileFileIntegrity",
+        )
+
+    def test_anchor_refusals(self):
+        import image4_collection
+
+        view, collection = fake_cache_view()
+        # ownership wrong: extension anchor outside every component
+        with self.assertRaisesRegex(ValueError, "symbol-missing"):
+            image4_collection.anchor_ranges(
+                view,
+                [{"name": "null-iokit-node", "owner": "extension", "site_rel": 0x7010}],
+                collection,
+            )
+        # code bytes differ from the fixed cache
+        changed = bytearray(collection)
+        changed[0x1014] ^= 0xFF
+        mutated = FakeCollection(changed, BASE, view["reader"].collection.fixups())
+        reader = FakeReader(view["original"], mutated)
+        broken = {**view, "reader": reader}
+        with self.assertRaisesRegex(ValueError, "digest-mismatch"):
+            image4_collection.anchor_ranges(
+                broken,
+                [{"name": "null-iokit-node", "owner": "extension", "site_rel": 0x1010}],
+                bytes(changed),
+            )
+        # both owners resolve the same anchor
+        member = tbe.build_macho(
+            [(("__TEXT_EXEC"), "__text", 0x1000, 0x2000)],
+            [("_fn_a", 0x1000, 1), ("_fn_b", 0x1040, 1)],
+            None,
+            (),
+        )
+        with self.assertRaisesRegex(ValueError, "symbol-ambiguous"):
+            image4_collection.anchor_ranges(
+                view,
+                [{"name": "null-iokit-node", "owner": "extension", "site_rel": 0x1010}],
+                collection,
+                member,
+            )
+        with self.assertRaisesRegex(ValueError, "range-invalid"):
+            image4_collection.anchor_ranges(
+                view,
+                [{"name": "null-iokit-node", "owner": "somewhere", "site_rel": 0x1010}],
+                collection,
+            )
+
+    def test_kernel_anchor_uses_the_member_only(self):
+        import image4_collection
+
+        view, collection = fake_cache_view()
+        member = tbe.build_macho(
+            [(("__TEXT_EXEC"), "__text", 0x4000, 0x2000)],
+            [("_kernel_fn", 0x4000, 1), ("_kernel_next", 0x4040, 1)],
+            None,
+            (),
+        )
+        resolved = image4_collection.anchor_ranges(
+            view,
+            [{"name": "null-iokit-node", "owner": "kernel", "site_rel": 0x4010}],
+            collection,
+            member,
+        )
+        self.assertEqual(resolved["null-iokit-node"]["component"], "com.apple.kernel")
+        self.assertEqual(resolved["null-iokit-node"]["function"], "_kernel_fn")
+        with self.assertRaisesRegex(ValueError, "symbol-missing"):
+            image4_collection.anchor_ranges(
+                view,
+                [{"name": "null-iokit-node", "owner": "kernel", "site_rel": 0x1010}],
+                collection,
+                member,
+            )
+        with self.assertRaisesRegex(ValueError, "range-invalid"):
+            image4_collection.anchor_ranges(
+                view,
+                [{"name": "null-iokit-node", "owner": "kernel", "site_rel": 0x4010}],
+                collection,
+            )
+
+
+class ObservationArms(unittest.TestCase):
+    """BR-12: the three arms, their digests and their refusals."""
+
+    def test_arm_definition_and_digests(self):
+        arms = fixture_arms()
+        self.assertEqual(arms["A"]["added_points"], [])
+        self.assertEqual(arms["B"]["added_points"], [tbe.MODULE_ENTRY])
+        self.assertEqual(
+            sorted(arms["C"]["added_points"]),
+            sorted(
+                [tbe.MODULE_ENTRY, tbe.MODULE_RETURN, tbe.OUTER_START, tbe.OUTER_RETURN]
+            ),
+        )
+        digests = {arm: arms[arm]["observation_sha256"] for arm in br.OBSERVATION_ARMS}
+        self.assertEqual(len(set(digests.values())), 3)
+        self.assertEqual(digests["C"], be.observation_digest(fixture_point_list()))
+        # reordering the input does not change a digest
+        self.assertEqual(
+            be.observation_digest(list(reversed(fixture_point_list()))), digests["C"]
+        )
+        # adding an unexecuted legal point only changes the digest (no clash)
+        extra = fixture_point_list() + [
+            {
+                "class": "kernel",
+                "name": "_PE_init_platform",
+                "offset_rel": 0x21000,
+                "owner": "com.apple.kernel",
+            }
+        ]
+        self.assertNotEqual(be.observation_digest(extra), digests["C"])
+
+    def test_unexecuted_point_only_changes_the_digest(self):
+        frames = [
+            {"name": "vector-0", "offset_rel": 0x20000},
+            {"name": "amfi.return", "offset_rel": AMFI_RETURN},
+            {"name": be.MODULE_ENTRY_NAME, "offset_rel": tbe.MODULE_ENTRY},
+            {"name": "_panic", "offset_rel": 0x20010},
+        ]
+        extra = fixture_point_list() + [
+            {
+                "class": "kernel",
+                "name": "_PE_init_platform",
+                "offset_rel": 0x21000,
+                "owner": "com.apple.kernel",
+            }
+        ]
+        base_sequence = br.projection_sequence(frames, fixture_point_list())
+        more_sequence = br.projection_sequence(frames, extra)
+        self.assertEqual(base_sequence, more_sequence)
+        self.assertEqual(
+            base_sequence[:2],
+            [["vector-0", 0x20000], ["amfi.return", AMFI_RETURN]],
+        )
+        self.assertNotEqual(
+            be.observation_digest(extra), be.observation_digest(fixture_point_list())
+        )
+
+    def test_each_missing_class_is_refused(self):
+        for missing in be.OBSERVATION_CLASSES:
+            points = [item for item in fixture_point_list() if item["class"] != missing]
+            with self.assertRaises(ValueError) as caught:
+                be.observation_arms(points)
+            self.assertTrue(
+                str(caught.exception).startswith("observation-incomplete"), missing
+            )
+        points = [
+            item
+            for item in fixture_point_list()
+            if item["name"] != be.MODULE_ENTRY_NAME
+        ]
+        with self.assertRaises(ValueError) as caught:
+            be.observation_arms(points)
+        self.assertTrue(str(caught.exception).startswith("observation-incomplete"))
+
+    def test_address_conflict_is_refused(self):
+        points = fixture_point_list() + [
+            {
+                "class": "kernel",
+                "name": "other.name",
+                "offset_rel": tbe.OUTER_START,
+                "owner": "com.apple.kernel",
+            }
+        ]
+        with self.assertRaises(ValueError) as caught:
+            be.observation_digest(points)
+        self.assertTrue(str(caught.exception).startswith("observation-conflict"))
+
+
+class ObservationVerdicts(unittest.TestCase):
+    """BR-13: X31, X33 and X35 verdicts and their precedence."""
+
+    def setUp(self):
+        self.arms = fixture_arms()
+
+    def test_neutral(self):
+        launches = neutral_launches(self.arms)
+        result = br.observation_verdict(launches, True)
+        self.assertEqual(
+            result, {"verdict": "neutral", "concurrent_reasons": [], "exit_code": 0}
+        )
+
+    def test_x33_probe_point_hit_is_never_neutral(self):
+        for index in range(1, 5):
+            probe = [0, 0, 0, 0, 0, 0]
+            probe[index] = 1
+            launches = neutral_launches(self.arms, probe=tuple(probe))
+            result = br.observation_verdict(launches, True)
+            self.assertEqual(result["verdict"], "probe-point-hit", index)
+            self.assertEqual(result["exit_code"], 4, index)
+            self.assertEqual(result["concurrent_reasons"], [], index)
+        # zero hits is the only neutral control
+        self.assertEqual(
+            br.observation_verdict(neutral_launches(self.arms), True)["verdict"],
+            "neutral",
+        )
+
+    def test_x31_observer_interference(self):
+        launches = neutral_launches(self.arms)
+        for index in (1, 2, 3, 4):
+            changed = [dict(item) for item in launches]
+            changed[index]["stop"] = {**OBSERVATION_STOP, "category": "missing-amfi"}
+            result = br.observation_verdict(changed, True)
+            self.assertEqual(result["verdict"], "observer-interference", index)
+            self.assertEqual(result["exit_code"], 4)
+        changed = [dict(item) for item in launches]
+        changed[2]["projection_sha256"] = "9" * 64
+        self.assertEqual(
+            br.observation_verdict(changed, True)["verdict"], "observer-interference"
+        )
+
+    def test_x35_concurrent_reasons_and_precedence(self):
+        # probe hit concurrent with a projection difference stays probe-point-hit
+        launches = neutral_launches(self.arms, probe=(0, 0, 1, 0, 0, 0))
+        changed = [dict(item) for item in launches]
+        changed[2]["projection_sha256"] = "9" * 64
+        result = br.observation_verdict(changed, True)
+        self.assertEqual(result["verdict"], "probe-point-hit")
+        self.assertEqual(result["concurrent_reasons"], ["observer-interference"])
+        # probe hit concurrent with an unstable baseline is baseline-unstable
+        changed = [dict(item) for item in launches]
+        changed[0]["stop"] = {**OBSERVATION_STOP, "category": "missing-amfi"}
+        result = br.observation_verdict(changed, True)
+        self.assertEqual(result["verdict"], "baseline-unstable")
+        self.assertEqual(result["concurrent_reasons"], ["probe-point-hit"])
+        # a missing hit count is incomplete
+        changed = [dict(item) for item in launches]
+        changed[3]["probe_hits"] = None
+        result = br.observation_verdict(changed, True)
+        self.assertEqual(result["verdict"], "incomplete")
+        # only the C arm hits the probe point
+        launches = neutral_launches(self.arms, probe=(0, 0, 0, 1, 0, 0))
+        self.assertEqual(
+            br.observation_verdict(launches, True)["verdict"], "probe-point-hit"
+        )
+
+    def test_incomplete_record_and_private_id(self):
+        launches = neutral_launches(self.arms)
+        changed = [dict(item) for item in launches]
+        changed[1]["complete"] = False
+        changed[1]["incomplete_reasons"] = ["private-id-missing"]
+        result = br.observation_verdict(changed, True)
+        self.assertEqual(result["verdict"], "incomplete")
+        # A arm without the expected stop is unstable
+        changed = [dict(item) for item in launches]
+        changed[0]["expected_stop"] = False
+        self.assertEqual(
+            br.observation_verdict(changed, True)["verdict"], "baseline-unstable"
+        )
+        # the two A arms differing from each other is unstable
+        changed = [dict(item) for item in launches]
+        changed[5]["projection_sha256"] = "9" * 64
+        self.assertEqual(
+            br.observation_verdict(changed, True)["verdict"], "baseline-unstable"
+        )
+
+    def test_cause_unconfirmed_when_history_differs(self):
+        result = br.observation_verdict(neutral_launches(self.arms), False)
+        self.assertEqual(result["verdict"], "cause-unconfirmed")
+        self.assertEqual(result["exit_code"], 4)
+
+
+class ObservationBinding(unittest.TestCase):
+    """BR-13 binding: X34 per-arm mutations and the freeze/run refusals."""
+
+    def setUp(self):
+        self.arms = fixture_arms()
+        self.expected = {
+            "experiment_commit": OBSERVATION_COMMIT,
+            "qemu_version": br.PUBLISHED["qemu"],
+            "bundle": {
+                "role": "controls",
+                "member_sha256": br.PUBLISHED["controls_member"],
+                "collection_sha256": br.PUBLISHED["controls_collection"],
+                "manifest_sha256": "3" * 64,
+            },
+        }
+        self.record = observation_check_record(self.arms)
+        self.binding = {
+            "check_record_sha256": self.record["check_record_sha256"],
+            "arm_digests": {
+                arm: self.arms[arm]["observation_sha256"] for arm in br.OBSERVATION_ARMS
+            },
+        }
+
+    def problems(self, record=None, binding=None, arms=None, expected=None):
+        return br.observation_check_problems(
+            self.record if record is None else record,
+            self.binding if binding is None else binding,
+            self.arms if arms is None else arms,
+            self.expected if expected is None else expected,
+        )
+
+    def test_valid_record_and_binding_pass(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_x34_only_arm_summary_changes(self):
+        arms = self.arms
+        for arm in br.OBSERVATION_ARMS:
+            # 1. the arm digest key is missing
+            record = observation_check_record(arms)
+            del record["arm_digests"][arm]
+            self.assertTrue(self.problems(record=record), ("missing digest", arm))
+            # 2. the arm digest value changes
+            record = observation_check_record(arms)
+
+            def change(value, arm=arm):
+                value["arm_digests"][arm] = "f" * 64
+
+            record = observation_check_record(arms, mutate=change)
+            self.assertTrue(self.problems(record=record), ("changed digest", arm))
+            # 3. one of the arm's launches disagrees
+            record = observation_check_record(arms)
+
+            def edit_launch(value, arm=arm):
+                for launch in value["launches"]:
+                    if launch["arm"] == arm:
+                        launch["observation_sha256"] = "e" * 64
+                        break
+
+            record = observation_check_record(arms, mutate=edit_launch)
+            self.assertTrue(self.problems(record=record), ("launch digest", arm))
+            # 4. the recomputed arm digest differs from the recorded one
+            recomputed = {name: dict(item) for name, item in arms.items()}
+            recomputed[arm] = {
+                **arms[arm],
+                "observation_sha256": "d" * 64,
+            }
+            self.assertTrue(self.problems(arms=recomputed), ("recomputed digest", arm))
+            # 5. the matrix binding loses or changes that arm summary
+            binding = {
+                "check_record_sha256": self.binding["check_record_sha256"],
+                "arm_digests": dict(self.binding["arm_digests"]),
+            }
+            del binding["arm_digests"][arm]
+            self.assertTrue(self.problems(binding=binding), ("binding missing", arm))
+            binding = {
+                "check_record_sha256": self.binding["check_record_sha256"],
+                "arm_digests": dict(self.binding["arm_digests"]),
+            }
+            binding["arm_digests"][arm] = "c" * 64
+            self.assertTrue(self.problems(binding=binding), ("binding changed", arm))
+
+    def test_record_binding_commit_and_verdict(self):
+        # tampered record digest
+        record = observation_check_record(self.arms)
+        record["verdict"] = "neutral"
+        record["experiment_commit"] = "b" * 40
+        self.assertTrue(self.problems(record=record))
+        # a non-neutral record is refused
+        launches = neutral_launches(self.arms, probe=(0, 0, 1, 0, 0, 0))
+        record = observation_check_record(self.arms, launches=launches)
+        self.assertEqual(record["verdict"], "probe-point-hit")
+        self.assertTrue(self.problems(record=record))
+        # wrong commit, bundle, qemu or check digest
+        for key, value in (
+            ("experiment_commit", "b" * 40),
+            ("qemu_version", "0.0.0"),
+            ("bundle", {"role": "controls", "member_sha256": "1" * 64}),
+        ):
+            expected = dict(self.expected)
+            expected[key] = value
+            self.assertTrue(self.problems(expected=expected), key)
+        binding = dict(self.binding)
+        binding["check_record_sha256"] = "0" * 64
+        self.assertTrue(self.problems(binding=binding))
+        # missing record file
+        with (
+            tempfile.TemporaryDirectory() as td,
+            self.assertRaises(br.RefusedError),
+        ):
+            br.load_observation_check(Path(td))
+
+    def test_non_neutral_or_missing_record_refuses_run_zero_launch(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            launches = neutral_launches(self.arms, probe=(0, 0, 1, 0, 0, 0))
+            record = observation_check_record(self.arms, launches=launches)
+            check = root / "check"
+            check.mkdir()
+            (check / "observation_check.json").write_text(
+                json.dumps(record, ensure_ascii=False)
+            )
+            matrix = br.freeze_matrix(
+                1000,
+                callsites={
+                    role: tbe.SITES["callsites_sha256"]
+                    for role in ("controls", "B0", "reserve")
+                },
+                observations={
+                    role: self.arms["C"]["observation_sha256"]
+                    for role in ("controls", "B0", "reserve")
+                },
+                observation_check=self.binding,
+            )
+            matrix_path = root / "matrix.json"
+            matrix_path.write_text(json.dumps(matrix, ensure_ascii=False))
+            contexts = {
+                role: {
+                    "member_sha256": br.PUBLISHED["controls_member"],
+                    "collection_sha256": br.PUBLISHED["controls_collection"],
+                    "manifest_sha256": "3" * 64,
+                    "role": role,
+                    "member_path": __file__,
+                    "collection": b"x",
+                    "member": b"y",
+                    "manifest": {},
+                }
+                for role in ("controls", "B0", "reserve")
+            }
+            resolved = {
+                role: {
+                    "sites": tbe.SITES,
+                    "extension_points": fixture_extension_points(),
+                }
+                for role in ("controls", "B0", "reserve")
+            }
+            prepared = {
+                role: {
+                    "observation_sha256": self.arms["C"]["observation_sha256"],
+                    "observation_set": fixture_point_list(),
+                    "observed_points": [
+                        item["offset_rel"] for item in fixture_point_list()
+                    ],
+                    "arms": self.arms,
+                    "sy": {},
+                    "mapping": (BASE, 0),
+                    "watch": {},
+                }
+                for role in ("controls", "B0", "reserve")
+            }
+            session = root / "session"
+            with (
+                mock.patch.object(
+                    br, "_private_default_inputs", lambda *a, **k: ({}, {})
+                ),
+                mock.patch.object(
+                    br,
+                    "private_preflight",
+                    lambda *a, **k: {"decision": "admitted", "items": [], "checks": {}},
+                ),
+                mock.patch.object(br, "private_bundles", lambda *a, **k: contexts),
+                mock.patch.object(br, "_private_resolve", lambda *a, **k: resolved),
+                mock.patch.object(br, "_prepare_roles", lambda *a, **k: prepared),
+            ):
+                code = br.main(
+                    [
+                        "run",
+                        "--matrix",
+                        str(matrix_path),
+                        "--controls",
+                        str(root / "c"),
+                        "--b0",
+                        str(root / "b"),
+                        "--reserve",
+                        str(root / "r"),
+                        "--work",
+                        str(root / "w"),
+                        "--prelink",
+                        str(root / "p"),
+                        "--cache",
+                        str(root / "ca"),
+                        "--observation-check",
+                        str(check),
+                        "--session",
+                        str(session),
+                    ]
+                )
+            self.assertEqual(code, 3)
+            self.assertTrue((session / "session.json").is_file())
+            record_saved = json.loads((session / "session.json").read_text())
+            self.assertEqual(record_saved["status"], "not-run")
+            self.assertEqual(record_saved["launches"], 0)
+            self.assertFalse((session / "runs").exists())
 
 
 if __name__ == "__main__":

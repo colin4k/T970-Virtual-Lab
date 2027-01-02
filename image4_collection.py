@@ -271,6 +271,7 @@ def assemble(reader, source, original, early=False):
     native = reader.Image(source)
     cache = reader.Image(original)
     _, bundles, images, apple = audit.components(reader, cache)
+    view = fixed_view(reader, original)
     require(
         len(images) == 6 and len(bundles) == 13 and native.base == VA + PAD,
         "unexpected closure",
@@ -295,10 +296,6 @@ def assemble(reader, source, original, early=False):
     fix = native.fixups()
     base_count = len(fix)
     delta = VA - cache.base
-    register = audit.address(apple, "_img4_interface_register")
-    amfi_register = audit.address(apple, "_amfi_interface_register")
-    amfi_returns = []
-    returns = []
     bridges = {}
     tables = set()
 
@@ -356,10 +353,6 @@ def assemble(reader, source, original, early=False):
             target = cache.base + off + ((imm ^ 0x2000000) - 0x2000000) * 4
             if owner(target) != lab.NAME:
                 continue
-            if target == register and n == audit.IMAGE4 and instruction >> 31:
-                returns.append(VA + off + 4)
-            if target == amfi_register and n == audit.AMFI and instruction >> 31:
-                amfi_returns.append(VA + off + 4)
             v = bind(target)
             a = target - cache.base - PAD
             w = branch(target + delta, v)
@@ -468,7 +461,6 @@ def assemble(reader, source, original, early=False):
     for pc, target in bridges.items():
         require(lab.u32(out, pc - VA) == branch(pc, target), "modified kernel bridge")
     starts = {}
-    points = {}
     for n, i in images.items():
         s = next(s for s in i.segments if s["name"] == "__TEXT_EXEC")
         require(
@@ -483,25 +475,17 @@ def assemble(reader, source, original, early=False):
                     "changed integrity field",
                 )
         starts[n] = fix[bundles[n]["_PrelinkKmodInfo"] + 180][0]
-        for a, names in i.symbols().items():
-            if "___panic_npx" in names:
-                points[a + delta] = "panic_npx"
     for n in ("__TEXT_EXEC", "__KLD"):
         s = segments[n]
         require(
             kc.read(s["va"], s["size"]) == native.read(s["va"], s["size"]),
             "changed kernel code",
         )
-    require(len(returns) == 1, "unexpected Image4 registration call")
     require(
-        len(amfi_returns) == 1
-        and audit.address(images[audit.AMFI], "_AMFI") + delta == VA + 0xA69F30,
+        audit.address(images[audit.AMFI], "_AMFI") + delta == VA + 0xA69F30,
         "unexpected AMFI interface",
     )
-    points[amfi_returns[0]] = "amfi.return"
-    points[returns[0]] = "image4.return"
-    points.update({a: n for n, a in starts.items()})
-    points[initializer] = "amfi_policy"
+    points = {item["address"]: item["name"] for item in extension_points(view, out)}
     interface = audit.address(images[audit.IMAGE4], "___interface") + delta
     return (
         out,
@@ -537,11 +521,273 @@ def return_probe(work, member):
     )
 
 
+def fixed_view(reader, original):
+    """Read-only view of the fixed cache shared by the point and anchor builders."""
+    cache = reader.Image(original)
+    _, bundles, images, apple = audit.components(reader, cache)
+    return {
+        "reader": reader,
+        "base": cache.base,
+        "original": original,
+        "images": images,
+        "bundles": bundles,
+        "apple": apple,
+    }
+
+
+def extension_points(view, collection):
+    """Extension observation points from the fixed cache mapped into the collection.
+
+    BR-12: the fixed cache, the collection image and the member symbols are the
+    only inputs.  Every extension contributes its startup entry and each
+    ``panic_npx`` it contains; ``image4.return``, ``amfi.return`` and
+    ``amfi_policy`` are the three extension-return points.  Same-name points at
+    several addresses are kept entry by entry.  A missing category, an
+    ambiguous site or code that differs from the fixed cache is refused.
+    """
+    reader = view["reader"]
+    base = view["base"]
+    original = view["original"]
+    images = view["images"]
+    bundles = view["bundles"]
+    cache = reader.Image(original)
+    kc = reader.Image(bytes(collection))
+    if kc.base != base:
+        raise ValueError("range-invalid: collection base")
+    fix = kc.fixups()
+    register = audit.address(view["apple"], "_img4_interface_register")
+    amfi_register = audit.address(view["apple"], "_amfi_interface_register")
+    points = []
+
+    def add(address, name, owner, point_class):
+        require(
+            isinstance(address, int)
+            and not isinstance(address, bool)
+            and address >= base
+            and isinstance(name, str)
+            and name
+            and isinstance(owner, str)
+            and owner,
+            "observation-incomplete: extension point",
+        )
+        points.append(
+            {
+                "address": address,
+                "name": name,
+                "owner": owner,
+                "class": point_class,
+            }
+        )
+
+    returns = []
+    amfi_returns = []
+    for name in sorted(images):
+        image = images[name]
+        section = next(s for s in image.segments if s["name"] == "__TEXT_EXEC")
+        require(
+            kc.read(section["va"], section["size"])
+            == cache.read(section["va"], section["size"]),
+            "digest-mismatch: changed extension code",
+        )
+        kmod = bundles[name].get("_PrelinkKmodInfo")
+        entry = fix.get(kmod + 180) if isinstance(kmod, int) else None
+        require(
+            isinstance(entry, tuple) and isinstance(entry[0], int),
+            "observation-incomplete: extension entry " + name,
+        )
+        add(entry[0], name, name, "extension-entry")
+        for address, names in image.symbols().items():
+            if "___panic_npx" in names:
+                add(address, "panic_npx", name, "guard-panic")
+        for off in range(
+            section["fileoff"], section["fileoff"] + section["filesize"], 4
+        ):
+            instruction = lab.u32(original, off)
+            if instruction & 0x7C000000 != 0x14000000:
+                continue
+            if off in LITERALS:
+                require(
+                    digest(original[off - 32 : off + 32]) == WINDOW,
+                    "changed literal table",
+                )
+                continue
+            imm = instruction & 0x3FFFFFF
+            target = base + off + ((imm ^ 0x2000000) - 0x2000000) * 4
+            if target == register and name == audit.IMAGE4 and instruction >> 31:
+                returns.append(base + off + 4)
+            if target == amfi_register and name == audit.AMFI and instruction >> 31:
+                amfi_returns.append(base + off + 4)
+    require(
+        len(returns) == 1 and len(amfi_returns) == 1,
+        "observation-incomplete: extension return",
+    )
+    add(returns[0], "image4.return", audit.IMAGE4, "extension-return")
+    add(amfi_returns[0], "amfi.return", audit.AMFI, "extension-return")
+    add(
+        audit.address(images[audit.AMFI], "_amfi_register_mac_policy"),
+        "amfi_policy",
+        audit.AMFI,
+        "extension-return",
+    )
+    classes = {point["class"] for point in points}
+    require(
+        classes == {"extension-entry", "extension-return", "guard-panic"},
+        "observation-incomplete: extension classes",
+    )
+    return points
+
+
+ANCHOR_OWNERS = ("extension", "kernel")
+
+
+def anchor_ranges(view, anchors, collection=None, member=None):
+    """Resolve each fault anchor under its single declared owner (BR-14).
+
+    An extension anchor is resolved in the fixed cache and mapped into the
+    collection, where the function bytes must equal the cache bytes.  A kernel
+    anchor uses the current member image only.  No fallback between the two
+    owners is allowed; an anchor that resolves in both is refused.
+    """
+    import boot_evidence as be
+
+    base = view["base"]
+    require(isinstance(anchors, (list, tuple)) and anchors, "range-invalid: anchors")
+    result = {}
+    kc = view["reader"].Image(bytes(collection)) if collection is not None else None
+    cache = view["reader"].Image(view["original"])
+    parsed_member = (
+        be._parse_macho(member, reason="abi-invalid") if member is not None else None
+    )
+    for anchor in anchors:
+        require(isinstance(anchor, dict), "range-invalid: anchor")
+        owner = anchor.get("owner")
+        name = anchor.get("name")
+        site_rel = anchor.get("site_rel")
+        require(owner in ANCHOR_OWNERS, "range-invalid: anchor owner")
+        require(isinstance(name, str) and name, "range-invalid: anchor name")
+        require(
+            isinstance(site_rel, int)
+            and not isinstance(site_rel, bool)
+            and site_rel >= 0,
+            "range-invalid: anchor site",
+        )
+        if owner == "extension":
+            if kc is None:
+                raise ValueError("range-invalid: collection required")
+            matches = []
+            for image_name, image in sorted(view["images"].items()):
+                try:
+                    section = image.section(base + site_rel)
+                except (KeyError, ValueError):
+                    section = None
+                if section:
+                    matches.append((image_name, image, section))
+            if not matches:
+                raise ValueError("symbol-missing: anchor outside components")
+            if len(matches) > 1:
+                raise ValueError("symbol-ambiguous: anchor in several components")
+            image_name, image, section = matches[0]
+            index = {}
+            for address, names in image.symbols().items():
+                index.setdefault(address - base, set()).update(names)
+            starts = sorted(index)
+            lower = [entry for entry in starts if entry <= site_rel]
+            if not lower:
+                raise ValueError("symbol-missing: no function start before anchor")
+            start = max(lower)
+            names = sorted(index[start])
+            if len(names) > 1:
+                raise ValueError("symbol-ambiguous: shared address for anchor")
+            function = names[0]
+            section_rel = section["va"] - base
+            section_end = section_rel + section["size"]
+            later = [
+                entry
+                for entry in starts
+                if section_rel <= entry < section_end and entry > start
+            ]
+            function_starts = sorted(
+                entry - base
+                for entry in image.function_starts()
+                if section["va"] <= entry < section["va"] + section["size"]
+            )
+            later_starts = [entry for entry in function_starts if entry > start]
+            candidates = []
+            if later:
+                candidates.append((min(later), "next-symbol"))
+            if later_starts:
+                candidates.append((min(later_starts), "function-starts"))
+            candidates.append((section_end, "section-end"))
+            best = min(entry[0] for entry in candidates)
+            order = {"next-symbol": 0, "function-starts": 1, "section-end": 2}
+            bound = min(
+                (entry for entry in candidates if entry[0] == best),
+                key=lambda entry: order[entry[1]],
+            )[1]
+            if best <= start or not (start <= site_rel < best):
+                raise ValueError("range-invalid: anchor range empty")
+            size = best - start
+            if kc.read(base + start, size) != cache.read(base + start, size):
+                raise ValueError("digest-mismatch: anchor code differs")
+            if parsed_member is not None:
+                try:
+                    be._function_of(member, site_rel, parsed_member)
+                except ValueError:
+                    pass
+                else:
+                    raise ValueError("symbol-ambiguous: anchor in both owners")
+            resolved = {
+                "owner": owner,
+                "function": function,
+                "start_rel": start,
+                "end_rel": best,
+                "bound_source": bound,
+                "offset_rel": site_rel - start,
+                "site_rel": site_rel,
+                "component": image_name,
+                "section": section["name"],
+            }
+        else:
+            if parsed_member is None:
+                raise ValueError("range-invalid: kernel anchor needs member")
+            found = be._function_of(member, site_rel, parsed_member)
+            for image_name, image in sorted(view["images"].items()):
+                try:
+                    section = image.section(base + site_rel)
+                except (KeyError, ValueError):
+                    section = None
+                if section:
+                    raise ValueError("symbol-ambiguous: anchor in both owners")
+            resolved = {
+                "owner": owner,
+                "function": found["symbol"],
+                "start_rel": found["start_rel"],
+                "end_rel": found["end_rel"],
+                "bound_source": found["bound_source"],
+                "offset_rel": site_rel - found["start_rel"],
+                "site_rel": site_rel,
+                "component": "com.apple.kernel",
+                "section": None,
+            }
+        result[name] = resolved
+    return result
+
+
 def prepare(work, folder, prelink, cache, early=False, *, reuse=None):
     original = pinned(cache, macos265.CACHES["vma2"][-1])
     image = link(work, folder, early, reuse=reuse)
+    reader = audit.readers(prelink)
     member, points, interface, meta = assemble(
-        audit.readers(prelink), image.read_bytes(), original, early
+        reader, image.read_bytes(), original, early
     )
-    meta = {**meta, "return_abi": return_probe(work, member)}
+    view = fixed_view(reader, original)
+    import boot_runs
+
+    anchors = anchor_ranges(view, boot_runs.FAULT_ANCHORS, member, image.read_bytes())
+    meta = {
+        **meta,
+        "return_abi": return_probe(work, member),
+        "fault_anchors": anchors,
+        "observation_points": extension_points(view, member),
+    }
     return image, (member, points, interface, meta)
